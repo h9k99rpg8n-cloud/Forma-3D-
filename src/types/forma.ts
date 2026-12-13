@@ -3,7 +3,7 @@ declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.4.1';
+    : '0.4.5';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -20,7 +20,11 @@ export type PrimitiveKind =
 
 export type LightKind = 'light_directional' | 'light_point' | 'light_spot';
 
-export type SceneObjectKind = PrimitiveKind | LightKind;
+export type DelkaKind = 'delka_2d' | 'delka_3d';
+
+export type DelkaFilterId = 'none' | 'fog' | 'blur' | 'distort';
+
+export type SceneObjectKind = PrimitiveKind | LightKind | DelkaKind;
 
 export type TransformToolMode = 'select' | 'move' | 'rotate' | 'scale';
 
@@ -63,6 +67,9 @@ export interface EditorSettings {
   showGrid: boolean;
   cameraSensitivity: number;
   scaleMode: ScaleAccessibilityMode;
+  cutPlaneColor: string;
+  cutPlaneOpacity: number;
+  scenePanelSize: number;
 }
 
 export type SkyPresetKind = 'day' | 'warm' | 'night' | 'custom' | 'none';
@@ -77,19 +84,55 @@ export interface SkySettings {
   customAspectWarning?: boolean;
 }
 
+export interface SceneFolderRecord {
+  id: string;
+  name: string;
+  parentFolderId?: string | null;
+  visible?: boolean;
+  locked?: boolean;
+  collapsed?: boolean;
+  createdAt: number;
+}
+
+export interface SceneGroupRecord {
+  id: string;
+  name: string;
+  folderId?: string | null;
+  position: [number, number, number];
+  rotation?: [number, number, number];
+  scale?: [number, number, number];
+  visible?: boolean;
+  locked?: boolean;
+  collapsed?: boolean;
+  createdAt: number;
+}
+
 export interface SceneObjectRecord {
   id: string;
   name: string;
   kind: SceneObjectKind;
+  folderId?: string | null;
+  groupId?: string | null;
   position: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number];
   color?: string;
   materialPreset?: MaterialPresetId;
+  roughness?: number;
+  opacity?: number;
+  emissiveIntensity?: number;
+  emissiveColor?: string;
   textureAssetId?: string;
   textureFileName?: string;
   textureTooHeavy?: boolean;
+  delkaAssetId?: string;
+  delkaFileName?: string;
+  delkaAspect?: number;
+  delkaPlaying?: boolean;
+  delkaMuted?: boolean;
+  delkaFilter?: DelkaFilterId;
   visible?: boolean;
+  locked?: boolean;
   createdAt: number;
   meshData?: EditableMeshData;
   // Light properties (applicable when kind is a LightKind)
@@ -116,7 +159,10 @@ export interface ProjectRecord {
   sceneSummary: string[];
   selectedObjectId?: string | null;
   objects?: SceneObjectRecord[];
+  folders?: SceneFolderRecord[];
+  groups?: SceneGroupRecord[];
   sky?: SkySettings;
+  thumbnailDataUrl?: string;
 }
 
 export interface ProjectTemplate {

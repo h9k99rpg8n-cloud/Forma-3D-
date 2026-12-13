@@ -1,13 +1,23 @@
-import {useCallback, useRef} from 'react';
+import {useCallback, useMemo, useRef, useState} from 'react';
 import {useEditorSettings} from '../storage/useEditorSettings';
-import {ProjectRecord, SaveStatus, SceneObjectRecord, SkySettings, TransformToolMode} from '../types/forma';
+import {
+  ProjectRecord,
+  SaveStatus,
+  SceneFolderRecord,
+  SceneGroupRecord,
+  SceneObjectRecord,
+  SkySettings,
+  TransformToolMode,
+} from '../types/forma';
 import {AxisDirection} from './cameraController';
+import {isDelkaKind} from './delkaCatalog';
 import {HistoryNoticeToast, useHistoryKeyboardShortcuts} from './HistoryControls';
 import {isLightKind} from './lightCatalog';
 import {ModelExportFormat} from './modelExporter';
+import {buildDeleteConfirmTarget, DeleteConfirmTarget} from './SceneDeleteConfirmModal';
 import {SceneEngineController} from './SceneEngine';
-import {SceneBottomHud, SceneTopBar} from './SceneHudBars';
-import {SceneOverlays} from './SceneOverlays';
+import {SceneEditorOverlaysLayer} from './SceneEditorOverlaysLayer';
+import {SceneTopBar} from './SceneHudBars';
 import {SelectionModeRail} from './SelectionModeRail';
 import {useSceneEditorUi} from './useSceneEditorUi';
 import {useSceneObjectsState} from './useSceneObjectsState';
@@ -20,7 +30,10 @@ interface SceneViewProps {
     projectId: string,
     objects: SceneObjectRecord[],
     selectedObjectId: string | null,
-    sky?: SkySettings
+    sky?: SkySettings,
+    thumbnailDataUrl?: string | null,
+    folders?: SceneFolderRecord[],
+    groups?: SceneGroupRecord[]
   ) => Promise<void>;
   onBack: () => void;
 }
@@ -29,10 +42,13 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SceneEngineController | null>(null);
   const {editorSettings, updateEditorSettings} = useEditorSettings();
+  const [deleteTarget, setDeleteTarget] = useState<DeleteConfirmTarget | null>(null);
 
   const state = useSceneObjectsState({
     projectId: project.id,
     initialProjectObjects: project.objects,
+    initialProjectFolders: project.folders,
+    initialProjectGroups: project.groups,
     initialSelectedObjectId: project.selectedObjectId,
     initialProjectSky: project.sky,
     controllerRef,
@@ -41,6 +57,9 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
 
   const ui = useSceneEditorUi({
     selectedObject: state.selectedObject,
+    selectedGroup: state.selectedGroup,
+    selectedLocked: state.selectedLocked,
+    multiSelectMode: state.multiSelectMode,
     addPrimitive: state.addPrimitive,
     addLight: state.addLight,
     deselectObject: state.deselectObject,
@@ -53,12 +72,16 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     mountRef,
     controllerRef,
     initialObjectsRef: state.initialObjectsRef,
+    initialFoldersRef: state.initialFoldersRef,
+    initialGroupsRef: state.initialGroupsRef,
     initialSelectedRef: state.initialSelectedRef,
     initialSkyRef: state.initialSkyRef,
     gridVisible: editorSettings.showGrid,
     cameraSensitivity: editorSettings.cameraSensitivity,
     scaleMode: editorSettings.scaleMode,
-    interactionEnabled: ui.activePanel === null,
+    cutPlaneColor: editorSettings.cutPlaneColor,
+    cutPlaneOpacity: editorSettings.cutPlaneOpacity,
+    interactionEnabled: ui.activePanel === null && deleteTarget === null,
     activeTool: ui.activeTool,
     subMode: ui.subMode,
     onSelectObject: state.handleViewportSelect,
@@ -79,6 +102,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
       !session.loadError &&
       !session.contextLost &&
       !ui.exiting &&
+      deleteTarget === null &&
       ui.activePanel !== 'add' &&
       ui.activePanel !== 'add_light',
     onUndo: state.undo,
@@ -89,7 +113,8 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     if (ui.exiting) return;
     ui.setExiting(true);
     try {
-      await state.flushSave();
+      const thumbnail = controllerRef.current?.captureThumbnail() ?? undefined;
+      await state.flushSave(thumbnail);
     } finally {
       onBack();
     }
@@ -119,6 +144,24 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     [project.name]
   );
 
+  const requestDeleteNode = useCallback(
+    (type: 'object' | 'folder' | 'group', id: string) => {
+      const built = buildDeleteConfirmTarget(type, id, state.objects, state.folders, state.groups);
+      if (built) setDeleteTarget(built);
+    },
+    [state.folders, state.groups, state.objects]
+  );
+
+  const selectedGroupChildCount = useMemo(
+    () => (state.selectedGroup ? state.objects.filter((o) => o.groupId === state.selectedGroup?.id).length : 0),
+    [state.objects, state.selectedGroup]
+  );
+
+  const openedGroup = useMemo(
+    () => (state.openedGroupId ? state.groups.find((g) => g.id === state.openedGroupId) ?? null : null),
+    [state.groups, state.openedGroupId]
+  );
+
   return (
     <div
       className="fixed inset-0 w-full h-[100dvh] bg-[#1D2026] overflow-hidden overscroll-none select-none animate-forma-fade"
@@ -138,6 +181,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
             exiting={ui.exiting}
             objectCount={state.objects.length}
             selectedObject={state.selectedObject}
+            selectedGroup={state.selectedGroup}
             sceneListOpen={ui.activePanel === 'scene'}
             camQuat={session.camQuat}
             onBack={() => void handleBack()}
@@ -151,7 +195,10 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
               Boolean(
                 state.selectedObject &&
                   state.selectedObject.visible !== false &&
-                  !isLightKind(state.selectedObject.kind)
+                  !state.selectedLocked &&
+                  !state.multiSelectMode &&
+                  !isLightKind(state.selectedObject.kind) &&
+                  !isDelkaKind(state.selectedObject.kind)
               ) &&
               ui.activePanel === null &&
               !ui.materialDockOpen &&
@@ -162,112 +209,24 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
           />
 
           <HistoryNoticeToast message={state.historyNotice} />
-
-          <SceneBottomHud
-            selectedObject={state.selectedObject}
-            activePanel={ui.activePanel}
-            activeTool={ui.activeTool}
-            subMode={ui.subMode}
-            materialDockOpen={ui.materialDockOpen}
-            subTarget={state.subTarget}
-            subValues={state.subValues}
-            numericStripOpen={ui.numericStripOpen}
-            canUndo={state.canUndo}
-            canRedo={state.canRedo}
-            historyStepsCount={Math.max(0, state.historyEntries.length - 1)}
-            skyPreset={state.sky.preset}
-            extrudeSession={state.extrudeSession}
-            mergeSession={state.mergeSession}
-            cutSession={state.cutSession}
-            modelingNotice={state.modelingNotice}
-            onUndo={state.undo}
-            onRedo={state.redo}
-            onOpenHistory={() => ui.togglePanel('history')}
-            onOpenAdd={() => ui.togglePanel('add')}
-            onOpenSky={() => ui.togglePanel('sky')}
-            onOpenAddLight={() => ui.togglePanel('add_light')}
-            onOpenExport={() => ui.togglePanel('export')}
-            onOpenSettings={() => ui.togglePanel('settings')}
-            onDeselect={ui.handleDeselect}
-            onSelectSubMode={ui.handleSelectSubMode}
-            onSelectTransformGroup={handleSelectTransformGroup}
-            onStartExtrude={() => state.startExtrude(state.subTarget)}
-            onChangeExtrudeDistance={state.updateExtrudeDistance}
-            onCommitExtrude={state.commitExtrude}
-            onCancelExtrude={state.cancelExtrude}
-            onStartMerge={() => state.startVertexMerge(state.subTarget)}
-            onChangeMergeMode={state.setMergeMode}
-            onMergeNearest={state.mergeWithNearestVertex}
-            onCancelMerge={state.cancelVertexMerge}
-            onStartCut={state.startCutMode}
-            onSetCutTool={state.setCutPlaneTool}
-            onApplyCut={state.applyCutPlane}
-            onCancelCut={state.cancelCutMode}
-            onOpenMaterial={ui.handleEnterMaterialMode}
-            onExitMaterial={ui.handleExitMaterialMode}
-            onOpenMaterialPresets={() => ui.togglePanel('material_presets')}
-            onOpenMaterialColor={() => ui.togglePanel('material')}
-            onOpenMaterialTexture={() => ui.togglePanel('material_texture')}
-            onOpenLightIntensity={() => ui.togglePanel('light_intensity')}
-            onOpenLightTemp={() => ui.togglePanel('light_temp')}
-            onOpenLightShadows={() => ui.togglePanel('light_shadows')}
-            onOpenSceneList={() => ui.setActivePanel('scene')}
-            onPreviewTransform={state.previewNumericTransform}
-            onCommitNumericTransform={state.commitNumericTransform}
-            onResetTransformGroup={state.resetTransformGroup}
-            onPreviewSubTransform={state.previewNumericSubTransform}
-            onCommitNumericSubTransform={state.commitNumericSubTransform}
-            onResetSubGroup={state.resetSubTransformGroup}
-          />
         </>
       )}
 
-      <SceneOverlays
+      <SceneEditorOverlaysLayer
         projectName={project.name}
-        activePanel={ui.activePanel}
-        objects={state.objects}
-        selectedObjectId={state.selectedObjectId}
-        selectedObject={state.selectedObject}
-        editorSettings={editorSettings}
         saveStatus={saveStatus}
-        graphicsInfo={session.graphicsInfo}
-        historyEntries={state.historyEntries}
-        historyCursor={state.historyCursor}
-        ready={session.ready}
-        progress={session.progress}
-        statusText={session.statusText}
-        loadError={session.loadError}
-        contextLost={session.contextLost}
-        onClosePanel={() => ui.setActivePanel(null)}
-        onSelectPrimitive={ui.handleSelectPrimitive}
-        onSelectLight={ui.handleSelectLight}
-        onSelectFromList={state.selectFromSceneList}
-        onRenameObject={state.renameObject}
-        onToggleVisibility={state.toggleVisibility}
-        onPreviewColor={state.previewColor}
-        onCommitColor={state.commitColor}
-        onPreviewColorTemp={state.previewColorTemp}
-        onCommitColorTemp={state.commitColorTemp}
-        onPreviewLightProps={state.previewLightProps}
-        onCommitLightProps={state.commitLightProps}
-        textureBusy={state.textureBusy}
-        textureError={state.textureError}
-        onToggleMaterialPreset={state.setObjectMaterialPreset}
-        onImportTexture={(id, file) => void state.importObjectTexture(id, file)}
-        onClearTexture={(id) => void state.clearObjectTexture(id)}
-        onClearTextureError={state.clearTextureError}
+        editorSettings={editorSettings}
+        state={state}
+        ui={ui}
+        session={session}
+        deleteTarget={deleteTarget}
+        selectedGroupChildCount={selectedGroupChildCount}
+        openedGroup={openedGroup}
+        onCloseDeleteModal={() => setDeleteTarget(null)}
+        onRequestDeleteNode={requestDeleteNode}
+        onSelectTransformGroup={handleSelectTransformGroup}
         onExportModel={handleExportModel}
-        sky={state.sky}
-        skyBusy={state.skyBusy}
-        skyError={state.skyError}
-        onSelectSkyPreset={state.selectSkyPreset}
-        onPreviewSky={state.previewSky}
-        onCommitSky={state.commitSky}
-        onImportCustomSky={state.importCustomSky}
-        onClearSkyError={state.clearSkyError}
         onChangeSettings={updateEditorSettings}
-        onSaveNow={() => void state.flushSave()}
-        onJumpToHistory={state.jumpToHistory}
         onBackFromError={onBack}
         onBackFromContextLost={() => void handleBack()}
       />

@@ -1,5 +1,5 @@
-import {ArrowLeft, ChevronDown, Layers} from 'lucide-react';
-import {SaveStatus, SceneObjectRecord} from '../types/forma';
+import {ArrowLeft, Boxes, ChevronDown, Layers} from 'lucide-react';
+import {SaveStatus, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
 import {AxisDirection} from './cameraController';
 import {NavigationGizmo} from './NavigationGizmo';
 import {PrimitiveIcon} from './PrimitiveIcon';
@@ -11,6 +11,7 @@ export function SceneTopBar(props: {
   exiting: boolean;
   objectCount: number;
   selectedObject: SceneObjectRecord | null;
+  selectedGroup?: SceneGroupRecord | null;
   sceneListOpen: boolean;
   camQuat: [number, number, number, number];
   onBack: () => void;
@@ -24,6 +25,7 @@ export function SceneTopBar(props: {
     exiting,
     objectCount,
     selectedObject,
+    selectedGroup,
     sceneListOpen,
     camQuat,
     onBack,
@@ -38,6 +40,14 @@ export function SceneTopBar(props: {
       : saveStatus === 'error'
         ? 'Error'
         : 'Guardado';
+
+  const activeName = selectedGroup
+    ? selectedGroup.name
+    : selectedObject
+      ? selectedObject.name
+      : objectCount > 0
+        ? `Escena (${objectCount})`
+        : 'Escena';
 
   return (
     <div
@@ -104,7 +114,9 @@ export function SceneTopBar(props: {
               : 'bg-[#141821]/92 border-white/18 text-[#F3F4F6] hover:bg-[#1E2534]'
           }`}
         >
-          {selectedObject ? (
+          {selectedGroup ? (
+            <Boxes className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
+          ) : selectedObject ? (
             <PrimitiveIcon
               kind={selectedObject.kind}
               className="w-4 h-4 text-blue-300 shrink-0"
@@ -112,13 +124,7 @@ export function SceneTopBar(props: {
           ) : (
             <Layers className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
           )}
-          <span className="text-xs sm:text-sm font-semibold truncate">
-            {selectedObject
-              ? selectedObject.name
-              : objectCount > 0
-                ? `Escena (${objectCount})`
-                : 'Escena'}
-          </span>
+          <span className="text-xs sm:text-sm font-semibold truncate">{activeName}</span>
           <ChevronDown
             className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0"
             aria-hidden="true"

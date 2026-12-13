@@ -1,14 +1,27 @@
 import type * as THREE from 'three';
+import {createSelectionOutlinesManager} from './selectionOutlines';
 
 export interface SelectionController {
   setEnabled: (enabled: boolean) => void;
   setSubModeActive: (active: boolean) => void;
   setOutlineVisible: (visible: boolean) => void;
+  setOpenedGroupId: (groupId: string | null) => void;
+  setMultiSelectMode: (active: boolean) => void;
+  setMultiSelectedIds: (ids: string[]) => void;
   selectById: (objectId: string | null) => void;
   getSelectedId: () => string | null;
-  getSelectedMesh: () => THREE.Mesh | null;
+  getSelectedMesh: () => THREE.Object3D | null;
   syncOutline: () => void;
   dispose: () => void;
+}
+
+function isObjectChainVisible(obj: THREE.Object3D | null): boolean {
+  let curr: THREE.Object3D | null = obj;
+  while (curr) {
+    if (!curr.visible) return false;
+    curr = curr.parent;
+  }
+  return true;
 }
 
 export function createSelectionController(params: {
@@ -16,6 +29,7 @@ export function createSelectionController(params: {
   camera: THREE.Camera;
   domElement: HTMLElement;
   getSelectableMeshes: () => THREE.Mesh[];
+  getGroupById?: (groupId: string) => THREE.Group | undefined;
   isGizmoBusy: () => boolean;
   onHighlightLight?: (objectId: string, selected: boolean) => void;
   onSelectChange: (objectId: string | null) => void;
@@ -26,36 +40,23 @@ export function createSelectionController(params: {
     camera,
     domElement,
     getSelectableMeshes,
+    getGroupById,
     isGizmoBusy,
     onHighlightLight,
     onSelectChange,
     onRequestRender,
   } = params;
-
   const raycaster = new three.Raycaster();
   const ndc = new three.Vector2();
-
-  const outlineSolidMat = new three.MeshBasicMaterial({
-    color: '#FB923C',
-    side: three.BackSide,
-    toneMapped: false,
-  });
-  const outlineLineMat = new three.LineBasicMaterial({
-    color: '#FB923C',
-    toneMapped: false,
-  });
-
-  const basePlaneGeo = new three.PlaneGeometry(2.2, 2.2);
-  basePlaneGeo.rotateX(-Math.PI / 2);
-  const planeOutlineGeo = new three.EdgesGeometry(basePlaneGeo, 20);
-  basePlaneGeo.dispose();
+  const outlines = createSelectionOutlinesManager({three, onHighlightLight});
 
   let enabled = true;
   let subModeActive = false;
-  let outlineVisible = true;
+  let multiSelectMode = false;
+  let openedGroupId: string | null = null;
+  let multiSelectedIds: string[] = [];
   let selectedId: string | null = null;
-  let selectedMesh: THREE.Mesh | null = null;
-  let outlineObj: THREE.Object3D | null = null;
+  let selectedObj: THREE.Object3D | null = null;
 
   const activePointers = new Set<number>();
   let multiTouch = false;
@@ -67,73 +68,59 @@ export function createSelectionController(params: {
     blocked: boolean;
   } | null = null;
 
-  const clearOutline = () => {
-    if (selectedId && selectedMesh?.userData.isLight) {
-      onHighlightLight?.(selectedId, false);
-    }
-    if (selectedMesh && outlineObj && outlineObj.parent === selectedMesh) {
-      selectedMesh.remove(outlineObj);
-    }
-    outlineObj = null;
+  const resolveById = (id: string | null): THREE.Object3D | null => {
+    if (!id) return null;
+    const mesh = getSelectableMeshes().find((m) => m.userData.objectId === id);
+    if (mesh) return mesh;
+    return getGroupById?.(id) ?? null;
   };
 
   const syncOutline = () => {
-    if (!selectedMesh || !outlineObj) return;
-    if (outlineObj instanceof three.Mesh && outlineObj.geometry !== selectedMesh.geometry) {
-      outlineObj.geometry = selectedMesh.geometry;
+    outlines.syncPrimary(selectedObj);
+    if (multiSelectMode && multiSelectedIds.length > 0) {
+      outlines.syncMulti(multiSelectedIds, resolveById);
     }
-    if (selectedMesh.userData.kind === 'plane') {
-      outlineObj.scale.set(1.02, 1, 1.02);
-      return;
-    }
-    const sx = Math.max(0.15, Math.abs(selectedMesh.scale.x) || 1);
-    const sy = Math.max(0.15, Math.abs(selectedMesh.scale.y) || 1);
-    const sz = Math.max(0.15, Math.abs(selectedMesh.scale.z) || 1);
-    outlineObj.scale.set(
-      1 + Math.min(0.28, 0.045 / sx),
-      1 + Math.min(0.28, 0.045 / sy),
-      1 + Math.min(0.28, 0.045 / sz)
-    );
   };
 
   const selectById = (objectId: string | null) => {
-    const meshes = getSelectableMeshes();
-    const candidate =
-      objectId ? meshes.find((m) => m.userData.objectId === objectId) ?? null : null;
-    const target = candidate && candidate.visible ? candidate : null;
+    const candidate = resolveById(objectId);
+    const target = candidate && isObjectChainVisible(candidate) ? candidate : null;
 
-    if (selectedMesh === target && selectedId === (target ? objectId : null)) {
+    if (selectedObj === target && selectedId === (target ? objectId : null)) {
       syncOutline();
       return;
     }
 
-    clearOutline();
-    selectedMesh = target;
+    outlines.clearPrimary(selectedId, selectedObj);
+    selectedObj = target;
     selectedId = target ? (target.userData.objectId as string) : null;
-
-    if (selectedMesh) {
-      if (selectedMesh.userData.isLight && selectedId) {
-        onHighlightLight?.(selectedId, true);
-      } else if (selectedMesh.userData.kind === 'plane') {
-        const lines = new three.LineSegments(planeOutlineGeo, outlineLineMat);
-        lines.raycast = () => {};
-        lines.visible = outlineVisible;
-        lines.userData.isSelectionOutline = true;
-        outlineObj = lines;
-        selectedMesh.add(outlineObj);
-        syncOutline();
-      } else {
-        const hull = new three.Mesh(selectedMesh.geometry, outlineSolidMat);
-        hull.raycast = () => {};
-        hull.visible = outlineVisible;
-        hull.userData.isSelectionOutline = true;
-        outlineObj = hull;
-        selectedMesh.add(outlineObj);
-        syncOutline();
-      }
+    if (selectedObj && selectedId) {
+      outlines.attachPrimary(selectedId, selectedObj);
     }
-
     onRequestRender();
+  };
+
+  const findHitObjectId = (hitObj: THREE.Object3D | null): string | null => {
+    let curr: THREE.Object3D | null = hitObj;
+    let ownerMesh: THREE.Object3D | null = null;
+    while (curr) {
+      if (typeof curr.userData?.objectId === 'string') {
+        ownerMesh = curr;
+        break;
+      }
+      curr = curr.parent;
+    }
+    if (!ownerMesh) return null;
+    if (ownerMesh.userData.effectiveLocked) return null;
+
+    const meshId = ownerMesh.userData.objectId as string;
+    const groupId = typeof ownerMesh.userData.groupId === 'string' ? ownerMesh.userData.groupId : null;
+    if (!multiSelectMode && groupId && openedGroupId !== groupId) {
+      const grp = getGroupById?.(groupId);
+      if (grp?.userData.effectiveLocked) return null;
+      return groupId;
+    }
+    return meshId;
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -142,13 +129,11 @@ export function createSelectionController(params: {
       tapCandidate = null;
       return;
     }
-
     if (activePointers.size > 1 || !e.isPrimary) {
       multiTouch = true;
       tapCandidate = null;
       return;
     }
-
     tapCandidate = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -169,38 +154,17 @@ export function createSelectionController(params: {
     }
   };
 
-  const extractObjectId = (obj: THREE.Object3D | null): string | null => {
-    let curr: THREE.Object3D | null = obj;
-    while (curr) {
-      if (typeof curr.userData?.objectId === 'string') {
-        return curr.userData.objectId as string;
-      }
-      curr = curr.parent;
-    }
-    return null;
-  };
-
   const finishPointer = (e: PointerEvent, isCancel: boolean) => {
     activePointers.delete(e.pointerId);
     const candidate = tapCandidate;
-    if (candidate && candidate.pointerId === e.pointerId) {
-      tapCandidate = null;
-    }
+    if (candidate && candidate.pointerId === e.pointerId) tapCandidate = null;
 
     const wasMultiTouch = multiTouch;
-    if (activePointers.size === 0) {
-      multiTouch = false;
-    }
+    if (activePointers.size === 0) multiTouch = false;
 
     if (
-      isCancel ||
-      !enabled ||
-      subModeActive ||
-      wasMultiTouch ||
-      !candidate ||
-      candidate.pointerId !== e.pointerId ||
-      candidate.blocked ||
-      isGizmoBusy()
+      isCancel || !enabled || subModeActive || wasMultiTouch ||
+      !candidate || candidate.pointerId !== e.pointerId || candidate.blocked || isGizmoBusy()
     ) {
       return;
     }
@@ -215,9 +179,22 @@ export function createSelectionController(params: {
     ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
     raycaster.setFromCamera(ndc, camera);
-    const visibleMeshes = getSelectableMeshes().filter((mesh) => mesh.visible);
+    const visibleMeshes = getSelectableMeshes().filter((mesh) => isObjectChainVisible(mesh));
     const hits = raycaster.intersectObjects(visibleMeshes, true);
-    const hitId = hits.length > 0 ? extractObjectId(hits[0].object) : null;
+
+    let hitId: string | null = null;
+    for (const hit of hits) {
+      const candidateId = findHitObjectId(hit.object);
+      if (candidateId) {
+        hitId = candidateId;
+        break;
+      }
+    }
+
+    if (multiSelectMode) {
+      if (hitId) onSelectChange(hitId);
+      return;
+    }
 
     if (hitId !== selectedId) {
       selectById(hitId);
@@ -241,11 +218,9 @@ export function createSelectionController(params: {
     activePointers.clear();
     multiTouch = false;
     tapCandidate = null;
-    clearOutline();
-    planeOutlineGeo.dispose();
-    outlineSolidMat.dispose();
-    outlineLineMat.dispose();
-    selectedMesh = null;
+    outlines.clearPrimary(selectedId, selectedObj);
+    outlines.dispose();
+    selectedObj = null;
     selectedId = null;
   };
 
@@ -260,20 +235,35 @@ export function createSelectionController(params: {
     },
     setSubModeActive: (active: boolean) => {
       subModeActive = active;
-      if (active) {
-        tapCandidate = null;
-      }
+      if (active) tapCandidate = null;
     },
     setOutlineVisible: (visible: boolean) => {
-      outlineVisible = visible;
-      if (outlineObj) {
-        outlineObj.visible = visible;
+      outlines.setOutlineVisible(visible);
+      onRequestRender();
+    },
+    setOpenedGroupId: (groupId: string | null) => {
+      openedGroupId = groupId;
+    },
+    setMultiSelectMode: (active: boolean) => {
+      multiSelectMode = active;
+      if (!active) {
+        multiSelectedIds = [];
+        outlines.clearMulti();
+      } else {
+        outlines.syncMulti(multiSelectedIds, resolveById);
       }
       onRequestRender();
     },
+    setMultiSelectedIds: (ids: string[]) => {
+      multiSelectedIds = ids;
+      if (multiSelectMode) {
+        outlines.syncMulti(ids, resolveById);
+        onRequestRender();
+      }
+    },
     selectById,
     getSelectedId: () => selectedId,
-    getSelectedMesh: () => selectedMesh,
+    getSelectedMesh: () => selectedObj,
     syncOutline,
     dispose,
   };

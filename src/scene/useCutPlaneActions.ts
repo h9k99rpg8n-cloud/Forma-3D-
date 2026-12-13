@@ -2,6 +2,7 @@ import {RefObject, useCallback, useState} from 'react';
 import {generateProjectId} from '../projects/projectService';
 import {EditableMeshData, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
+import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
 import {isLightKind} from './lightCatalog';
 import {bisectEditableMesh} from './meshBisect';
@@ -58,7 +59,7 @@ export function useCutPlaneActions(params: {
   const startCutMode = useCallback(() => {
     const id = selectedIdRef.current;
     const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-    if (!obj || isLightKind(obj.kind) || obj.visible === false) return;
+    if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || obj.visible === false) return;
     clearSubSessions();
     controllerRef.current?.setCutPlaneMode(true, 'move');
     setCutSession({objectId: obj.id, objectName: obj.name, tool: 'move'});
@@ -86,7 +87,7 @@ export function useCutPlaneActions(params: {
     const obj = objectsRef.current.find((item) => item.id === cutSession.objectId);
     const plane = obj ? controllerRef.current?.getCutPlaneLocalData(obj.id) : null;
     const sourceMesh: EditableMeshData | null =
-      obj && !isLightKind(obj.kind)
+      obj && !isLightKind(obj.kind) && !isDelkaKind(obj.kind)
         ? obj.meshData
           ? cloneEditableMeshData(obj.meshData)
           : createDefaultEditableMesh(obj.kind)

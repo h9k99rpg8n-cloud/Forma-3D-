@@ -1,9 +1,10 @@
+import {isDelkaKind} from '../scene/delkaCatalog';
 import {
   createDefaultEditableMesh,
   extractMeshEdges,
 } from '../scene/editableMeshData';
 import {isLightKind} from '../scene/lightCatalog';
-import {ProjectRecord} from '../types/forma';
+import {PrimitiveKind, ProjectRecord} from '../types/forma';
 
 export interface ProjectRealStats {
   vertices: number;
@@ -30,7 +31,13 @@ export function computeProjectRealStats(
       continue;
     }
     meshCount += 1;
-    const data = obj.meshData ?? createDefaultEditableMesh(obj.kind);
+    if (isDelkaKind(obj.kind)) {
+      vertices += 4;
+      edges += 4;
+      faces += 1;
+      continue;
+    }
+    const data = obj.meshData ?? createDefaultEditableMesh(obj.kind as PrimitiveKind);
     vertices += Math.floor(data.vertices.length / 3);
     faces += data.faces.length;
     edges += extractMeshEdges(data.faces).length;

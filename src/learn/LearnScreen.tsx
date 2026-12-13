@@ -1,4 +1,4 @@
-import {BookOpen, Clock} from 'lucide-react';
+import {BookOpen, Compass, Sparkles} from 'lucide-react';
 import {APP_VERSION} from '../types/forma';
 import {IosInstallGuide} from './IosInstallGuide';
 
@@ -6,13 +6,40 @@ interface LearnScreenProps {
   isStandalone: boolean;
 }
 
+const GUIDE_ITEMS = [
+  {
+    title: 'Escena, Carpetas y Grupos',
+    detail: 'Ajusta el tamaño de Escena, organiza en carpetas anidadas, agrupa varios objetos con Multiselección y bloquea, duplica o elimina cualquier elemento.',
+  },
+  {
+    title: 'Medios: Delka 2D y Delka 3D',
+    detail: 'Abre Medios para importar una foto (Delka 2D) o un video fluido (Delka 3D), transformarlos en la escena y aplicarles filtros en tiempo real (Neblina, Borroso o Distorsionado).',
+  },
+  {
+    title: 'Navegación táctil',
+    detail: 'Arrastra con 1 dedo para orbitar, pellizca para acercar/alejar y usa 2 dedos para desplazar la vista.',
+  },
+  {
+    title: 'Modelado y Subdivisión',
+    detail: 'Al seleccionar una malla puedes subdividir, cortar con el plano rojo personalizable, o editar vértices, aristas y caras (extruir y fusionar).',
+  },
+  {
+    title: 'Luces y Materiales',
+    detail: 'Las luces muestran su icono según tipo. Los materiales usan materiales físicos reales de Three.js con color, texturas, rugosidad, transparencia y brillo propio.',
+  },
+  {
+    title: 'Proyectos y Respaldo',
+    detail: 'Al crear un proyecto entras directo al editor y al salir se guarda una captura real de tu escena. Puedes exportar modelos OBJ/GLB y respaldos JSON.',
+  },
+];
+
 export function LearnScreen({isStandalone}: LearnScreenProps) {
   return (
     <div className="space-y-6 pt-2">
       <header className="space-y-1">
         <h1 className="font-display text-2xl font-bold text-[#F3F4F6]">Aprendizaje</h1>
         <p className="text-sm text-[#9CA3AF]">
-          Centro de guías y documentación de Forma-3D {APP_VERSION}.
+          Guía práctica de herramientas de Forma-3D {APP_VERSION}.
         </p>
       </header>
 
@@ -21,20 +48,50 @@ export function LearnScreen({isStandalone}: LearnScreenProps) {
           <div className="w-11 h-11 rounded-2xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center shrink-0">
             <BookOpen className="w-5 h-5 text-blue-400" aria-hidden="true" />
           </div>
-          <div className="space-y-1.5 min-w-0">
+          <div className="space-y-1 min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-blue-300">
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Próximamente</span>
+              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Referencia v{APP_VERSION}</span>
             </div>
             <h2 className="font-display text-lg font-bold text-[#F3F4F6]">
-              Documentación completa de Forma-3D
+              Cómo trabajar en la escena 3D
             </h2>
-            <p className="text-sm text-[#D1D5DB] leading-relaxed">
-              Aquí aparecerán las guías ilustradas paso a paso con capturas reales de cada herramienta:
-              modelado, edición por cara/vértice/arista, luces, cielo, materiales, texturas y exportación OBJ/GLB.
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {GUIDE_ITEMS.map((item) => (
+            <div
+              key={item.title}
+              className="rounded-2xl bg-[#0F131D] border border-white/8 p-3.5 space-y-1"
+            >
+              <h3 className="text-sm font-semibold text-[#F3F4F6]">{item.title}</h3>
+              <p className="text-xs text-[#D1D5DB] leading-relaxed">{item.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section
+        aria-disabled="true"
+        className="rounded-3xl bg-[#141821]/70 border border-white/10 p-5 flex items-center justify-between gap-3 opacity-75"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4 text-[#9CA3AF]" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-[#F3F4F6] truncate">
+              Documentación interactiva completa
+            </h2>
+            <p className="text-xs text-[#9CA3AF] truncate">
+              Espacio reservado para próximas guías paso a paso.
             </p>
           </div>
         </div>
+        <span className="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold bg-white/6 border border-white/12 text-[#9CA3AF]">
+          Próximamente
+        </span>
       </section>
 
       <IosInstallGuide isStandalone={isStandalone} />

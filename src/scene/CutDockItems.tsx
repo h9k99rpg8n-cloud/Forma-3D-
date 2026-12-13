@@ -37,8 +37,8 @@ export function CutDockItems({
         aria-pressed={cutSession.tool === 'move'}
         className={`${dockButtonBase} ${
           cutSession.tool === 'move'
-            ? 'bg-white/12 text-sky-300'
-            : 'text-white hover:bg-white/8 active:scale-[0.95]'
+            ? 'bg-white/12 text-red-300'
+            : 'text-white hover:bg-white/8'
         }`}
       >
         <Move className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
@@ -54,8 +54,8 @@ export function CutDockItems({
         aria-pressed={cutSession.tool === 'rotate'}
         className={`${dockButtonBase} ${
           cutSession.tool === 'rotate'
-            ? 'bg-white/12 text-sky-300'
-            : 'text-white hover:bg-white/8 active:scale-[0.95]'
+            ? 'bg-white/12 text-red-300'
+            : 'text-white hover:bg-white/8'
         }`}
       >
         <RotateCw className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
@@ -68,7 +68,7 @@ export function CutDockItems({
         type="button"
         onClick={onApplyCut}
         aria-label="Aplicar corte"
-        className={`${dockButtonBase} bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 active:scale-[0.95]`}
+        className={`${dockButtonBase} bg-red-500/25 text-red-200 hover:bg-red-500/35`}
       >
         <Check className="w-[20px] h-[20px]" strokeWidth={2.1} aria-hidden="true" />
         <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">

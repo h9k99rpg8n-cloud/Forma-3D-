@@ -122,7 +122,10 @@ export function getMaterialSpherePreviewUrl(id: MaterialPresetId): string {
   const hy = -0.3;
   const hz = 0.917;
   const shininess = preset ? Math.max(8, (1 - preset.roughness) * 90) : 24;
-  const specWeight = preset ? (preset.metalness > 0.5 ? 0.65 : (1 - preset.roughness) * 0.55) : 0.25;
+  const specWeight = preset ? (preset.metalness > 0.5 ? 0.65 : (1 - preset.roughness) * 0.48) : 0.25;
+  const coatWeight = preset ? preset.clearcoat * 0.55 : 0;
+  const coatShininess = preset ? Math.max(24, (1 - preset.clearcoatRoughness) * 140) : 48;
+  const sheenWeight = preset ? preset.sheen * 48 : 0;
 
   for (let py = 0; py < SPHERE_SIZE; py++) {
     for (let px = 0; px < SPHERE_SIZE; px++) {
@@ -144,8 +147,11 @@ export function getMaterialSpherePreviewUrl(id: MaterialPresetId): string {
       const diff = Math.max(0, dx * lx + dy * ly + nz * lz);
       const light = 0.24 + diff * 0.82;
       const ndoth = Math.max(0, dx * hx + dy * hy + nz * hz);
-      const spec = Math.pow(ndoth, shininess) * specWeight * 255;
-      const rim = Math.pow(1 - nz, 2.6) * 26;
+      const spec =
+        (Math.pow(ndoth, shininess) * specWeight +
+          Math.pow(ndoth, coatShininess) * coatWeight) *
+        255;
+      const rim = Math.pow(1 - nz, 2.6) * (24 + sheenWeight);
       const aa = r2 > 0.92 ? Math.max(0, (1 - r2) / 0.08) : 1;
 
       out[p] = clampByte(maps.albedo[tp] * light + spec + rim);

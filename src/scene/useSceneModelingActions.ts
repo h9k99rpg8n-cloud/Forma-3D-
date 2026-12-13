@@ -5,9 +5,11 @@ import {
   SubElementTarget,
 } from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
+import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
 import {isLightKind} from './lightCatalog';
 import {extrudeMeshFace} from './meshExtrude';
+import {subdivideEditableMeshSimple} from './meshSubdivide';
 import {
   findNearestVertexIndex,
   mergeMeshVertices,
@@ -63,13 +65,20 @@ export function useSceneModelingActions(params: {
     setMergeSession(null);
   }, []);
 
-  const cut = useCutPlaneActions({
+  const {
+    cutSession,
+    setCutSession,
+    startCutMode,
+    setCutPlaneTool,
+    applyCutPlane,
+    cancelCutMode,
+  } = useCutPlaneActions({
     objectsRef, selectedIdRef, controllerRef, commitObjects,
     recordStep, setModelingNotice, clearSubSessions,
   });
 
   const getEditableMeshForObject = useCallback((obj: SceneObjectRecord): EditableMeshData | null => {
-    if (isLightKind(obj.kind)) return null;
+    if (isLightKind(obj.kind) || isDelkaKind(obj.kind)) return null;
     return obj.meshData ? cloneEditableMeshData(obj.meshData) : createDefaultEditableMesh(obj.kind);
   }, []);
 
@@ -92,7 +101,7 @@ export function useSceneModelingActions(params: {
     (target: SubElementTarget | null) => {
       const id = selectedIdRef.current;
       const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-      if (!obj || isLightKind(obj.kind) || target?.type !== 'face') {
+      if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || target?.type !== 'face') {
         setModelingNotice('Toca primero una cara para extruir.');
         return;
       }
@@ -165,7 +174,7 @@ export function useSceneModelingActions(params: {
     (target: SubElementTarget | null) => {
       const id = selectedIdRef.current;
       const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-      if (!obj || isLightKind(obj.kind) || target?.type !== 'vertex') {
+      if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || target?.type !== 'vertex') {
         setModelingNotice('Toca primero un vértice para fusionar.');
         return;
       }
@@ -227,20 +236,47 @@ export function useSceneModelingActions(params: {
     executeMergeWithTarget(nearest);
   }, [executeMergeWithTarget, getEditableMeshForObject, mergeSession, objectsRef]);
 
-  const cancelVertexMerge = useCallback(() => setMergeSession(null), []);
+  const cancelVertexMerge = useCallback(() => {
+    setMergeSession(null);
+  }, []);
+
+  const subdivideSelectedObject = useCallback(() => {
+    const id = selectedIdRef.current;
+    const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
+    const meshData = obj ? getEditableMeshForObject(obj) : null;
+    if (!obj || !meshData) return;
+
+    const res = subdivideEditableMeshSimple(meshData);
+    if (!res.ok) {
+      setModelingNotice(res.reason);
+      return;
+    }
+
+    clearSubSessions();
+    controllerRef.current?.previewObjectMeshData(obj.id, res.meshData);
+    const nextObjects = applySubTransformMeshUpdate(objectsRef.current, obj.id, res.meshData);
+    commitObjects(nextObjects, obj.id);
+    recordStep({
+      actionType: 'subdivide',
+      objectName: obj.name,
+      objects: nextObjects,
+      targetId: obj.id,
+    });
+    setModelingNotice(`Subdividido · ${res.meshData.faces.length} caras`);
+  }, [clearSubSessions, commitObjects, controllerRef, getEditableMeshForObject, objectsRef, recordStep, selectedIdRef]);
 
   const clearAllModelingSessions = useCallback(() => {
     clearSubSessions();
-    cut.setCutSession((prev) => {
+    setCutSession((prev) => {
       if (prev) controllerRef.current?.setCutPlaneMode(false);
       return null;
     });
-  }, [clearSubSessions, controllerRef, cut]);
+  }, [clearSubSessions, controllerRef, setCutSession]);
 
   return {
     extrudeSession,
     mergeSession,
-    cutSession: cut.cutSession,
+    cutSession,
     modelingNotice,
     startExtrude,
     updateExtrudeDistance,
@@ -251,10 +287,11 @@ export function useSceneModelingActions(params: {
     executeMergeWithTarget,
     mergeWithNearestVertex,
     cancelVertexMerge,
-    startCutMode: cut.startCutMode,
-    setCutPlaneTool: cut.setCutPlaneTool,
-    applyCutPlane: cut.applyCutPlane,
-    cancelCutMode: cut.cancelCutMode,
+    subdivideSelectedObject,
+    startCutMode,
+    setCutPlaneTool,
+    applyCutPlane,
+    cancelCutMode,
     clearAllModelingSessions,
   };
 }

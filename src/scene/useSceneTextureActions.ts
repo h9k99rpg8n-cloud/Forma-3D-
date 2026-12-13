@@ -1,7 +1,8 @@
 import {MutableRefObject, RefObject, useCallback, useState} from 'react';
-import {importObjectTextureFile} from '../storage/textureAssetStore';
+import {deleteObjectTextureAsset, importObjectTextureFile} from '../storage/textureAssetStore';
 import {MaterialPresetId, SceneObjectRecord} from '../types/forma';
 import {HistoryActionType} from './historyCommands';
+import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {getMaterialPreset} from './materialPresets';
 import {SceneEngineController} from './SceneEngine';
@@ -38,7 +39,7 @@ export function useSceneTextureActions({
   const setObjectMaterialPreset = useCallback(
     (objectId: string, presetId: MaterialPresetId | undefined) => {
       const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target || isLightKind(target.kind)) return;
+      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind)) return;
       if (target.materialPreset === presetId) return;
 
       const currentColor = normalizeHexColor(target.color);
@@ -50,6 +51,9 @@ export function useSceneTextureActions({
       if (nextColor !== currentColor) {
         controllerRef.current?.setObjectColor(objectId, nextColor);
       }
+      if (target.roughness !== undefined) {
+        controllerRef.current?.setObjectSurfaceProps(objectId, {roughness: undefined});
+      }
       controllerRef.current?.setObjectMaterialPreset(objectId, presetId);
 
       const nextObjects = objectsRef.current.map((item) =>
@@ -58,6 +62,7 @@ export function useSceneTextureActions({
               ...item,
               color: nextColor,
               materialPreset: presetId,
+              roughness: undefined,
             }
           : item
       );
@@ -79,14 +84,17 @@ export function useSceneTextureActions({
   const importObjectTexture = useCallback(
     async (objectId: string, file: File) => {
       const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target || isLightKind(target.kind)) return;
+      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind)) return;
 
       setTextureBusy(true);
       setTextureError(null);
       try {
         const asset = await importObjectTextureFile(file);
         const currentTarget = objectsRef.current.find((item) => item.id === objectId);
-        if (!currentTarget) return;
+        if (!currentTarget) {
+          void deleteObjectTextureAsset(asset.assetId);
+          return;
+        }
 
         const currentColor = normalizeHexColor(currentTarget.color);
         const nextColor =

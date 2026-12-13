@@ -1,6 +1,8 @@
 import {RefObject, useEffect, useRef, useState} from 'react';
 import {
   ScaleAccessibilityMode,
+  SceneFolderRecord,
+  SceneGroupRecord,
   SceneObjectRecord,
   SelectionSubMode,
   SkySettings,
@@ -18,11 +20,15 @@ export function useSceneViewportSession(params: {
   mountRef: RefObject<HTMLDivElement | null>;
   controllerRef: RefObject<SceneEngineController | null>;
   initialObjectsRef: RefObject<SceneObjectRecord[]>;
+  initialFoldersRef: RefObject<SceneFolderRecord[]>;
+  initialGroupsRef: RefObject<SceneGroupRecord[]>;
   initialSelectedRef: RefObject<string | null>;
   initialSkyRef: RefObject<SkySettings>;
   gridVisible: boolean;
   cameraSensitivity: number;
   scaleMode: ScaleAccessibilityMode;
+  cutPlaneColor: string;
+  cutPlaneOpacity: number;
   interactionEnabled: boolean;
   activeTool: TransformToolMode;
   subMode: SelectionSubMode;
@@ -45,11 +51,15 @@ export function useSceneViewportSession(params: {
     mountRef,
     controllerRef,
     initialObjectsRef,
+    initialFoldersRef,
+    initialGroupsRef,
     initialSelectedRef,
     initialSkyRef,
     gridVisible,
     cameraSensitivity,
     scaleMode,
+    cutPlaneColor,
+    cutPlaneOpacity,
     interactionEnabled,
     activeTool,
     subMode,
@@ -97,8 +107,20 @@ export function useSceneViewportSession(params: {
   selectRef.current = onSelectObject;
   const resetUiRef = useRef(onResetSessionUi);
   resetUiRef.current = onResetSessionUi;
-  const settingsRef = useRef({gridVisible, cameraSensitivity, scaleMode});
-  settingsRef.current = {gridVisible, cameraSensitivity, scaleMode};
+  const settingsRef = useRef({
+    gridVisible,
+    cameraSensitivity,
+    scaleMode,
+    cutPlaneColor,
+    cutPlaneOpacity,
+  });
+  settingsRef.current = {
+    gridVisible,
+    cameraSensitivity,
+    scaleMode,
+    cutPlaneColor,
+    cutPlaneOpacity,
+  };
 
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -136,11 +158,15 @@ export function useSceneViewportSession(params: {
     mountSceneEngine({
       container,
       initialObjects: initialObjectsRef.current,
+      initialFolders: initialFoldersRef.current,
+      initialGroups: initialGroupsRef.current,
       initialSelectedObjectId: initialSelectedRef.current,
       initialSky: initialSkyRef.current,
       initialGridVisible: settingsRef.current.gridVisible,
       initialCameraSensitivity: settingsRef.current.cameraSensitivity,
       initialScaleMode: settingsRef.current.scaleMode,
+      initialCutPlaneColor: settingsRef.current.cutPlaneColor,
+      initialCutPlaneOpacity: settingsRef.current.cutPlaneOpacity,
       onProgress: ({progress: nextProgress, status}) => {
         if (cancelled) return;
         setProgress(nextProgress);
@@ -206,6 +232,10 @@ export function useSceneViewportSession(params: {
   useEffect(() => {
     controllerRef.current?.setScaleMode(scaleMode);
   }, [scaleMode, ready, controllerRef]);
+
+  useEffect(() => {
+    controllerRef.current?.setCutPlaneStyle(cutPlaneColor, cutPlaneOpacity);
+  }, [cutPlaneColor, cutPlaneOpacity, ready, controllerRef]);
 
   return {progress, statusText, loadError, ready, contextLost, graphicsInfo, camQuat};
 }

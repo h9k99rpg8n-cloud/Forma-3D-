@@ -9,6 +9,7 @@ import {
   requestPersistentStorage,
 } from '../storage/storageQuota';
 import {useEditorSettings} from '../storage/useEditorSettings';
+import {CutPlaneCustomizeSection} from '../scene/CutPlaneCustomizeSection';
 import {APP_VERSION, StorageDiagnostics} from '../types/forma';
 import {ScaleAccessibilityControl} from './ScaleAccessibilityControl';
 
@@ -118,12 +119,17 @@ export function SettingsScreen({
         )}
       </section>
 
-      {/* Accesibilidad */}
+      {/* Accesibilidad y Personalización */}
       <ScaleAccessibilityControl
         scaleMode={editorSettings.scaleMode}
         onChangeScaleMode={(scaleMode) =>
           updateEditorSettings({...editorSettings, scaleMode})
         }
+      />
+
+      <CutPlaneCustomizeSection
+        settings={editorSettings}
+        onChangeSettings={updateEditorSettings}
       />
 
       {/* Instalación en iPhone / Web */}

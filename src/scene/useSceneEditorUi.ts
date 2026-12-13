@@ -2,15 +2,20 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   LightKind,
   PrimitiveKind,
+  SceneGroupRecord,
   SceneObjectRecord,
   SelectionSubMode,
   TransformToolMode,
 } from '../types/forma';
 import {ContextualPanelId} from './BottomContextualBar';
+import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 
 export function useSceneEditorUi(params: {
   selectedObject: SceneObjectRecord | null;
+  selectedGroup: SceneGroupRecord | null;
+  selectedLocked: boolean;
+  multiSelectMode: boolean;
   addPrimitive: (kind: PrimitiveKind) => void;
   addLight: (kind: LightKind) => void;
   deselectObject: () => void;
@@ -19,6 +24,9 @@ export function useSceneEditorUi(params: {
 }) {
   const {
     selectedObject,
+    selectedGroup,
+    selectedLocked,
+    multiSelectMode,
     addPrimitive,
     addLight,
     deselectObject,
@@ -33,14 +41,14 @@ export function useSceneEditorUi(params: {
   const [materialDockOpen, setMaterialDockOpen] = useState(false);
   const [numericStripOpen, setNumericStripOpen] = useState(false);
 
-  const selectedId = selectedObject?.id ?? null;
+  const selectedId = selectedObject?.id ?? selectedGroup?.id ?? null;
   const prevSelectedIdRef = useRef<string | null>(selectedId);
 
   useEffect(() => {
     const prevId = prevSelectedIdRef.current;
     prevSelectedIdRef.current = selectedId;
 
-    if (!selectedObject) {
+    if ((!selectedObject && !selectedGroup) || multiSelectMode || selectedLocked) {
       setActiveTool('select');
       setSubMode('object');
       setMaterialDockOpen(false);
@@ -51,6 +59,8 @@ export function useSceneEditorUi(params: {
         prev === 'material' ||
         prev === 'material_presets' ||
         prev === 'material_texture' ||
+        prev === 'material_surface' ||
+        prev === 'delka_filters' ||
         prev === 'light_intensity' ||
         prev === 'light_temp' ||
         prev === 'light_shadows'
@@ -60,7 +70,7 @@ export function useSceneEditorUi(params: {
       return;
     }
 
-    if (prevId !== selectedObject.id) {
+    if (prevId !== selectedId) {
       setSubMode('object');
       setMaterialDockOpen(false);
       setNumericStripOpen(false);
@@ -70,13 +80,18 @@ export function useSceneEditorUi(params: {
         prev === 'material' ||
         prev === 'material_presets' ||
         prev === 'material_texture' ||
+        prev === 'material_surface' ||
+        prev === 'delka_filters' ||
         prev === 'light_intensity' ||
         prev === 'light_temp' ||
         prev === 'light_shadows'
           ? null
           : prev
       );
-    } else if (isLightKind(selectedObject.kind)) {
+    } else if (
+      selectedGroup ||
+      (selectedObject && (isLightKind(selectedObject.kind) || isDelkaKind(selectedObject.kind)))
+    ) {
       if (subMode !== 'object') {
         setSubMode('object');
         clearSubUi();
@@ -86,7 +101,7 @@ export function useSceneEditorUi(params: {
       }
     }
 
-    if (selectedObject.kind === 'light_directional' && activeTool === 'scale') {
+    if (selectedObject?.kind === 'light_directional' && activeTool === 'scale') {
       setActiveTool('select');
       setNumericStripOpen(false);
     }
@@ -96,7 +111,10 @@ export function useSceneEditorUi(params: {
     }
   }, [
     selectedObject,
+    selectedGroup,
     selectedId,
+    selectedLocked,
+    multiSelectMode,
     activeTool,
     subMode,
     materialDockOpen,
@@ -117,6 +135,7 @@ export function useSceneEditorUi(params: {
 
   const handleSelectSubMode = useCallback(
     (nextMode: SelectionSubMode) => {
+      if (selectedLocked || multiSelectMode || !selectedObject) return;
       setActivePanel(null);
       setMaterialDockOpen(false);
       setActiveTool('select');
@@ -125,11 +144,11 @@ export function useSceneEditorUi(params: {
       clearSubUi();
       clearModelingSessions?.();
     },
-    [clearModelingSessions, clearSubUi]
+    [clearModelingSessions, clearSubUi, multiSelectMode, selectedLocked, selectedObject]
   );
 
   const handleEnterMaterialMode = useCallback(() => {
-    if (!selectedObject) return;
+    if (!selectedObject || selectedLocked || isDelkaKind(selectedObject.kind)) return;
     if (isLightKind(selectedObject.kind)) {
       setActivePanel((prev) => (prev === 'material' ? null : 'material'));
       return;
@@ -140,14 +159,15 @@ export function useSceneEditorUi(params: {
     clearSubUi();
     clearModelingSessions?.();
     setMaterialDockOpen(true);
-  }, [clearModelingSessions, clearSubUi, selectedObject]);
+  }, [clearModelingSessions, clearSubUi, selectedLocked, selectedObject]);
 
   const handleExitMaterialMode = useCallback(() => {
     setMaterialDockOpen(false);
     setActivePanel((prev) =>
       prev === 'material' ||
       prev === 'material_presets' ||
-      prev === 'material_texture'
+      prev === 'material_texture' ||
+      prev === 'material_surface'
         ? null
         : prev
     );
@@ -155,6 +175,7 @@ export function useSceneEditorUi(params: {
 
   const handleSelectTransformGroup = useCallback(
     (mode: Exclude<TransformToolMode, 'select'>) => {
+      if (selectedLocked || multiSelectMode) return;
       if (subMode === 'vertex' && (mode === 'rotate' || mode === 'scale')) return;
       setActivePanel(null);
       if (activeTool === mode) {
@@ -164,7 +185,7 @@ export function useSceneEditorUi(params: {
         setNumericStripOpen(false);
       }
     },
-    [activeTool, subMode]
+    [activeTool, multiSelectMode, selectedLocked, subMode]
   );
 
   const handleSelectPrimitive = useCallback(

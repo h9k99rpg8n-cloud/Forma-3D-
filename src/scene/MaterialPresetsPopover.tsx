@@ -1,6 +1,7 @@
 import {Check, Search, Sparkles, X} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {MaterialPresetId, SceneObjectRecord} from '../types/forma';
+import {isDelkaKind} from './delkaCatalog';
 import {
   MATERIAL_PRESETS,
   normalizeMaterialSearchText,
@@ -54,7 +55,7 @@ export function MaterialPresetsPopover({
     });
   }, [query]);
 
-  if (!open || !selectedObject) return null;
+  if (!open || !selectedObject || isDelkaKind(selectedObject.kind)) return null;
 
   const activePreset = selectedObject.materialPreset;
 

@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import {collectExportWorldPose} from './sceneHierarchySync';
 
 export type ModelExportFormat = 'obj' | 'glb';
 
@@ -74,6 +75,46 @@ function captureCleanModelSnapshot(params: {
   }
 }
 
+export function captureSceneThumbnail(params: {
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  renderer: THREE.WebGLRenderer;
+  meshMap: Map<string, THREE.Mesh>;
+}): string | null {
+  const raw = captureCleanModelSnapshot(params);
+  if (!raw) return null;
+  const srcCanvas = params.renderer.domElement;
+  if (srcCanvas.width <= 0 || srcCanvas.height <= 0) return raw;
+
+  try {
+    const outW = 320;
+    const outH = 200;
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const ctx = outCanvas.getContext('2d');
+    if (!ctx) return raw;
+
+    const srcRatio = srcCanvas.width / srcCanvas.height;
+    const dstRatio = outW / outH;
+    let sx = 0;
+    let sy = 0;
+    let sw = srcCanvas.width;
+    let sh = srcCanvas.height;
+    if (srcRatio > dstRatio) {
+      sw = Math.round(srcCanvas.height * dstRatio);
+      sx = Math.round((srcCanvas.width - sw) * 0.5);
+    } else if (srcRatio < dstRatio) {
+      sh = Math.round(srcCanvas.width / dstRatio);
+      sy = Math.round((srcCanvas.height - sh) * 0.5);
+    }
+    ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
+    return outCanvas.toDataURL('image/jpeg', 0.76);
+  } catch {
+    return raw;
+  }
+}
+
 export async function exportSceneToModel(params: {
   three: typeof THREE;
   scene: THREE.Scene;
@@ -85,8 +126,16 @@ export async function exportSceneToModel(params: {
 }): Promise<ModelExportResult> {
   const {three, scene, camera, renderer, meshMap, projectName, format} = params;
 
+  const isChainVisible = (obj: THREE.Object3D) => {
+    let curr: THREE.Object3D | null = obj;
+    while (curr) {
+      if (!curr.visible) return false;
+      curr = curr.parent;
+    }
+    return true;
+  };
   const sourceMeshes = Array.from(meshMap.values()).filter(
-    (mesh) => !mesh.userData.isLight && mesh.visible && Boolean(mesh.geometry)
+    (mesh) => !mesh.userData.isLight && isChainVisible(mesh) && Boolean(mesh.geometry)
   );
   if (sourceMeshes.length === 0) {
     throw new Error('No hay modelos visibles en la escena para exportar.');
@@ -95,12 +144,32 @@ export async function exportSceneToModel(params: {
   const captureDataUrl = captureCleanModelSnapshot({scene, camera, renderer, meshMap});
   const exportGroup = new three.Group();
   const tempMaterials: THREE.Material[] = [];
+  const tempTextures: THREE.Texture[] = [];
   const objNeutralMat = format === 'obj' ? new three.MeshBasicMaterial() : null;
   if (objNeutralMat) tempMaterials.push(objNeutralMat);
 
   let vertexCount = 0;
   let triangleCount = 0;
   let hasTextures = false;
+
+  const snapshotVideoTexture = (tex: THREE.Texture): THREE.CanvasTexture | null => {
+    const img = tex.image as HTMLVideoElement | undefined;
+    if (!img || !img.videoWidth || !img.videoHeight) return null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = Math.min(1024, img.videoWidth);
+      c.height = Math.round((c.width * img.videoHeight) / img.videoWidth);
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const snap = new three.CanvasTexture(c);
+      snap.colorSpace = three.SRGBColorSpace;
+      tempTextures.push(snap);
+      return snap;
+    } catch {
+      return null;
+    }
+  };
 
   try {
     for (const src of sourceMeshes) {
@@ -114,11 +183,32 @@ export async function exportSceneToModel(params: {
       let exportMat: THREE.Material;
       if (format === 'obj') {
         exportMat = objNeutralMat!;
+      } else if (src.userData.isDelka) {
+        const srcBasic = src.material as THREE.MeshBasicMaterial | undefined;
+        let mapTex = srcBasic?.map ?? null;
+        if (mapTex && (mapTex as THREE.VideoTexture).isVideoTexture) {
+          mapTex = snapshotVideoTexture(mapTex);
+        }
+        if (mapTex) hasTextures = true;
+        const std = new three.MeshStandardMaterial({
+          color: '#FFFFFF',
+          map: mapTex,
+          roughness: 0.9,
+          metalness: 0,
+          side: three.DoubleSide,
+          transparent: Boolean(srcBasic?.transparent),
+          alphaTest: srcBasic?.alphaTest ?? 0,
+        });
+        tempMaterials.push(std);
+        exportMat = std;
       } else {
-        const srcMat = src.material as THREE.MeshStandardMaterial | undefined;
+        const srcMat = src.material as
+          | THREE.MeshPhysicalMaterial
+          | THREE.MeshStandardMaterial
+          | undefined;
         const cloned = srcMat
           ? srcMat.clone()
-          : new three.MeshStandardMaterial({color: '#9CA3AF'});
+          : new three.MeshPhysicalMaterial({color: '#9CA3AF'});
         if (cloned.map || cloned.normalMap || cloned.roughnessMap) {
           hasTextures = true;
         }
@@ -128,9 +218,7 @@ export async function exportSceneToModel(params: {
 
       const cleanMesh = new three.Mesh(geo, exportMat);
       cleanMesh.name = src.name || 'Modelo';
-      cleanMesh.position.copy(src.position);
-      cleanMesh.rotation.copy(src.rotation);
-      cleanMesh.scale.copy(src.scale);
+      collectExportWorldPose(three, src, cleanMesh);
       exportGroup.add(cleanMesh);
     }
 
@@ -168,9 +256,8 @@ export async function exportSceneToModel(params: {
     };
   } finally {
     exportGroup.clear();
-    for (const mat of tempMaterials) {
-      mat.dispose();
-    }
+    for (const mat of tempMaterials) mat.dispose();
+    for (const tex of tempTextures) tex.dispose();
   }
 }
 

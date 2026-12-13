@@ -41,6 +41,10 @@ export type LightPropsPatch = Partial<
   >
 >;
 
+export type MaterialSurfacePatch = Partial<
+  Pick<SceneObjectRecord, 'roughness' | 'opacity' | 'emissiveIntensity' | 'emissiveColor'>
+>;
+
 export function buildNewPrimitiveRecord(
   kind: PrimitiveKind,
   existingObjects: SceneObjectRecord[]
@@ -222,12 +226,51 @@ export function applyLightPropsUpdate(
   });
 }
 
+export function sanitizeSurfacePropsPatch(patch: MaterialSurfacePatch): MaterialSurfacePatch {
+  const next: MaterialSurfacePatch = {};
+  if ('roughness' in patch) {
+    next.roughness =
+      typeof patch.roughness === 'number'
+        ? clampNumber(patch.roughness, 0, 1, 2)
+        : undefined;
+  }
+  if ('opacity' in patch) {
+    next.opacity =
+      typeof patch.opacity === 'number'
+        ? clampNumber(patch.opacity, 0.05, 1, 2)
+        : undefined;
+  }
+  if ('emissiveIntensity' in patch) {
+    next.emissiveIntensity =
+      typeof patch.emissiveIntensity === 'number'
+        ? clampNumber(patch.emissiveIntensity, 0, 3, 2)
+        : undefined;
+  }
+  if ('emissiveColor' in patch) {
+    next.emissiveColor =
+      typeof patch.emissiveColor === 'string' && patch.emissiveColor
+        ? normalizeHexColor(patch.emissiveColor)
+        : undefined;
+  }
+  return next;
+}
+
+export function applyMaterialSurfaceUpdate(
+  objects: SceneObjectRecord[],
+  objectId: string,
+  patch: MaterialSurfacePatch
+): SceneObjectRecord[] {
+  const clean = sanitizeSurfacePropsPatch(patch);
+  return objects.map((item) => (item.id === objectId ? {...item, ...clean} : item));
+}
+
 export function mergeLiveObjectState(
   objects: SceneObjectRecord[],
   selectedObjectId: string | null,
   liveTransform: ObjectTransformPayload | null,
   liveColor: {id: string; color: string} | null,
-  liveLightProps: {id: string; patch: LightPropsPatch} | null = null
+  liveLightProps: {id: string; patch: LightPropsPatch} | null = null,
+  liveSurfaceProps: {id: string; patch: MaterialSurfacePatch} | null = null
 ): SceneObjectRecord | null {
   if (!selectedObjectId) return null;
   const base = objects.find((item) => item.id === selectedObjectId) ?? null;
@@ -247,6 +290,9 @@ export function mergeLiveObjectState(
   }
   if (liveLightProps && liveLightProps.id === base.id) {
     merged = {...merged, ...liveLightProps.patch};
+  }
+  if (liveSurfaceProps && liveSurfaceProps.id === base.id) {
+    merged = {...merged, ...liveSurfaceProps.patch};
   }
   return merged;
 }

@@ -29,7 +29,7 @@ export interface LightRigEntry {
   tapHitMesh: THREE.Mesh;
   iconSprite: THREE.Sprite;
   iconMat: THREE.SpriteMaterial;
-  haloMesh: THREE.Mesh;
+  haloSprite: THREE.Sprite;
   light: THREE.DirectionalLight | THREE.PointLight | THREE.SpotLight;
   sunWheel: THREE.Mesh | null;
   distanceWire: THREE.LineSegments | null;
@@ -128,13 +128,16 @@ export function syncLightRigVisuals(
 
   const inv = 1 / Math.max(0.1, radius);
   if (def.supportsRadiusScale) {
-    entry.tapHitMesh.scale.setScalar(Math.max(1, 0.55 * inv));
-    const iconWorldSize = Math.min(0.92, 0.58 + radius * 0.08);
+    entry.tapHitMesh.scale.setScalar(Math.max(1, 0.58 * inv));
+    const iconWorldSize = Math.min(0.95, 0.68 + radius * 0.06);
     entry.iconSprite.scale.set(iconWorldSize * inv, iconWorldSize * inv, 1);
+    const haloWorldSize = iconWorldSize * 1.24;
+    entry.haloSprite.scale.set(haloWorldSize * inv, haloWorldSize * inv, 1);
     if (entry.distanceWire) entry.distanceWire.scale.setScalar(inv);
     if (entry.spotConeGroup) entry.spotConeGroup.scale.setScalar(inv);
   } else {
-    entry.iconSprite.scale.set(0.72, 0.72, 1);
+    entry.iconSprite.scale.set(0.76, 0.76, 1);
+    entry.haloSprite.scale.set(0.94, 0.94, 1);
   }
 
   if (entry.kind === 'light_directional') {
@@ -232,7 +235,12 @@ export function attachLightKindVisuals(params: {
     rays.raycast = () => {};
     rootMesh.add(rays);
 
-    const wheelMat = new three.MeshBasicMaterial({color: '#FACC15', toneMapped: false});
+    const wheelMat = new three.MeshBasicMaterial({
+      color: '#FACC15',
+      transparent: true,
+      opacity: 0.45,
+      toneMapped: false,
+    });
     const sunWheel = new three.Mesh(sharedSunWheelGeo, wheelMat);
     sunWheel.userData.objectId = recordId;
     sunWheel.userData.sunAngleHandle = recordId;
@@ -249,13 +257,6 @@ export function attachLightKindVisuals(params: {
     pt.shadow.normalBias = 0.025;
     rootMesh.add(pt);
 
-    const ring = new three.Line(sharedGeos.circleRingGeo, lineMat);
-    ring.raycast = () => {};
-    const ringVert = new three.Line(sharedGeos.circleRingGeo, lineMat);
-    ringVert.rotation.x = Math.PI / 2;
-    ringVert.raycast = () => {};
-    rootMesh.add(ring, ringVert);
-
     const distanceWire = new three.LineSegments(sharedGeos.pointDistanceGeo, dimLineMat);
     distanceWire.raycast = () => {};
     distanceWire.visible = false;
@@ -271,10 +272,6 @@ export function attachLightKindVisuals(params: {
   sp.shadow.focus = 1;
   sp.target.position.set(0, -4, 0);
   rootMesh.add(sp, sp.target);
-
-  const radRing = new three.Line(sharedGeos.circleRingGeo, lineMat);
-  radRing.raycast = () => {};
-  rootMesh.add(radRing);
 
   const spotConeGroup = new three.Group();
   const coneLines = new three.LineSegments(sharedGeos.spotConeSideGeo, lineMat);

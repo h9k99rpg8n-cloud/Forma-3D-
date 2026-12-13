@@ -1,3 +1,4 @@
+import {sanitizeProjectRecord} from '../projects/projectMigration';
 import {ProjectRecord} from '../types/forma';
 
 const DB_NAME = 'forma3d_launcher_db';
@@ -18,12 +19,21 @@ function sortNewestFirst(items: ProjectRecord[]): ProjectRecord[] {
   return [...items].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+function sanitizeRows(rawRows: unknown): ProjectRecord[] {
+  if (!Array.isArray(rawRows)) return [];
+  const clean: ProjectRecord[] = [];
+  for (const row of rawRows) {
+    const normalized = sanitizeProjectRecord(row);
+    if (normalized) clean.push(normalized);
+  }
+  return sortNewestFirst(clean);
+}
+
 function readFallback(): ProjectRecord[] {
   try {
     const raw = window.localStorage.getItem(FALLBACK_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? sortNewestFirst(parsed) : [];
+    return sanitizeRows(JSON.parse(raw));
   } catch {
     return [];
   }
@@ -82,8 +92,7 @@ export async function loadAllProjects(): Promise<ProjectRecord[]> {
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
       req.onsuccess = () => {
-        const rows = Array.isArray(req.result) ? (req.result as ProjectRecord[]) : [];
-        resolve(sortNewestFirst(rows));
+        resolve(sanitizeRows(req.result));
       };
       req.onerror = () => reject(req.error);
       tx.oncomplete = () => db.close();

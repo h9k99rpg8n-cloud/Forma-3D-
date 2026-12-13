@@ -1,6 +1,13 @@
-import {SceneObjectRecord, SkySettings} from '../types/forma';
+import {
+  SceneFolderRecord,
+  SceneGroupRecord,
+  SceneObjectRecord,
+  SkySettings,
+} from '../types/forma';
 import {
   buildHistoryLabel,
+  cloneSceneFolders,
+  cloneSceneGroups,
   cloneSceneObjects,
   HistoryActionType,
   HistoryEntry,
@@ -23,7 +30,9 @@ function nextHistoryId(): string {
 
 export function createInitialHistoryState(
   initialObjects: SceneObjectRecord[],
-  initialSky: SkySettings
+  initialSky: SkySettings,
+  initialFolders: SceneFolderRecord[] = [],
+  initialGroups: SceneGroupRecord[] = []
 ): SceneHistoryState {
   return {
     entries: [
@@ -32,6 +41,8 @@ export function createInitialHistoryState(
         actionType: 'base',
         label: 'Estado inicial',
         objects: cloneSceneObjects(initialObjects),
+        folders: cloneSceneFolders(initialFolders),
+        groups: cloneSceneGroups(initialGroups),
         sky: cloneSkySettings(initialSky),
         targetId: null,
         timestamp: Date.now(),
@@ -47,16 +58,21 @@ export function pushHistoryStep(
     actionType: Exclude<HistoryActionType, 'base'>;
     objectName: string;
     objects: SceneObjectRecord[];
+    folders?: SceneFolderRecord[];
+    groups?: SceneGroupRecord[];
     sky: SkySettings;
     targetId: string | null;
   }
 ): SceneHistoryState {
+  const current = state.entries[state.cursor];
   const truncated = state.entries.slice(0, state.cursor + 1);
   const nextEntry: HistoryEntry = {
     id: nextHistoryId(),
     actionType: params.actionType,
     label: buildHistoryLabel(params.actionType, params.objectName),
     objects: cloneSceneObjects(params.objects),
+    folders: cloneSceneFolders(params.folders ?? current?.folders ?? []),
+    groups: cloneSceneGroups(params.groups ?? current?.groups ?? []),
     sky: cloneSkySettings(params.sky),
     targetId: params.targetId,
     timestamp: Date.now(),

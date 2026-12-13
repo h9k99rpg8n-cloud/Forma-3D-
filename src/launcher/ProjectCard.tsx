@@ -1,4 +1,5 @@
 import {Copy, Download, Pencil, Trash2} from 'lucide-react';
+import {useMemo} from 'react';
 import {formatProjectDate} from '../projects/projectService';
 import {computeProjectRealStats} from '../projects/projectStats';
 import {ProjectThumbnail} from '../projects/ProjectThumbnail';
@@ -22,7 +23,7 @@ export function ProjectCard({
   onExport,
   onDelete,
 }: ProjectCardProps) {
-  const stats = computeProjectRealStats(project);
+  const stats = useMemo(() => computeProjectRealStats(project), [project]);
   const objectLabel =
     stats.totalObjects === 1 ? '1 objeto' : `${stats.totalObjects} objetos`;
   const lightLabel =
@@ -33,10 +34,15 @@ export function ProjectCard({
       <button
         type="button"
         onClick={() => onOpen(project)}
-        className="w-full text-left space-y-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70"
+        className="w-full text-left space-y-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 forma-press cursor-pointer"
       >
         <div className="flex items-center gap-3.5 min-h-[60px]">
-          <ProjectThumbnail template={project.template} className="w-14 h-14 shrink-0" />
+          <ProjectThumbnail
+            template={project.template}
+            thumbnailDataUrl={project.thumbnailDataUrl}
+            alt={`Captura de ${project.name}`}
+            className="w-[76px] h-14 shrink-0"
+          />
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-baseline justify-between gap-2">

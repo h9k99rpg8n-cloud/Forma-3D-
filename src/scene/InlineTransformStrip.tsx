@@ -1,7 +1,7 @@
 import {Pencil, RotateCcw} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {
-  SceneObjectRecord,
+  SceneObjectKind,
   SelectionSubMode,
   SubElementTarget,
 } from '../types/forma';
@@ -20,12 +20,21 @@ import {
 import {stopSceneEventBleed} from './usePopoverHost';
 import {SubStripValues} from './useSubElementState';
 
+export interface TransformStripTarget {
+  id: string;
+  name: string;
+  kind?: SceneObjectKind;
+  position: [number, number, number];
+  rotation?: [number, number, number];
+  scale?: [number, number, number];
+}
+
 interface InlineTransformStripProps {
   mode: 'move' | 'rotate' | 'scale';
   subMode: SelectionSubMode;
   subTarget: SubElementTarget | null;
   subValues: SubStripValues | null;
-  selectedObject: SceneObjectRecord;
+  selectedObject: TransformStripTarget;
   onPreviewTransform: (
     objectId: string,
     position: [number, number, number],
@@ -75,7 +84,8 @@ export function InlineTransformStrip(props: InlineTransformStripProps) {
   const pos = isSub ? subValues.move : selectedObject.position;
   const rotRad = isSub ? subValues.rotate : selectedObject.rotation ?? [0, 0, 0];
   const scl = isSub ? subValues.scale : selectedObject.scale ?? [1, 1, 1];
-  const isLightScale = !isSub && mode === 'scale' && isLightKind(selectedObject.kind);
+  const isLightScale =
+    !isSub && mode === 'scale' && Boolean(selectedObject.kind && isLightKind(selectedObject.kind));
 
   const decimals = mode === 'rotate' ? 1 : 2;
   const displayValues: [number, number, number] =

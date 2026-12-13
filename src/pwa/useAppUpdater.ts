@@ -219,7 +219,7 @@ export function useAppUpdater(options?: {
 
   const simulateNewVersion = useCallback(() => {
     setPendingRelease({
-      version: '0.4.2 (simulación)',
+      version: '0.4.6 (simulación)',
       summary: 'Simulación de descarga completa en segundo plano sin recarga automática.',
       highlights: [
         'Comprueba que la app esperó tu confirmación antes de actualizar.',

@@ -1,7 +1,10 @@
 import {
+  DelkaFilterId,
   EditableMeshData,
   MaterialPresetId,
   ScaleAccessibilityMode,
+  SceneFolderRecord,
+  SceneGroupRecord,
   SceneObjectRecord,
   SelectionSubMode,
   SkySettings,
@@ -12,7 +15,7 @@ import {
 import {AxisDirection} from './cameraController';
 import {GraphicsCapabilities} from './graphicsProbe';
 import type {ModelExportFormat, ModelExportResult} from './modelExporter';
-import {LightPropsPatch} from './sceneObjectUpdates';
+import {LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {ObjectTransformPayload} from './transformController';
 
 export interface SceneProgressUpdate {
@@ -27,6 +30,7 @@ export interface SceneEngineController {
   setGridVisible: (visible: boolean) => void;
   setCameraSensitivity: (sensitivity: number) => void;
   setScaleMode: (mode: ScaleAccessibilityMode) => void;
+  setCutPlaneStyle: (colorHex: string, opacity: number) => void;
   getGraphicsInfo: () => GraphicsCapabilities;
   setToolMode: (tool: TransformToolMode) => void;
   setSubMode: (mode: SelectionSubMode) => void;
@@ -45,8 +49,19 @@ export interface SceneEngineController {
     values: [number, number, number]
   ) => void;
   selectObjectById: (objectId: string | null) => void;
+  setOpenedGroupId: (groupId: string | null) => void;
+  setMultiSelectMode: (active: boolean) => void;
+  setMultiSelectedIds: (ids: string[]) => void;
+  syncHierarchyMetadata: (
+    objects: SceneObjectRecord[],
+    folders: SceneFolderRecord[],
+    groups: SceneGroupRecord[]
+  ) => void;
   addPrimitiveMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
   addLightRig: (record: SceneObjectRecord, autoSelect?: boolean) => void;
+  addDelkaMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
+  setDelkaPlayback: (objectId: string, patch: {playing?: boolean; muted?: boolean}) => void;
+  setDelkaFilter: (objectId: string, filter: DelkaFilterId) => void;
   renameObjectMesh: (objectId: string, nextName: string) => void;
   setObjectVisibility: (objectId: string, visible: boolean) => void;
   previewObjectTransform: (
@@ -56,6 +71,7 @@ export interface SceneEngineController {
     scale: [number, number, number]
   ) => void;
   setObjectColor: (objectId: string, colorHex: string) => void;
+  setObjectSurfaceProps: (objectId: string, patch: MaterialSurfacePatch) => void;
   setObjectMaterialPreset: (
     objectId: string,
     presetId: MaterialPresetId | undefined
@@ -64,9 +80,12 @@ export interface SceneEngineController {
   setLightProps: (objectId: string, patch: LightPropsPatch) => void;
   syncObjectsSnapshot: (
     records: SceneObjectRecord[],
-    preferredSelectedId?: string | null
+    preferredSelectedId?: string | null,
+    folders?: SceneFolderRecord[],
+    groups?: SceneGroupRecord[]
   ) => string | null;
   setSky: (sky: SkySettings) => Promise<void>;
+  captureThumbnail: () => string | null;
   exportSceneModel: (
     format: ModelExportFormat,
     projectName: string
@@ -77,11 +96,15 @@ export interface SceneEngineController {
 export interface MountSceneEngineParams {
   container: HTMLElement;
   initialObjects: SceneObjectRecord[];
+  initialFolders?: SceneFolderRecord[];
+  initialGroups?: SceneGroupRecord[];
   initialSelectedObjectId?: string | null;
   initialSky?: SkySettings;
   initialGridVisible?: boolean;
   initialCameraSensitivity?: number;
   initialScaleMode?: ScaleAccessibilityMode;
+  initialCutPlaneColor?: string;
+  initialCutPlaneOpacity?: number;
   onProgress: (update: SceneProgressUpdate) => void;
   onCameraQuaternion: (q: [number, number, number, number]) => void;
   onSelectObject: (objectId: string | null) => void;

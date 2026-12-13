@@ -1,6 +1,7 @@
 import {Palette, X} from 'lucide-react';
 import {useEffect} from 'react';
 import {SceneObjectRecord} from '../types/forma';
+import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {PropertiesColorSection} from './PropertiesColorSection';
 import {DEFAULT_OBJECT_COLOR, normalizeHexColor} from './transformMath';
@@ -30,7 +31,7 @@ export function MaterialBasePopover({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  if (!open || !selectedObject || selectedObject.visible === false) {
+  if (!open || !selectedObject || selectedObject.visible === false || isDelkaKind(selectedObject.kind)) {
     return null;
   }
 

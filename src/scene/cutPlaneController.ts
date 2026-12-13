@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 export interface CutPlaneController {
   activateForMesh: (mesh: THREE.Mesh | null) => void;
   deactivate: () => void;
+  setStyle: (colorHex: string, opacity: number) => void;
   isActive: () => boolean;
   getPlaneObject: () => THREE.Object3D | null;
   getLocalCutPlane: (
@@ -27,9 +28,9 @@ export function createCutPlaneController(params: {
   const planeGeo = new three.PlaneGeometry(1, 1);
   planeGeo.rotateX(-Math.PI / 2);
   const planeMat = new three.MeshBasicMaterial({
-    color: '#38BDF8',
+    color: '#EF4444',
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.34,
     side: three.DoubleSide,
     depthWrite: false,
     toneMapped: false,
@@ -41,7 +42,7 @@ export function createCutPlaneController(params: {
 
   const borderGeo = new three.EdgesGeometry(planeGeo);
   const borderMat = new three.LineBasicMaterial({
-    color: '#7DD3FC',
+    color: '#FCA5A5',
     toneMapped: false,
   });
   const borderLines = new three.LineSegments(borderGeo, borderMat);
@@ -131,9 +132,24 @@ export function createCutPlaneController(params: {
     stemGeo.dispose();
   };
 
+  const borderColorScratch = new three.Color();
+
+  const setStyle = (colorHex: string, opacity: number) => {
+    const cleanColor = /^#[0-9a-fA-F]{6}$/.test(colorHex) ? colorHex : '#EF4444';
+    const cleanOpacity = Number.isFinite(opacity)
+      ? Math.min(0.75, Math.max(0.15, opacity))
+      : 0.34;
+    planeMat.color.set(cleanColor);
+    planeMat.opacity = cleanOpacity;
+    borderColorScratch.set(cleanColor).lerp(new three.Color('#FFFFFF'), 0.42);
+    borderMat.color.copy(borderColorScratch);
+    onRequestRender();
+  };
+
   return {
     activateForMesh,
     deactivate,
+    setStyle,
     isActive: () => active,
     getPlaneObject: () => (active ? root : null),
     getLocalCutPlane,

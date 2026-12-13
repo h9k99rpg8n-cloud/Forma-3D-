@@ -5,10 +5,17 @@ const SETTINGS_STORE = 'settings';
 const SETTINGS_KEY = 'editor_preferences_v1';
 const FALLBACK_STORAGE_KEY = 'forma3d_editor_settings_fallback_v1';
 
+export const DEFAULT_CUT_PLANE_COLOR = '#EF4444';
+export const DEFAULT_CUT_PLANE_OPACITY = 0.34;
+export const DEFAULT_SCENE_PANEL_SIZE = 56;
+
 export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   showGrid: true,
   cameraSensitivity: 1,
   scaleMode: 'both',
+  cutPlaneColor: DEFAULT_CUT_PLANE_COLOR,
+  cutPlaneOpacity: DEFAULT_CUT_PLANE_OPACITY,
+  scenePanelSize: DEFAULT_SCENE_PANEL_SIZE,
 };
 
 function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): EditorSettings {
@@ -18,7 +25,28 @@ function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): Edit
     Number.isFinite(rawSens) && rawSens >= 0.4 && rawSens <= 2.5 ? rawSens : 1;
   const scaleMode: ScaleAccessibilityMode =
     raw?.scaleMode === 'single' ? 'single' : 'both';
-  return {showGrid, cameraSensitivity, scaleMode};
+  const cutPlaneColor =
+    typeof raw?.cutPlaneColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.cutPlaneColor)
+      ? raw.cutPlaneColor.toUpperCase()
+      : DEFAULT_CUT_PLANE_COLOR;
+  const rawOpacity = Number(raw?.cutPlaneOpacity);
+  const cutPlaneOpacity =
+    Number.isFinite(rawOpacity) && rawOpacity >= 0.15 && rawOpacity <= 0.75
+      ? Math.round(rawOpacity * 100) / 100
+      : DEFAULT_CUT_PLANE_OPACITY;
+  const rawPanel = Number(raw?.scenePanelSize);
+  const scenePanelSize =
+    Number.isFinite(rawPanel) && rawPanel >= 36 && rawPanel <= 84
+      ? Math.round(rawPanel)
+      : DEFAULT_SCENE_PANEL_SIZE;
+  return {
+    showGrid,
+    cameraSensitivity,
+    scaleMode,
+    cutPlaneColor,
+    cutPlaneOpacity,
+    scenePanelSize,
+  };
 }
 
 function readFallbackSettings(): EditorSettings {

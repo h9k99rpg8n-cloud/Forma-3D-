@@ -149,8 +149,8 @@ export function ModelingActionStrip({
       )}
 
       {cutSession && (
-        <div className="px-3.5 py-1.5 rounded-full bg-[#141821]/88 border border-sky-400/40 text-sm font-medium text-sky-200 shadow-lg flex items-center gap-1.5">
-          <Scissors className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
+        <div className="px-3.5 py-1.5 rounded-full bg-[#141821]/88 border border-red-400/45 text-sm font-medium text-red-200 shadow-lg flex items-center gap-1.5">
+          <Scissors className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
           <span>Mueve o rota el plano para cortar {cutSession.objectName}</span>
         </div>
       )}

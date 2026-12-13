@@ -2,6 +2,7 @@ import {AlertTriangle, Image as ImageIcon, Loader2, Trash2, Upload, X} from 'luc
 import {useEffect, useState} from 'react';
 import {loadObjectTextureBlob} from '../storage/textureAssetStore';
 import {SceneObjectRecord} from '../types/forma';
+import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {stopSceneEventBleed} from './usePopoverHost';
 
@@ -60,7 +61,8 @@ export function TexturePopover({
     !open ||
     !selectedObject ||
     selectedObject.visible === false ||
-    isLightKind(selectedObject.kind)
+    isLightKind(selectedObject.kind) ||
+    isDelkaKind(selectedObject.kind)
   ) {
     return null;
   }

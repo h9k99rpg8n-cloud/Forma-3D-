@@ -4,6 +4,7 @@ import type {
   TransformControlsGizmo,
 } from 'three/addons/controls/TransformControls.js';
 import {ScaleAccessibilityMode, TransformToolMode} from '../types/forma';
+import {computeLocalObjectBounds} from './selectionOutlines';
 import {widenTouchPickers} from './transformGizmoSetup';
 import {MAX_LIGHT_RADIUS, MIN_LIGHT_RADIUS} from './transformMath';
 
@@ -102,13 +103,15 @@ export function createTransformController(params: {
     scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
   });
 
+  const tempGroupBounds = new three.Box3();
   const applyModeAndAttachment = () => {
     const scaleBlockedForLight =
       activeTool === 'scale' &&
       Boolean(activeMesh?.userData.isLight) &&
       !activeMesh?.userData.supportsRadiusScale;
+    const isLocked = Boolean(activeMesh?.userData.effectiveLocked);
 
-    if (!interactable || activeTool === 'select' || !activeMesh || scaleBlockedForLight) {
+    if (!interactable || activeTool === 'select' || !activeMesh || scaleBlockedForLight || isLocked) {
       controls.detach();
       controls.enabled = false;
       onRequestRender();
@@ -128,15 +131,11 @@ export function createTransformController(params: {
   };
 
   const captureScaleAnchor = (obj: THREE.Object3D) => {
-    const mesh = obj as THREE.Mesh;
-    const geo = mesh.geometry;
-    if (!geo) return null;
-    if (!geo.boundingBox) geo.computeBoundingBox();
-    if (!geo.boundingBox) return null;
+    if (!computeLocalObjectBounds(three, obj, tempGroupBounds)) return null;
     return {
       startPos: obj.position.clone(),
       startScale: obj.scale.clone(),
-      min: geo.boundingBox.min.clone(),
+      min: tempGroupBounds.min.clone(),
     };
   };
 

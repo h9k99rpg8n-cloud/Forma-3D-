@@ -1,9 +1,24 @@
 import type * as THREE from 'three';
-import {SceneObjectRecord} from '../types/forma';
+import {
+  SceneFolderRecord,
+  SceneGroupRecord,
+  SceneObjectRecord,
+} from '../types/forma';
+import {isDelkaKind} from './delkaCatalog';
+import {DelkaMeshPool} from './delkaFactory';
+import {
+  isGroupEffectivelyVisible,
+  isObjectEffectivelyVisible,
+} from './hierarchyMath';
 import {isLightKind} from './lightCatalog';
 import {LightRigPool} from './lightsFactory';
 import {PrimitiveMeshPool} from './primitivesFactory';
 import type {SceneEngineController} from './sceneEngineTypes';
+import {
+  applyRecordParentAndFlags,
+  buildAllMeshesIntoScene,
+  syncGroupsInScene,
+} from './sceneHierarchySync';
 import {SelectionController} from './selectionController';
 import {SubElementController} from './subElementController';
 
@@ -50,6 +65,7 @@ export function createNoopSceneController(): SceneEngineController {
     setGridVisible: noop,
     setCameraSensitivity: noop,
     setScaleMode: noop,
+    setCutPlaneStyle: noop,
     getGraphicsInfo: () => ({
       webgl2Supported: false,
       webglSupported: false,
@@ -65,24 +81,33 @@ export function createNoopSceneController(): SceneEngineController {
     previewSubTransform: noop,
     commitSubTransform: noop,
     selectObjectById: noop,
+    setOpenedGroupId: noop,
+    setMultiSelectMode: noop,
+    setMultiSelectedIds: noop,
+    syncHierarchyMetadata: noop,
     addPrimitiveMesh: noop,
     addLightRig: noop,
+    addDelkaMesh: noop,
+    setDelkaPlayback: noop,
+    setDelkaFilter: noop,
     renameObjectMesh: noop,
     setObjectVisibility: noop,
     previewObjectTransform: noop,
     setObjectColor: noop,
+    setObjectSurfaceProps: noop,
     setObjectMaterialPreset: noop,
     setObjectTexture: async () => {},
     setLightProps: noop,
     syncObjectsSnapshot: () => null,
     setSky: async () => {},
+    captureThumbnail: () => null,
     exportSceneModel: async () => null,
     dispose: noop,
   };
 }
 
 export function applyMeshTransformValues(
-  mesh: THREE.Mesh,
+  mesh: THREE.Object3D,
   position: [number, number, number],
   rotation: [number, number, number],
   scale: [number, number, number]
@@ -93,11 +118,14 @@ export function applyMeshTransformValues(
 }
 
 export function syncSceneMeshSnapshot(params: {
+  three: typeof THREE;
   scene: THREE.Scene;
   primitivePool: PrimitiveMeshPool;
   lightPool: LightRigPool;
+  delkaPool: DelkaMeshPool;
   meshMap: Map<string, THREE.Mesh>;
   meshList: THREE.Mesh[];
+  groupMap: Map<string, THREE.Group>;
   selectionController: SelectionController;
   subElementController?: SubElementController;
   syncTransformAttachment: () => void;
@@ -105,14 +133,19 @@ export function syncSceneMeshSnapshot(params: {
   onSelectObject: (objectId: string | null) => void;
   onRequestRender: () => void;
   records: SceneObjectRecord[];
+  folders: SceneFolderRecord[];
+  groups: SceneGroupRecord[];
   preferredSelectedId?: string | null;
 }): string | null {
   const {
+    three,
     scene,
     primitivePool,
     lightPool,
+    delkaPool,
     meshMap,
     meshList,
+    groupMap,
     selectionController,
     subElementController,
     syncTransformAttachment,
@@ -120,21 +153,27 @@ export function syncSceneMeshSnapshot(params: {
     onSelectObject,
     onRequestRender,
     records,
+    folders,
+    groups,
     preferredSelectedId,
   } = params;
 
   const nextIds = new Set(records.map((item) => item.id));
+  const nextGroupIds = new Set(groups.map((item) => item.id));
   const previousSelectedId = selectionController.getSelectedId();
 
-  if (previousSelectedId && !nextIds.has(previousSelectedId)) {
+  if (previousSelectedId && !nextIds.has(previousSelectedId) && !nextGroupIds.has(previousSelectedId)) {
     selectionController.selectById(null);
     syncTransformAttachment();
   }
 
+  syncGroupsInScene({three, scene, groupMap, groups, folders});
+
   for (const [id, mesh] of Array.from(meshMap.entries())) {
     if (!nextIds.has(id)) {
-      scene.remove(mesh);
+      mesh.parent?.remove(mesh);
       if (mesh.userData.isLight) lightPool.disposeRig(mesh);
+      else if (mesh.userData.isDelka) delkaPool.disposeMesh(mesh);
       else primitivePool.disposeMesh(mesh);
       meshMap.delete(id);
     }
@@ -147,14 +186,16 @@ export function syncSceneMeshSnapshot(params: {
     if (!mesh) {
       mesh = isLightKind(record.kind)
         ? lightPool.createRig(record)
-        : primitivePool.createMesh(record);
-      scene.add(mesh);
+        : isDelkaKind(record.kind)
+          ? delkaPool.createMesh(record)
+          : primitivePool.createMesh(record);
       meshMap.set(record.id, mesh);
     } else if (isLightKind(record.kind)) {
       lightPool.updateRigFromRecord(record);
+    } else if (isDelkaKind(record.kind)) {
+      delkaPool.updateMeshFromRecord(mesh, record);
     } else {
       mesh.name = record.name;
-      mesh.visible = record.visible !== false;
       applyMeshTransformValues(
         mesh,
         record.position,
@@ -164,28 +205,34 @@ export function syncSceneMeshSnapshot(params: {
       primitivePool.updateMeshGeometry(mesh, record);
       primitivePool.setMeshColor(mesh, record.color);
       primitivePool.setMeshMaterialPreset(mesh, record.materialPreset);
+      primitivePool.setMeshSurfaceProps(mesh, {
+        roughness: record.roughness,
+        opacity: record.opacity,
+        emissiveIntensity: record.emissiveIntensity,
+        emissiveColor: record.emissiveColor,
+      });
       void primitivePool.setMeshTexture(mesh, record.textureAssetId);
     }
+    applyRecordParentAndFlags({scene, groupMap, mesh, record, folders, groups, delkaPool});
     meshList.push(mesh);
   }
 
-  const preferred = preferredSelectedId
-    ? records.find((item) => item.id === preferredSelectedId) ?? null
-    : null;
-  const previous = previousSelectedId
-    ? records.find((item) => item.id === previousSelectedId) ?? null
-    : null;
+  const canSelectId = (candidateId: string | null | undefined): string | null => {
+    if (!candidateId) return null;
+    const obj = records.find((item) => item.id === candidateId);
+    if (obj) return isObjectEffectivelyVisible(obj, folders, groups) ? obj.id : null;
+    const grp = groups.find((item) => item.id === candidateId);
+    if (grp) return isGroupEffectivelyVisible(grp, folders) ? grp.id : null;
+    return null;
+  };
 
-  let resolvedSelectedId: string | null = null;
-  if (preferred && preferred.visible !== false) {
-    resolvedSelectedId = preferred.id;
-  } else if (previous && previous.visible !== false) {
-    resolvedSelectedId = previous.id;
-  }
+  const resolvedSelectedId = canSelectId(preferredSelectedId) ?? canSelectId(previousSelectedId);
 
   selectionController.selectById(resolvedSelectedId);
   selectionController.syncOutline();
-  subElementController?.setActiveMesh(selectionController.getSelectedMesh());
+  const activeNode = selectionController.getSelectedMesh();
+  const activeMesh = activeNode && !activeNode.userData.isGroup ? (activeNode as THREE.Mesh) : null;
+  subElementController?.setActiveMesh(activeMesh);
   subElementController?.syncAfterMeshMutation();
   syncTransformAttachment();
   syncEnvironmentLighting();
@@ -196,22 +243,27 @@ export function syncSceneMeshSnapshot(params: {
 }
 
 export function populateInitialMeshes(
+  three: typeof THREE,
   scene: THREE.Scene,
   primitivePool: PrimitiveMeshPool,
   lightPool: LightRigPool,
-  initialObjects: SceneObjectRecord[]
-): {meshMap: Map<string, THREE.Mesh>; meshList: THREE.Mesh[]} {
-  const meshMap = new Map<string, THREE.Mesh>();
-  const meshList: THREE.Mesh[] = [];
-  for (const record of initialObjects) {
-    const mesh = isLightKind(record.kind)
-      ? lightPool.createRig(record)
-      : primitivePool.createMesh(record);
-    scene.add(mesh);
-    meshMap.set(record.id, mesh);
-    meshList.push(mesh);
-  }
-  return {meshMap, meshList};
+  delkaPool: DelkaMeshPool,
+  initialObjects: SceneObjectRecord[],
+  initialFolders: SceneFolderRecord[] = [],
+  initialGroups: SceneGroupRecord[] = []
+): {meshMap: Map<string, THREE.Mesh>; meshList: THREE.Mesh[]; groupMap: Map<string, THREE.Group>} {
+  return buildAllMeshesIntoScene({
+    three,
+    scene,
+    primitivePool,
+    lightPool,
+    delkaPool,
+    objects: initialObjects,
+    folders: initialFolders,
+    groups: initialGroups,
+    isLightKindFn: isLightKind,
+    isDelkaKindFn: isDelkaKind,
+  });
 }
 
 export function createSceneRenderer(
@@ -241,4 +293,3 @@ export function createSceneRenderer(
   container.appendChild(renderer.domElement);
   return renderer;
 }
-

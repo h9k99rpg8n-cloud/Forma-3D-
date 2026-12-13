@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.4.1';
+const APP_VERSION = packageJson.version?.trim() || '0.4.5';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: luces con Color y Temperatura separados, materiales Piedra y Liso, y menús a 16 px.`,
+      summary: `Forma-3D ${version}: filtros en tiempo real para Delka 2D/3D (Neblina, Borroso y Distorsionado) y materiales renovados con materiales físicos de Three.js.`,
       highlights: [
-        'Luces Direccional, Puntual y Foco con Color y Temperatura (K) totalmente independientes.',
-        'Dos nuevos materiales procedurales: Piedra y Liso, en la lista horizontal con buscador.',
-        'Menús deslizantes a 16 px, modo web app sin barra de Safari, safe-area y guardado sin conexión.',
+        'Nuevos filtros para Delka 2D y Delka 3D: Normal, Neblina, Borroso y Distorsionado en tiempo real por GPU sin trabar el video ni perder transparencia.',
+        'Materiales de la librería Three.js (MeshPhysicalMaterial) con capas físicas reales de barniz, brillo, anisotropía e iluminación ambiental sutil.',
+        'Mantenimiento general y optimización para iPhone: auto-pausa de videos al salir de la app, limpieza segura de texturas y conteo completo en Escena.',
       ],
     },
     null,
@@ -186,6 +186,9 @@ export default defineConfig(() => {
       },
     },
     server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true as const,
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },

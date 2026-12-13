@@ -2,7 +2,9 @@ import {
   Box,
   Cone,
   Cylinder,
+  Film,
   Globe,
+  Image as ImageIcon,
   Pill,
   Square,
 } from 'lucide-react';
@@ -26,6 +28,8 @@ const MESH_ICONS = {
   capsule: Pill,
   cone: Cone,
   plane: Square,
+  delka_2d: ImageIcon,
+  delka_3d: Film,
 } as const;
 
 function TorusSvgIcon({className = 'w-5 h-5'}: {className?: string}) {

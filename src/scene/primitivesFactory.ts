@@ -5,16 +5,19 @@ import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshDa
 import {buildEditableBufferGeometry, EditableMeshTopology, syncGeometryPositions} from './editableMeshGeometry';
 import {isMaterialPresetId} from './materialPresets';
 import {createProceduralTexturesForPreset, ProceduralMaterialTextures} from './materialProceduralTextures';
-import {applyPresetToMeshMaterial, loadTextureImageFromBlob} from './primitiveMaterialHelpers';
+import {
+  applyPresetToMeshMaterial,
+  applySurfacePropsToMeshMaterial,
+  loadTextureImageFromBlob,
+  MeshSurfacePropsPatch,
+} from './primitiveMaterialHelpers';
 import {normalizeHexColor} from './transformMath';
 
 export interface PrimitiveMeshPool {
   createMesh: (record: SceneObjectRecord) => THREE.Mesh;
   setMeshColor: (mesh: THREE.Mesh, colorHex: string | undefined) => void;
-  setMeshMaterialPreset: (
-    mesh: THREE.Mesh,
-    presetId: MaterialPresetId | undefined
-  ) => void;
+  setMeshSurfaceProps: (mesh: THREE.Mesh, props: MeshSurfacePropsPatch) => void;
+  setMeshMaterialPreset: (mesh: THREE.Mesh, presetId: MaterialPresetId | undefined) => void;
   setMeshTexture: (mesh: THREE.Mesh, textureAssetId: string | undefined) => Promise<void>;
   updateMeshGeometry: (mesh: THREE.Mesh, record: SceneObjectRecord) => void;
   disposeMesh: (mesh: THREE.Mesh) => void;
@@ -25,31 +28,16 @@ export function createPrimitiveMeshPool(
   three: typeof THREE,
   onRequestRender?: () => void
 ): PrimitiveMeshPool {
-  const baseSolidMaterial = new three.MeshStandardMaterial({
-    color: '#9CA3AF',
-    roughness: 0.62,
-    metalness: 0.08,
+  const baseSolidMaterial = new three.MeshPhysicalMaterial({color: '#9CA3AF', roughness: 0.62, metalness: 0.08});
+  const baseFlatMaterial = new three.MeshPhysicalMaterial({
+    color: '#9CA3AF', roughness: 0.62, metalness: 0.08, flatShading: true,
+  });
+  const basePlaneMaterial = new three.MeshPhysicalMaterial({
+    color: '#9CA3AF', roughness: 0.68, metalness: 0.06, side: three.DoubleSide,
+    flatShading: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
 
-  const baseFlatMaterial = new three.MeshStandardMaterial({
-    color: '#9CA3AF',
-    roughness: 0.62,
-    metalness: 0.08,
-    flatShading: true,
-  });
-
-  const basePlaneMaterial = new three.MeshStandardMaterial({
-    color: '#9CA3AF',
-    roughness: 0.68,
-    metalness: 0.06,
-    side: three.DoubleSide,
-    flatShading: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-
-  const activeMaterials = new Set<THREE.MeshStandardMaterial>();
+  const activeMaterials = new Set<THREE.MeshPhysicalMaterial>();
   const activeGeometries = new Set<THREE.BufferGeometry>();
   const activeTextures = new Set<THREE.Texture>();
   const presetTexturesCache = new Map<MaterialPresetId, ProceduralMaterialTextures>();
@@ -64,7 +52,7 @@ export function createPrimitiveMeshPool(
     return cached;
   };
 
-  const disposeMaterialTexture = (mat: THREE.MeshStandardMaterial | undefined) => {
+  const disposeMaterialTexture = (mat: THREE.MeshPhysicalMaterial | undefined) => {
     if (!mat || !mat.map) return;
     const prev = mat.map;
     mat.map = null;
@@ -76,31 +64,28 @@ export function createPrimitiveMeshPool(
   };
 
   const setMeshColor = (mesh: THREE.Mesh, colorHex: string | undefined) => {
-    const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
     if (!mat) return;
-    mat.color.set(normalizeHexColor(colorHex));
+    const normalized = normalizeHexColor(colorHex);
+    mat.color.set(normalized);
+    applySurfacePropsToMeshMaterial({mesh, mat, baseColorHex: normalized});
   };
 
-  const setMeshMaterialPreset = (
-    mesh: THREE.Mesh,
-    presetId: MaterialPresetId | undefined
-  ) => {
-    const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+  const setMeshSurfaceProps = (mesh: THREE.Mesh, patch: MeshSurfacePropsPatch) => {
+    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
     if (!mat || poolDisposed) return;
-    applyPresetToMeshMaterial({
-      mesh,
-      mat,
-      presetId,
-      activeTextures,
-      getPresetTextures,
-    });
+    applySurfacePropsToMeshMaterial({mesh, mat, patch});
     onRequestRender?.();
   };
 
-  const restorePresetAlbedoIfNeeded = (
-    mesh: THREE.Mesh,
-    mat: THREE.MeshStandardMaterial
-  ) => {
+  const setMeshMaterialPreset = (mesh: THREE.Mesh, presetId: MaterialPresetId | undefined) => {
+    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
+    if (!mat || poolDisposed) return;
+    applyPresetToMeshMaterial({mesh, mat, presetId, activeTextures, getPresetTextures});
+    onRequestRender?.();
+  };
+
+  const restorePresetAlbedoIfNeeded = (mesh: THREE.Mesh, mat: THREE.MeshPhysicalMaterial) => {
     const activePreset = mesh.userData.materialPreset as MaterialPresetId | undefined;
     if (activePreset && isMaterialPresetId(activePreset)) {
       mat.map = getPresetTextures(activePreset).map;
@@ -108,11 +93,8 @@ export function createPrimitiveMeshPool(
     }
   };
 
-  const setMeshTexture = async (
-    mesh: THREE.Mesh,
-    textureAssetId: string | undefined
-  ): Promise<void> => {
-    const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+  const setMeshTexture = async (mesh: THREE.Mesh, textureAssetId: string | undefined): Promise<void> => {
+    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
     if (!mat || poolDisposed) return;
 
     const cleanId = textureAssetId?.trim() || undefined;
@@ -166,14 +148,8 @@ export function createPrimitiveMeshPool(
     }
   };
 
-  const attachGeometryFromRecord = (
-    mesh: THREE.Mesh,
-    kind: PrimitiveKind,
-    meshData?: EditableMeshData
-  ) => {
-    const data = meshData
-      ? cloneEditableMeshData(meshData)
-      : createDefaultEditableMesh(kind);
+  const attachGeometryFromRecord = (mesh: THREE.Mesh, kind: PrimitiveKind, meshData?: EditableMeshData) => {
+    const data = meshData ? cloneEditableMeshData(meshData) : createDefaultEditableMesh(kind);
     const {geometry, topology} = buildEditableBufferGeometry(three, data);
     activeGeometries.add(geometry);
     mesh.geometry = geometry;
@@ -182,12 +158,7 @@ export function createPrimitiveMeshPool(
 
   const createMesh = (record: SceneObjectRecord): THREE.Mesh => {
     const kind = record.kind as PrimitiveKind;
-    const baseMat =
-      kind === 'plane'
-        ? basePlaneMaterial
-        : kind === 'cube'
-          ? baseFlatMaterial
-          : baseSolidMaterial;
+    const baseMat = kind === 'plane' ? basePlaneMaterial : kind === 'cube' ? baseFlatMaterial : baseSolidMaterial;
     const material = baseMat.clone();
     material.color.set(normalizeHexColor(record.color));
     activeMaterials.add(material);
@@ -201,18 +172,21 @@ export function createPrimitiveMeshPool(
     mesh.receiveShadow = true;
     mesh.visible = record.visible !== false;
     mesh.position.set(record.position[0], record.position[1], record.position[2]);
-    if (record.rotation) {
-      mesh.rotation.set(record.rotation[0], record.rotation[1], record.rotation[2]);
-    }
-    if (record.scale) {
-      mesh.scale.set(record.scale[0], record.scale[1], record.scale[2]);
-    }
-    if (record.materialPreset) {
-      setMeshMaterialPreset(mesh, record.materialPreset);
-    }
-    if (record.textureAssetId) {
-      void setMeshTexture(mesh, record.textureAssetId);
-    }
+    if (record.rotation) mesh.rotation.set(record.rotation[0], record.rotation[1], record.rotation[2]);
+    if (record.scale) mesh.scale.set(record.scale[0], record.scale[1], record.scale[2]);
+    if (record.materialPreset) setMeshMaterialPreset(mesh, record.materialPreset);
+    applySurfacePropsToMeshMaterial({
+      mesh,
+      mat: material,
+      patch: {
+        roughness: record.roughness,
+        opacity: record.opacity,
+        emissiveIntensity: record.emissiveIntensity,
+        emissiveColor: record.emissiveColor,
+      },
+      baseColorHex: record.color,
+    });
+    if (record.textureAssetId) void setMeshTexture(mesh, record.textureAssetId);
     return mesh;
   };
 
@@ -241,7 +215,7 @@ export function createPrimitiveMeshPool(
 
   const disposeMesh = (mesh: THREE.Mesh) => {
     mesh.userData.texLoadToken = (Number(mesh.userData.texLoadToken) || 0) + 1;
-    const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
     disposeMaterialTexture(mat);
     if (mat) {
       mat.roughnessMap = null;
@@ -274,12 +248,7 @@ export function createPrimitiveMeshPool(
   };
 
   return {
-    createMesh,
-    setMeshColor,
-    setMeshMaterialPreset,
-    setMeshTexture,
-    updateMeshGeometry,
-    disposeMesh,
-    dispose,
+    createMesh, setMeshColor, setMeshSurfaceProps, setMeshMaterialPreset,
+    setMeshTexture, updateMeshGeometry, disposeMesh, dispose,
   };
 }

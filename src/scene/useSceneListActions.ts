@@ -1,18 +1,20 @@
 import {MutableRefObject, RefObject, useCallback} from 'react';
-import {SceneObjectRecord} from '../types/forma';
-import {HistoryActionType} from './historyCommands';
+import {
+  SceneFolderRecord,
+  SceneGroupRecord,
+  SceneObjectRecord,
+} from '../types/forma';
+import {
+  isGroupEffectivelyVisible,
+  isObjectEffectivelyVisible,
+} from './hierarchyMath';
 import {SceneEngineController} from './SceneEngine';
-
-interface SceneHistoryStepInput {
-  actionType: Exclude<HistoryActionType, 'base'>;
-  objectName: string;
-  objects: SceneObjectRecord[];
-  targetId: string | null;
-}
 
 interface UseSceneListActionsParams {
   projectId: string;
   objectsRef: MutableRefObject<SceneObjectRecord[]>;
+  foldersRef: MutableRefObject<SceneFolderRecord[]>;
+  groupsRef: MutableRefObject<SceneGroupRecord[]>;
   selectedIdRef: MutableRefObject<string | null>;
   controllerRef: RefObject<SceneEngineController | null>;
   saveFnRef: MutableRefObject<
@@ -22,43 +24,59 @@ interface UseSceneListActionsParams {
       selectedObjectId: string | null
     ) => Promise<void>
   >;
-  commitObjects: (
-    nextObjects: SceneObjectRecord[],
-    nextSelectedId: string | null
-  ) => void;
   setSelectedObjectId: (id: string | null) => void;
+  setOpenedGroupId: (id: string | null) => void;
   clearLiveEdits: () => void;
-  recordStep: (input: SceneHistoryStepInput) => void;
 }
 
 export function useSceneListActions({
   projectId,
   objectsRef,
+  foldersRef,
+  groupsRef,
   selectedIdRef,
   controllerRef,
   saveFnRef,
-  commitObjects,
   setSelectedObjectId,
+  setOpenedGroupId,
   clearLiveEdits,
-  recordStep,
 }: UseSceneListActionsParams) {
   const selectFromSceneList = useCallback(
-    (objectId: string) => {
-      const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target || target.visible === false) return;
-      clearLiveEdits();
-      selectedIdRef.current = objectId;
-      controllerRef.current?.selectObjectById(objectId);
-      setSelectedObjectId(objectId);
-      void saveFnRef.current(projectId, objectsRef.current, objectId);
+    (nodeId: string) => {
+      const obj = objectsRef.current.find((item) => item.id === nodeId);
+      if (obj) {
+        if (!isObjectEffectivelyVisible(obj, foldersRef.current, groupsRef.current)) return;
+        const targetGroupId = obj.groupId ?? null;
+        setOpenedGroupId(targetGroupId);
+        controllerRef.current?.setOpenedGroupId(targetGroupId);
+        clearLiveEdits();
+        selectedIdRef.current = nodeId;
+        controllerRef.current?.selectObjectById(nodeId);
+        setSelectedObjectId(nodeId);
+        void saveFnRef.current(projectId, objectsRef.current, nodeId);
+        return;
+      }
+      const grp = groupsRef.current.find((g) => g.id === nodeId);
+      if (grp && isGroupEffectivelyVisible(grp, foldersRef.current)) {
+        setOpenedGroupId(null);
+        controllerRef.current?.setOpenedGroupId(null);
+        clearLiveEdits();
+        selectedIdRef.current = nodeId;
+        controllerRef.current?.selectObjectById(nodeId);
+        setSelectedObjectId(nodeId);
+        void saveFnRef.current(projectId, objectsRef.current, nodeId);
+      }
     },
     [
       clearLiveEdits,
       controllerRef,
+      foldersRef,
+      groupsRef,
       objectsRef,
       projectId,
       saveFnRef,
       selectedIdRef,
+      setOpenedGroupId,
       setSelectedObjectId,
     ]
   );
@@ -69,72 +87,7 @@ export function useSceneListActions({
     controllerRef.current?.selectObjectById(null);
     setSelectedObjectId(null);
     void saveFnRef.current(projectId, objectsRef.current, null);
-  }, [
-    clearLiveEdits,
-    controllerRef,
-    objectsRef,
-    projectId,
-    saveFnRef,
-    selectedIdRef,
-    setSelectedObjectId,
-  ]);
+  }, [clearLiveEdits, controllerRef, objectsRef, projectId, saveFnRef, selectedIdRef, setSelectedObjectId]);
 
-  const renameObject = useCallback(
-    (objectId: string, nextName: string) => {
-      const cleaned = nextName.trim();
-      const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!cleaned || !target || target.name === cleaned) return;
-      controllerRef.current?.renameObjectMesh(objectId, cleaned);
-      const nextObjects = objectsRef.current.map((item) =>
-        item.id === objectId ? {...item, name: cleaned} : item
-      );
-      commitObjects(nextObjects, selectedIdRef.current);
-      recordStep({
-        actionType: 'rename',
-        objectName: `${target.name} → ${cleaned}`,
-        objects: nextObjects,
-        targetId: target.id,
-      });
-    },
-    [commitObjects, controllerRef, objectsRef, recordStep, selectedIdRef]
-  );
-
-  const toggleVisibility = useCallback(
-    (objectId: string) => {
-      const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target) return;
-      const nextVisible = target.visible === false;
-      clearLiveEdits();
-      controllerRef.current?.setObjectVisibility(objectId, nextVisible);
-      const nextObjects = objectsRef.current.map((item) =>
-        item.id === objectId ? {...item, visible: nextVisible} : item
-      );
-      const nextSelected =
-        !nextVisible && selectedIdRef.current === objectId
-          ? null
-          : selectedIdRef.current;
-      commitObjects(nextObjects, nextSelected);
-      recordStep({
-        actionType: nextVisible ? 'show' : 'hide',
-        objectName: target.name,
-        objects: nextObjects,
-        targetId: target.id,
-      });
-    },
-    [
-      clearLiveEdits,
-      commitObjects,
-      controllerRef,
-      objectsRef,
-      recordStep,
-      selectedIdRef,
-    ]
-  );
-
-  return {
-    selectFromSceneList,
-    deselectObject,
-    renameObject,
-    toggleVisibility,
-  };
+  return {selectFromSceneList, deselectObject};
 }

@@ -1,9 +1,12 @@
 import {
+  DelkaFilterId,
   EditorSettings,
   LightKind,
   MaterialPresetId,
   PrimitiveKind,
   SaveStatus,
+  SceneFolderRecord,
+  SceneGroupRecord,
   SceneObjectRecord,
   SkyPresetKind,
   SkySettings,
@@ -11,7 +14,8 @@ import {
 import {AddLightSheet} from './AddLightSheet';
 import {AddPrimitiveSheet} from './AddPrimitiveSheet';
 import {ContextualPanelId} from './BottomContextualBar';
-import {EditorSettingsPopover} from './EditorSettingsPopover';
+import {DelkaFilterPopover} from './DelkaFilterPopover';
+import {EditorSettingsFullscreen} from './EditorSettingsFullscreen';
 import {ExportModelSheet} from './ExportModelSheet';
 import {GraphicsCapabilities} from './graphicsProbe';
 import {HistoryEntry} from './historyCommands';
@@ -21,10 +25,13 @@ import {LightPropsPopover} from './LightPropsPopover';
 import {LightTemperaturePopover} from './LightTemperaturePopover';
 import {MaterialBasePopover} from './MaterialBasePopover';
 import {MaterialPresetsPopover} from './MaterialPresetsPopover';
+import {MaterialSurfacePopover} from './MaterialSurfacePopover';
+import {MediosPopover} from './MediosPopover';
 import {ModelExportFormat, ModelExportResult} from './modelExporter';
+import {DeleteConfirmTarget, SceneDeleteConfirmModal} from './SceneDeleteConfirmModal';
 import {SceneListSheet} from './SceneListSheet';
 import {SceneLoadingOverlay} from './SceneLoadingOverlay';
-import {LightPropsPatch} from './sceneObjectUpdates';
+import {LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {SkyPopover} from './SkyPopover';
 import {TexturePopover} from './TexturePopover';
 
@@ -32,8 +39,14 @@ interface SceneOverlaysProps {
   projectName: string;
   activePanel: ContextualPanelId;
   objects: SceneObjectRecord[];
+  folders: SceneFolderRecord[];
+  groups: SceneGroupRecord[];
   selectedObjectId: string | null;
   selectedObject: SceneObjectRecord | null;
+  openedGroupId: string | null;
+  multiSelectMode: boolean;
+  multiSelectedIds: string[];
+  deleteTarget: DeleteConfirmTarget | null;
   editorSettings: EditorSettings;
   saveStatus: SaveStatus;
   graphicsInfo: GraphicsCapabilities | null;
@@ -45,11 +58,38 @@ interface SceneOverlaysProps {
   loadError: string | null;
   contextLost: boolean;
   onClosePanel: () => void;
+  onCloseDeleteModal: () => void;
+  onConfirmDeleteNode: (
+    type: 'object' | 'folder' | 'group',
+    id: string,
+    mode?: 'keep_children' | 'delete_all' | 'ungroup'
+  ) => void;
   onSelectPrimitive: (kind: PrimitiveKind) => void;
   onSelectLight: (kind: LightKind) => void;
-  onSelectFromList: (objectId: string) => void;
-  onRenameObject: (objectId: string, nextName: string) => void;
-  onToggleVisibility: (objectId: string) => void;
+  delkaBusy: boolean;
+  delkaError: string | null;
+  onImportDelkaPhoto: (file: File) => Promise<boolean>;
+  onImportDelkaVideo: (file: File) => Promise<boolean>;
+  onSelectDelkaFilter: (objectId: string, filterId: DelkaFilterId) => void;
+  onClearDelkaError: () => void;
+  onSelectFromList: (id: string) => void;
+  onOpenGroup: (groupId: string) => void;
+  onCreateFolder: (name?: string, parentFolderId?: string | null) => void;
+  onRenameNode: (nodeType: 'object' | 'folder' | 'group', id: string, nextName: string) => void;
+  onDuplicateNode: (nodeType: 'object' | 'folder' | 'group', id: string) => void;
+  onRequestDeleteNode: (nodeType: 'object' | 'folder' | 'group', id: string) => void;
+  onMoveNode: (
+    nodeType: 'object' | 'folder' | 'group',
+    id: string,
+    dest: {folderId?: string | null; groupId?: string | null}
+  ) => void;
+  onToggleVisibility: (nodeType: 'object' | 'folder' | 'group', id: string) => void;
+  onToggleLock: (nodeType: 'object' | 'folder' | 'group', id: string) => void;
+  onToggleCollapsed: (nodeType: 'folder' | 'group', id: string) => void;
+  onEnterMultiSelect: () => void;
+  onExitMultiSelect: () => void;
+  onToggleMultiSelectId: (id: string) => void;
+  onCreateGroupFromSelection: () => void;
   onPreviewColor: (objectId: string, hex: string) => void;
   onCommitColor: (objectId: string, nextHex: string) => void;
   onPreviewColorTemp: (objectId: string, kelvin: number | undefined) => void;
@@ -58,13 +98,12 @@ interface SceneOverlaysProps {
   onCommitLightProps: (objectId: string, patch: LightPropsPatch) => void;
   textureBusy: boolean;
   textureError: string | null;
-  onToggleMaterialPreset: (
-    objectId: string,
-    presetId: MaterialPresetId | undefined
-  ) => void;
+  onToggleMaterialPreset: (objectId: string, presetId: MaterialPresetId | undefined) => void;
   onImportTexture: (objectId: string, file: File) => void;
   onClearTexture: (objectId: string) => void;
   onClearTextureError: () => void;
+  onPreviewSurfaceProps: (objectId: string, patch: MaterialSurfacePatch) => void;
+  onCommitSurfaceProps: (objectId: string, patch: MaterialSurfacePatch) => void;
   onExportModel: (format: ModelExportFormat) => Promise<ModelExportResult | null>;
   sky: SkySettings;
   skyBusy: boolean;
@@ -81,55 +120,26 @@ interface SceneOverlaysProps {
   onBackFromContextLost: () => void;
 }
 
-export function SceneOverlays({
-  projectName,
-  activePanel,
-  objects,
-  selectedObjectId,
-  selectedObject,
-  editorSettings,
-  saveStatus,
-  graphicsInfo,
-  historyEntries,
-  historyCursor,
-  ready,
-  progress,
-  statusText,
-  loadError,
-  contextLost,
-  onClosePanel,
-  onSelectPrimitive,
-  onSelectLight,
-  onSelectFromList,
-  onRenameObject,
-  onToggleVisibility,
-  onPreviewColor,
-  onCommitColor,
-  onPreviewColorTemp,
-  onCommitColorTemp,
-  onPreviewLightProps,
-  onCommitLightProps,
-  textureBusy,
-  textureError,
-  onToggleMaterialPreset,
-  onImportTexture,
-  onClearTexture,
-  onClearTextureError,
-  onExportModel,
-  sky,
-  skyBusy,
-  skyError,
-  onSelectSkyPreset,
-  onPreviewSky,
-  onCommitSky,
-  onImportCustomSky,
-  onClearSkyError,
-  onChangeSettings,
-  onSaveNow,
-  onJumpToHistory,
-  onBackFromError,
-  onBackFromContextLost,
-}: SceneOverlaysProps) {
+export function SceneOverlays(props: SceneOverlaysProps) {
+  const {
+    projectName, activePanel, objects, folders, groups, selectedObjectId, selectedObject,
+    openedGroupId, multiSelectMode, multiSelectedIds, deleteTarget,
+    editorSettings, saveStatus, graphicsInfo, historyEntries, historyCursor,
+    ready, progress, statusText, loadError, contextLost, onClosePanel,
+    onCloseDeleteModal, onConfirmDeleteNode,
+    onSelectPrimitive, onSelectLight, delkaBusy, delkaError,
+    onImportDelkaPhoto, onImportDelkaVideo, onSelectDelkaFilter, onClearDelkaError,
+    onSelectFromList, onOpenGroup, onCreateFolder, onRenameNode, onDuplicateNode,
+    onRequestDeleteNode, onMoveNode, onToggleVisibility, onToggleLock, onToggleCollapsed,
+    onEnterMultiSelect, onExitMultiSelect, onToggleMultiSelectId, onCreateGroupFromSelection,
+    onPreviewColor, onCommitColor, onPreviewColorTemp, onCommitColorTemp,
+    onPreviewLightProps, onCommitLightProps, textureBusy, textureError,
+    onToggleMaterialPreset, onImportTexture, onClearTexture, onClearTextureError,
+    onPreviewSurfaceProps, onCommitSurfaceProps, onExportModel,
+    sky, skyBusy, skyError, onSelectSkyPreset, onPreviewSky, onCommitSky,
+    onImportCustomSky, onClearSkyError, onChangeSettings, onSaveNow,
+    onJumpToHistory, onBackFromError, onBackFromContextLost,
+  } = props;
   const lightMode =
     activePanel === 'light_intensity' || activePanel === 'light_shadows'
       ? activePanel
@@ -140,18 +150,23 @@ export function SceneOverlays({
 
   return (
     <>
-      <AddPrimitiveSheet
-        open={activePanel === 'add'}
+      <AddPrimitiveSheet open={activePanel === 'add'} onClose={onClosePanel} onSelect={onSelectPrimitive} />
+      <AddLightSheet open={activePanel === 'add_light'} onClose={onClosePanel} onSelect={onSelectLight} />
+      <MediosPopover
+        open={activePanel === 'medios'}
+        busy={delkaBusy}
+        error={delkaError}
         onClose={onClosePanel}
-        onSelect={onSelectPrimitive}
+        onImportDelkaPhoto={onImportDelkaPhoto}
+        onImportDelkaVideo={onImportDelkaVideo}
+        onClearError={onClearDelkaError}
       />
-
-      <AddLightSheet
-        open={activePanel === 'add_light'}
+      <DelkaFilterPopover
+        open={activePanel === 'delka_filters'}
+        selectedObject={selectedObject}
         onClose={onClosePanel}
-        onSelect={onSelectLight}
+        onSelectFilter={onSelectDelkaFilter}
       />
-
       <SkyPopover
         open={activePanel === 'sky'}
         sky={sky}
@@ -164,108 +179,61 @@ export function SceneOverlays({
         onImportCustomSky={onImportCustomSky}
         onClearError={onClearSkyError}
       />
-
       <SceneListSheet
         open={activePanel === 'scene'}
         objects={objects}
+        folders={folders}
+        groups={groups}
         selectedObjectId={selectedObjectId}
+        openedGroupId={openedGroupId}
+        multiSelectMode={multiSelectMode}
+        multiSelectedIds={multiSelectedIds}
+        editorSettings={editorSettings}
+        onChangeSettings={onChangeSettings}
         onClose={onClosePanel}
         onSelectObject={onSelectFromList}
-        onRenameObject={onRenameObject}
+        onOpenGroup={onOpenGroup}
+        onCreateFolder={onCreateFolder}
+        onRenameNode={onRenameNode}
+        onDuplicateNode={onDuplicateNode}
+        onRequestDeleteNode={onRequestDeleteNode}
+        onMoveNode={onMoveNode}
         onToggleVisibility={onToggleVisibility}
+        onToggleLock={onToggleLock}
+        onToggleCollapsed={onToggleCollapsed}
+        onEnterMultiSelect={onEnterMultiSelect}
+        onExitMultiSelect={onExitMultiSelect}
+        onToggleMultiSelectId={onToggleMultiSelectId}
+        onCreateGroupFromSelection={onCreateGroupFromSelection}
       />
-
-      <MaterialBasePopover
-        open={activePanel === 'material'}
-        selectedObject={selectedObject}
-        onClose={onClosePanel}
-        onPreviewColor={onPreviewColor}
-        onCommitColor={onCommitColor}
-      />
-
-      <LightTemperaturePopover
-        open={activePanel === 'light_temp'}
-        selectedObject={selectedObject}
-        onClose={onClosePanel}
-        onPreviewColorTemp={onPreviewColorTemp}
-        onCommitColorTemp={onCommitColorTemp}
-      />
-
-      <MaterialPresetsPopover
-        open={activePanel === 'material_presets'}
-        selectedObject={selectedObject}
-        onClose={onClosePanel}
-        onTogglePreset={onToggleMaterialPreset}
-      />
-
-      <TexturePopover
-        open={activePanel === 'material_texture'}
-        selectedObject={selectedObject}
-        busy={textureBusy}
-        error={textureError}
-        onClose={onClosePanel}
-        onImportTexture={onImportTexture}
-        onClearTexture={onClearTexture}
-        onClearError={onClearTextureError}
-      />
-
-      <ExportModelSheet
-        open={activePanel === 'export'}
-        projectName={projectName}
-        visibleMeshCount={visibleMeshCount}
-        onClose={onClosePanel}
-        onExportModel={onExportModel}
-      />
-
-      <LightPropsPopover
-        mode={lightMode}
-        selectedObject={selectedObject}
-        onClose={onClosePanel}
-        onPreviewLightProps={onPreviewLightProps}
-        onCommitLightProps={onCommitLightProps}
-      />
-
-      <EditorSettingsPopover
-        open={activePanel === 'settings'}
-        settings={editorSettings}
-        saveStatus={saveStatus}
-        graphicsInfo={graphicsInfo}
-        onChangeSettings={onChangeSettings}
-        onSaveNow={onSaveNow}
-        onClose={onClosePanel}
-      />
-
-      <HistorySheet
-        open={activePanel === 'history'}
-        entries={historyEntries}
-        cursor={historyCursor}
-        onClose={onClosePanel}
-        onSelectIndex={onJumpToHistory}
+      <MaterialBasePopover open={activePanel === 'material'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewColor={onPreviewColor} onCommitColor={onCommitColor} />
+      <LightTemperaturePopover open={activePanel === 'light_temp'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewColorTemp={onPreviewColorTemp} onCommitColorTemp={onCommitColorTemp} />
+      <MaterialPresetsPopover open={activePanel === 'material_presets'} selectedObject={selectedObject} onClose={onClosePanel} onTogglePreset={onToggleMaterialPreset} />
+      <TexturePopover open={activePanel === 'material_texture'} selectedObject={selectedObject} busy={textureBusy} error={textureError} onClose={onClosePanel} onImportTexture={onImportTexture} onClearTexture={onClearTexture} onClearError={onClearTextureError} />
+      <MaterialSurfacePopover open={activePanel === 'material_surface'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewSurfaceProps={onPreviewSurfaceProps} onCommitSurfaceProps={onCommitSurfaceProps} />
+      <ExportModelSheet open={activePanel === 'export'} projectName={projectName} visibleMeshCount={visibleMeshCount} onClose={onClosePanel} onExportModel={onExportModel} />
+      <LightPropsPopover mode={lightMode} selectedObject={selectedObject} onClose={onClosePanel} onPreviewLightProps={onPreviewLightProps} onCommitLightProps={onCommitLightProps} />
+      <EditorSettingsFullscreen open={activePanel === 'settings'} settings={editorSettings} saveStatus={saveStatus} graphicsInfo={graphicsInfo} onChangeSettings={onChangeSettings} onSaveNow={onSaveNow} onClose={onClosePanel} />
+      <HistorySheet open={activePanel === 'history'} entries={historyEntries} cursor={historyCursor} onClose={onClosePanel} onSelectIndex={onJumpToHistory} />
+      <SceneDeleteConfirmModal
+        target={deleteTarget}
+        onClose={onCloseDeleteModal}
+        onConfirmDeleteObject={(id) => onConfirmDeleteNode('object', id, 'delete_all')}
+        onConfirmDeleteGroup={(id, mode) => onConfirmDeleteNode('group', id, mode)}
+        onConfirmDeleteFolder={(id, mode) => onConfirmDeleteNode('folder', id, mode)}
       />
 
       {contextLost && (
         <div className="fixed inset-0 z-40 bg-[#0B0D12]/90 flex flex-col items-center justify-center px-6 text-center space-y-4">
-          <p className="text-base font-semibold text-[#F3F4F6]">
-            Se interrumpió el contexto gráfico 3D
-          </p>
-          <button
-            type="button"
-            onClick={onBackFromContextLost}
-            className="min-h-[48px] px-5 rounded-2xl bg-blue-600 text-white text-sm font-semibold cursor-pointer"
-          >
+          <p className="text-base font-semibold text-[#F3F4F6]">Se interrumpió el contexto gráfico 3D</p>
+          <button type="button" onClick={onBackFromContextLost} className="min-h-[48px] px-5 rounded-2xl bg-blue-600 text-white text-sm font-semibold cursor-pointer">
             Volver al gestor
           </button>
         </div>
       )}
 
       {!ready && (
-        <SceneLoadingOverlay
-          projectName={projectName}
-          progress={progress}
-          statusText={statusText}
-          error={loadError}
-          onBack={onBackFromError}
-        />
+        <SceneLoadingOverlay projectName={projectName} progress={progress} statusText={statusText} error={loadError} onBack={onBackFromError} />
       )}
     </>
   );

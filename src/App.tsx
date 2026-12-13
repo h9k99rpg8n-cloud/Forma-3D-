@@ -6,6 +6,7 @@ import {LauncherScreen} from './launcher/LauncherScreen';
 import {RenameProjectModal} from './launcher/RenameProjectModal';
 import {SceneView} from './scene/SceneView';
 import {LearnScreen} from './learn/LearnScreen';
+import {cleanupOrphanedProjectAssets, cloneProjectBinaryAssets} from './projects/projectAssetLifecycle';
 import {exportProjectBackup, parseBackupFile} from './projects/projectBackup';
 import {
   applyProjectObjectsUpdate,
@@ -18,20 +19,14 @@ import {UpdateDetailsModal} from './pwa/UpdateDetailsModal';
 import {useAppUpdater} from './pwa/useAppUpdater';
 import {usePwaPlatform} from './pwa/usePwaPlatform';
 import {SettingsScreen} from './settings/SettingsScreen';
-import {
-  loadAllProjects,
-  removeProjectRecord,
-  saveProjectRecord,
-} from './storage/projectStore';
-import {
-  cleanupOrphanedProjectAssets,
-  cloneProjectBinaryAssets,
-} from './projects/projectAssetLifecycle';
+import {loadAllProjects, removeProjectRecord, saveProjectRecord} from './storage/projectStore';
 import {TemplatesScreen} from './templates/TemplatesScreen';
 import {
   NavTab,
   ProjectRecord,
   SaveStatus,
+  SceneFolderRecord,
+  SceneGroupRecord,
   SceneObjectRecord,
   SkySettings,
   TemplateKind,
@@ -94,9 +89,11 @@ export default function App() {
   const handleCreateProject = async (name: string, template: TemplateKind) => {
     const next = buildProjectFromTemplate(name, template);
     const updatedList = await saveProjectRecord(next);
+    projectsRef.current = updatedList;
     setProjects(updatedList);
     setActiveTab('projects');
-    showToast(`Proyecto «${next.name}» creado`);
+    setSaveStatus('saved');
+    setOpenedProject(next);
   };
 
   const handleRenameConfirm = async (project: ProjectRecord, nextName: string) => {
@@ -160,7 +157,10 @@ export default function App() {
       projectId: string,
       objects: SceneObjectRecord[],
       selectedObjectId: string | null,
-      sky?: SkySettings
+      sky?: SkySettings,
+      thumbnailDataUrl?: string | null,
+      folders?: SceneFolderRecord[],
+      groups?: SceneGroupRecord[]
     ): Promise<void> => {
       pendingSavesRef.current += 1;
       setSaveStatus('saving');
@@ -171,10 +171,7 @@ export default function App() {
           const current = projectsRef.current.find((item) => item.id === projectId);
           if (!current) return;
           const updated = applyProjectObjectsUpdate(
-            current,
-            objects,
-            selectedObjectId,
-            sky
+            current, objects, selectedObjectId, sky, thumbnailDataUrl, folders, groups
           );
           const updatedList = await saveProjectRecord(updated);
           projectsRef.current = updatedList;

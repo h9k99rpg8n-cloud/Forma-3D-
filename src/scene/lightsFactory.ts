@@ -32,9 +32,8 @@ export function createLightRigPool(
   const entries = new Map<string, LightRigEntry>();
   const iconTextures = createLightIconTexturePool(three, () => onTextureReady?.());
   const sharedGeos = createLightSharedGeometries(three);
-  const sharedHitGeo = new three.SphereGeometry(0.45, 12, 10);
-  const sharedHaloGeo = new three.SphereGeometry(0.38, 16, 12);
-  const sharedSunWheelGeo = new three.TorusGeometry(0.68, 0.048, 8, 36);
+  const sharedHitGeo = new three.SphereGeometry(0.46, 12, 10);
+  const sharedSunWheelGeo = new three.TorusGeometry(0.68, 0.042, 8, 36);
   sharedSunWheelGeo.rotateX(Math.PI / 2);
 
   const sharedHitMat = new three.MeshBasicMaterial({
@@ -42,23 +41,23 @@ export function createLightRigPool(
     opacity: 0,
     depthWrite: false,
   });
-  const sharedHaloMat = new three.MeshBasicMaterial({
-    color: '#FB923C',
-    wireframe: true,
+  const sharedHaloSpriteMat = new three.SpriteMaterial({
+    map: iconTextures.getSelectionRingTexture(),
+    color: '#FFFFFF',
     transparent: true,
-    opacity: 0.68,
+    depthWrite: false,
     toneMapped: false,
   });
   const sharedLineMat = new three.LineBasicMaterial({
     color: '#FDE68A',
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.65,
     toneMapped: false,
   });
   const sharedDimLineMat = new three.LineBasicMaterial({
     color: '#93C5FD',
     transparent: true,
-    opacity: 0.36,
+    opacity: 0.34,
     toneMapped: false,
   });
 
@@ -114,14 +113,15 @@ export function createLightRigPool(
     });
     const iconSprite = new three.Sprite(iconMat);
     iconSprite.raycast = () => {};
-    iconSprite.renderOrder = 3;
+    iconSprite.renderOrder = 4;
     rootMesh.add(iconSprite);
     disposables.push(iconMat);
 
-    const haloMesh = new three.Mesh(sharedHaloGeo, sharedHaloMat);
-    haloMesh.raycast = () => {};
-    haloMesh.visible = false;
-    rootMesh.add(haloMesh);
+    const haloSprite = new three.Sprite(sharedHaloSpriteMat);
+    haloSprite.raycast = () => {};
+    haloSprite.renderOrder = 3;
+    haloSprite.visible = false;
+    rootMesh.add(haloSprite);
 
     const built = attachLightKindVisuals({
       three,
@@ -142,7 +142,7 @@ export function createLightRigPool(
       tapHitMesh,
       iconSprite,
       iconMat,
-      haloMesh,
+      haloSprite,
       ...built,
       state: {...record},
       disposables,
@@ -198,8 +198,12 @@ export function createLightRigPool(
   const setRigSelected = (objectId: string, selected: boolean) => {
     const entry = entries.get(objectId);
     if (!entry) return;
-    entry.haloMesh.visible = selected;
+    entry.haloSprite.visible = selected;
     if (entry.distanceWire) entry.distanceWire.visible = selected;
+    if (entry.sunWheel) {
+      const mat = entry.sunWheel.material as THREE.MeshBasicMaterial;
+      mat.opacity = selected ? 0.92 : 0.42;
+    }
   };
 
   const getSunAngleHandles = (): THREE.Mesh[] => {
@@ -229,10 +233,9 @@ export function createLightRigPool(
     iconTextures.dispose();
     sharedGeos.dispose();
     sharedHitGeo.dispose();
-    sharedHaloGeo.dispose();
     sharedSunWheelGeo.dispose();
     sharedHitMat.dispose();
-    sharedHaloMat.dispose();
+    sharedHaloSpriteMat.dispose();
     sharedLineMat.dispose();
     sharedDimLineMat.dispose();
   };

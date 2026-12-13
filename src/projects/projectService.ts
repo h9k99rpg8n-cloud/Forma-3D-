@@ -1,9 +1,12 @@
+import {cloneEditableMeshData} from '../scene/editableMeshData';
 import {cloneSkySettings, createDefaultSkySettings} from '../scene/skyDefaults';
 import {getTemplateById} from '../templates/templateCatalog';
 import {buildTemplateSceneContent} from '../templates/templateSceneBuilders';
 import {
   APP_VERSION,
   ProjectRecord,
+  SceneFolderRecord,
+  SceneGroupRecord,
   SceneObjectRecord,
   SkySettings,
   TemplateKind,
@@ -44,6 +47,8 @@ export function buildProjectFromTemplate(
     sceneSummary: seeded.objects.map((obj) => obj.name),
     selectedObjectId: null,
     objects: seeded.objects,
+    folders: [],
+    groups: [],
     sky: seeded.sky ? {...defaultSky, ...seeded.sky} : defaultSky,
   };
 
@@ -57,25 +62,38 @@ export function applyProjectObjectsUpdate(
   project: ProjectRecord,
   objects: SceneObjectRecord[],
   selectedObjectId?: string | null,
-  sky?: SkySettings
+  sky?: SkySettings,
+  thumbnailDataUrl?: string | null,
+  folders?: SceneFolderRecord[],
+  groups?: SceneGroupRecord[]
 ): ProjectRecord {
+  const nextFolders = folders ?? project.folders ?? [];
+  const nextGroups = groups ?? project.groups ?? [];
   const nextSelected =
     selectedObjectId === undefined
       ? (project.selectedObjectId ?? null)
       : selectedObjectId;
   const validSelected =
     nextSelected &&
-    objects.some((item) => item.id === nextSelected && item.visible !== false)
+    (objects.some((item) => item.id === nextSelected && item.visible !== false) ||
+      nextGroups.some((item) => item.id === nextSelected && item.visible !== false))
       ? nextSelected
       : null;
+  const nextThumb =
+    thumbnailDataUrl === undefined
+      ? project.thumbnailDataUrl
+      : thumbnailDataUrl ?? undefined;
 
   const updated: Omit<ProjectRecord, 'sizeBytes'> = {
     ...project,
     objects: [...objects],
+    folders: [...nextFolders],
+    groups: [...nextGroups],
     objectCount: objects.length,
     sceneSummary: objects.map((obj) => obj.name),
     selectedObjectId: validSelected,
     sky: sky ? cloneSkySettings(sky) : cloneSkySettings(project.sky),
+    thumbnailDataUrl: nextThumb,
     version: APP_VERSION,
     updatedAt: Date.now(),
   };
@@ -116,12 +134,35 @@ export function touchProjectLastUsed(project: ProjectRecord): ProjectRecord {
 export function buildDuplicateProject(project: ProjectRecord): ProjectRecord {
   const now = Date.now();
   const idMap = new Map<string, string>();
+  const folderIdMap = new Map<string, string>();
+  const groupIdMap = new Map<string, string>();
+
+  for (const folder of project.folders ?? []) folderIdMap.set(folder.id, generateProjectId());
+  for (const group of project.groups ?? []) groupIdMap.set(group.id, generateProjectId());
+
+  const folders: SceneFolderRecord[] = (project.folders ?? []).map((folder) => ({
+    ...folder,
+    id: folderIdMap.get(folder.id) ?? generateProjectId(),
+    parentFolderId: folder.parentFolderId ? (folderIdMap.get(folder.parentFolderId) ?? null) : null,
+  }));
+
+  const groups: SceneGroupRecord[] = (project.groups ?? []).map((group) => ({
+    ...group,
+    id: groupIdMap.get(group.id) ?? generateProjectId(),
+    folderId: group.folderId ? (folderIdMap.get(group.folderId) ?? null) : null,
+    position: [...group.position] as [number, number, number],
+    rotation: group.rotation ? ([...group.rotation] as [number, number, number]) : [0, 0, 0],
+    scale: group.scale ? ([...group.scale] as [number, number, number]) : [1, 1, 1],
+  }));
+
   const objects = (project.objects ?? []).map((obj) => {
     const nextId = generateProjectId();
     idMap.set(obj.id, nextId);
     return {
       ...obj,
       id: nextId,
+      folderId: obj.folderId ? (folderIdMap.get(obj.folderId) ?? null) : null,
+      groupId: obj.groupId ? (groupIdMap.get(obj.groupId) ?? null) : null,
       position: [...obj.position] as [number, number, number],
       rotation: obj.rotation
         ? ([...obj.rotation] as [number, number, number])
@@ -130,16 +171,19 @@ export function buildDuplicateProject(project: ProjectRecord): ProjectRecord {
         ? ([...obj.scale] as [number, number, number])
         : ([1, 1, 1] as [number, number, number]),
       color: typeof obj.color === 'string' ? obj.color : undefined,
+      meshData: obj.meshData ? cloneEditableMeshData(obj.meshData) : undefined,
     };
   });
   const remappedSelected = project.selectedObjectId
-    ? (idMap.get(project.selectedObjectId) ?? null)
+    ? (idMap.get(project.selectedObjectId) ?? groupIdMap.get(project.selectedObjectId) ?? null)
     : null;
   const base: Omit<ProjectRecord, 'sizeBytes'> = {
     ...project,
     id: generateProjectId(),
     name: `${project.name} (copia)`,
     objects,
+    folders,
+    groups,
     selectedObjectId: remappedSelected,
     objectCount: objects.length > 0 ? objects.length : project.objectCount,
     sky: cloneSkySettings(project.sky),

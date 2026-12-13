@@ -1,27 +1,32 @@
 import {RefObject, useCallback, useMemo, useRef, useState} from 'react';
-import {PrimitiveKind, SceneObjectRecord, SkySettings} from '../types/forma';
-import {didObjectTransformChange, HistoryActionType} from './historyCommands';
-import {isLightKind} from './lightCatalog';
 import {
-  applyTransformPayload,
-  buildNewPrimitiveRecord,
-  buildTransformPayloadForGroup,
-  LightPropsPatch,
-  mergeLiveObjectState,
-} from './sceneObjectUpdates';
+  PrimitiveKind,
+  SceneFolderRecord,
+  SceneGroupRecord,
+  SceneObjectRecord,
+  SkySettings,
+} from '../types/forma';
+import {HistoryActionType} from './historyCommands';
+import {buildNewPrimitiveRecord, mergeLiveObjectState, LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {SceneEngineController} from './SceneEngine';
 import {ObjectTransformPayload} from './transformController';
+import {useSceneDelkaActions} from './useSceneDelkaActions';
+import {mergeLiveGroupState, useSceneHierarchyActions} from './useSceneHierarchyActions';
 import {useSceneHistoryBridge} from './useSceneHistoryBridge';
 import {useSceneLightActions} from './useSceneLightActions';
 import {useSceneListActions} from './useSceneListActions';
+import {useSceneMaterialPropsActions} from './useSceneMaterialPropsActions';
 import {useSceneModelingActions} from './useSceneModelingActions';
 import {useSceneTextureActions} from './useSceneTextureActions';
+import {useSceneTransformOps} from './useSceneTransformOps';
 import {useSkyState} from './useSkyState';
 import {useSubElementState} from './useSubElementState';
 
 export function useSceneObjectsState(params: {
   projectId: string;
   initialProjectObjects: SceneObjectRecord[] | undefined;
+  initialProjectFolders: SceneFolderRecord[] | undefined;
+  initialProjectGroups: SceneGroupRecord[] | undefined;
   initialSelectedObjectId: string | null | undefined;
   initialProjectSky: SkySettings | undefined;
   controllerRef: RefObject<SceneEngineController | null>;
@@ -29,22 +34,30 @@ export function useSceneObjectsState(params: {
     projectId: string,
     objects: SceneObjectRecord[],
     selectedObjectId: string | null,
-    sky?: SkySettings
+    sky?: SkySettings,
+    thumbnailDataUrl?: string | null,
+    folders?: SceneFolderRecord[],
+    groups?: SceneGroupRecord[]
   ) => Promise<void>;
 }) {
   const {
-    projectId, initialProjectObjects, initialSelectedObjectId,
-    initialProjectSky, controllerRef, onSaveProjectObjects,
+    projectId, initialProjectObjects, initialProjectFolders, initialProjectGroups,
+    initialSelectedObjectId, initialProjectSky, controllerRef, onSaveProjectObjects,
   } = params;
   const initial = initialProjectObjects ?? [];
+  const initFolders = initialProjectFolders ?? [];
+  const initGroups = initialProjectGroups ?? [];
   const validInitialSelected =
     initialSelectedObjectId &&
-    initial.some((item) => item.id === initialSelectedObjectId && item.visible !== false)
+    (initial.some((item) => item.id === initialSelectedObjectId && item.visible !== false) ||
+      initGroups.some((g) => g.id === initialSelectedObjectId && g.visible !== false))
       ? initialSelectedObjectId
       : null;
 
   const objectsRef = useRef<SceneObjectRecord[]>(initial);
   const initialObjectsRef = useRef<SceneObjectRecord[]>(initial);
+  const initialFoldersRef = useRef<SceneFolderRecord[]>(initFolders);
+  const initialGroupsRef = useRef<SceneGroupRecord[]>(initGroups);
   const initialSelectedRef = useRef<string | null>(validInitialSelected);
   const selectedIdRef = useRef<string | null>(validInitialSelected);
   const saveFnRef = useRef(onSaveProjectObjects);
@@ -54,6 +67,8 @@ export function useSceneObjectsState(params: {
       actionType: Exclude<HistoryActionType, 'base'>;
       objectName: string;
       objects: SceneObjectRecord[];
+      folders?: SceneFolderRecord[];
+      groups?: SceneGroupRecord[];
       targetId: string | null;
       sky?: SkySettings;
     }) => void
@@ -64,62 +79,125 @@ export function useSceneObjectsState(params: {
   const [liveTransform, setLiveTransform] = useState<ObjectTransformPayload | null>(null);
   const [liveColor, setLiveColor] = useState<{id: string; color: string} | null>(null);
   const [liveLightProps, setLiveLightProps] = useState<{id: string; patch: LightPropsPatch} | null>(null);
+  const [liveSurfaceProps, setLiveSurfaceProps] = useState<{id: string; patch: MaterialSurfacePatch} | null>(null);
 
   const clearLiveEdits = useCallback(() => {
     setLiveTransform(null);
     setLiveColor(null);
     setLiveLightProps(null);
+    setLiveSurfaceProps(null);
   }, []);
 
   const skyState = useSkyState({
     projectId, initialProjectSky, objectsRef, selectedIdRef, controllerRef, saveFnRef, recordStepRef,
   });
 
-  const commitObjects = useCallback(
-    (nextObjects: SceneObjectRecord[], nextSelectedId: string | null) => {
+  const hierarchyFoldersRef = useRef<SceneFolderRecord[]>(initFolders);
+  const hierarchyGroupsRef = useRef<SceneGroupRecord[]>(initGroups);
+
+  const commitFullState = useCallback(
+    (
+      nextObjects: SceneObjectRecord[],
+      nextFolders: SceneFolderRecord[],
+      nextGroups: SceneGroupRecord[],
+      nextSelectedId: string | null
+    ) => {
       objectsRef.current = nextObjects;
+      hierarchyFoldersRef.current = nextFolders;
+      hierarchyGroupsRef.current = nextGroups;
       selectedIdRef.current = nextSelectedId;
       setObjects(nextObjects);
       setSelectedObjectId(nextSelectedId);
-      void saveFnRef.current(projectId, nextObjects, nextSelectedId, skyState.skyRef.current);
+      void saveFnRef.current(
+        projectId, nextObjects, nextSelectedId, skyState.skyRef.current,
+        undefined, nextFolders, nextGroups
+      );
     },
     [projectId, skyState.skyRef]
   );
 
+  const commitObjects = useCallback(
+    (nextObjects: SceneObjectRecord[], nextSelectedId: string | null) => {
+      commitFullState(nextObjects, hierarchyFoldersRef.current, hierarchyGroupsRef.current, nextSelectedId);
+    },
+    [commitFullState]
+  );
+
+  const clearModelingRef = useRef<() => void>(() => {});
+  const applySkyFromHistory = skyState.applySkyFromHistory;
+  const setFoldersStateRef = useRef<(f: SceneFolderRecord[]) => void>(() => {});
+  const setGroupsStateRef = useRef<(g: SceneGroupRecord[]) => void>(() => {});
+
+  const handleApplyHistorySnapshot = useCallback(
+    (
+      nextObjects: SceneObjectRecord[],
+      nextFolders: SceneFolderRecord[],
+      nextGroups: SceneGroupRecord[],
+      preferredSelectedId: string | null,
+      nextSky: SkySettings
+    ) => {
+      clearLiveEdits();
+      clearModelingRef.current();
+      const resolvedId =
+        controllerRef.current?.syncObjectsSnapshot(
+          nextObjects, preferredSelectedId, nextFolders, nextGroups
+        ) ?? null;
+      applySkyFromHistory(nextSky);
+      objectsRef.current = nextObjects;
+      hierarchyFoldersRef.current = nextFolders;
+      hierarchyGroupsRef.current = nextGroups;
+      setFoldersStateRef.current(nextFolders);
+      setGroupsStateRef.current(nextGroups);
+      selectedIdRef.current = resolvedId;
+      setObjects(nextObjects);
+      setSelectedObjectId(resolvedId);
+      void saveFnRef.current(
+        projectId, nextObjects, resolvedId, nextSky, undefined, nextFolders, nextGroups
+      );
+    },
+    [applySkyFromHistory, clearLiveEdits, controllerRef, projectId]
+  );
+
+  const history = useSceneHistoryBridge({
+    initialObjects: initial, initialFolders: initFolders, initialGroups: initGroups,
+    initialSky: skyState.initialSkyRef.current, getCurrentSky: () => skyState.skyRef.current,
+    getCurrentFolders: () => hierarchyFoldersRef.current, getCurrentGroups: () => hierarchyGroupsRef.current,
+    onApplySnapshot: handleApplyHistorySnapshot,
+  });
+  recordStepRef.current = history.recordStep;
+
+  const hierarchy = useSceneHierarchyActions({
+    initialFolders: initFolders, initialGroups: initGroups, objectsRef, selectedIdRef, controllerRef,
+    clearLiveEdits, clearModelingSessions: () => clearModelingRef.current(),
+    commitFullState, recordStep: history.recordStep,
+  });
+  hierarchyFoldersRef.current = hierarchy.folders;
+  hierarchyGroupsRef.current = hierarchy.groups;
+  setFoldersStateRef.current = hierarchy.setFolders;
+  setGroupsStateRef.current = hierarchy.setGroups;
+
+  const multiSelectActiveRef = useRef(false);
+  multiSelectActiveRef.current = hierarchy.multiSelectMode;
+  const toggleMultiSelectRef = useRef(hierarchy.toggleMultiSelectId);
+  toggleMultiSelectRef.current = hierarchy.toggleMultiSelectId;
+
   const handleViewportSelect = useCallback(
     (nextId: string | null) => {
+      if (multiSelectActiveRef.current) {
+        if (nextId) toggleMultiSelectRef.current(nextId);
+        return;
+      }
       if (selectedIdRef.current === nextId) return;
       selectedIdRef.current = nextId;
       clearLiveEdits();
       setSelectedObjectId(nextId);
-      void saveFnRef.current(projectId, objectsRef.current, nextId, skyState.skyRef.current);
+      void saveFnRef.current(
+        projectId, objectsRef.current, nextId, skyState.skyRef.current,
+        undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current
+      );
     },
     [clearLiveEdits, projectId, skyState.skyRef]
   );
-
-  const clearModelingRef = useRef<() => void>(() => {});
-  const handleApplyHistorySnapshot = useCallback(
-    (nextObjects: SceneObjectRecord[], preferredSelectedId: string | null, nextSky: SkySettings) => {
-      clearLiveEdits();
-      clearModelingRef.current();
-      const resolvedId = controllerRef.current?.syncObjectsSnapshot(nextObjects, preferredSelectedId) ?? null;
-      skyState.applySkyFromHistory(nextSky);
-      objectsRef.current = nextObjects;
-      selectedIdRef.current = resolvedId;
-      setObjects(nextObjects);
-      setSelectedObjectId(resolvedId);
-      void saveFnRef.current(projectId, nextObjects, resolvedId, nextSky);
-    },
-    [clearLiveEdits, controllerRef, projectId, skyState]
-  );
-
-  const history = useSceneHistoryBridge({
-    initialObjects: initial,
-    initialSky: skyState.initialSkyRef.current,
-    getCurrentSky: () => skyState.skyRef.current,
-    onApplySnapshot: handleApplyHistorySnapshot,
-  });
-  recordStepRef.current = history.recordStep;
 
   const addPrimitive = useCallback(
     (kind: PrimitiveKind) => {
@@ -133,126 +211,85 @@ export function useSceneObjectsState(params: {
     [clearLiveEdits, commitObjects, controllerRef, history]
   );
 
-  const {
-    addLight, previewLightProps, commitLightProps,
-    previewColor, commitColor, previewColorTemp, commitColorTemp,
-  } = useSceneLightActions({
+  const lightActions = useSceneLightActions({
     objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits,
     setLiveColor, setLiveLightProps, recordStep: history.recordStep,
   });
-
   const textureActions = useSceneTextureActions({
     objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep,
   });
-
+  const delkaActions = useSceneDelkaActions({
+    objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits, recordStep: history.recordStep,
+  });
+  const surfacePropsActions = useSceneMaterialPropsActions({
+    objectsRef, selectedIdRef, controllerRef, commitObjects, setLiveSurfaceProps, recordStep: history.recordStep,
+  });
   const subState = useSubElementState({
     objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep,
   });
-
   const modeling = useSceneModelingActions({
     objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep,
   });
   clearModelingRef.current = modeling.clearAllModelingSessions;
 
+  const transformOps = useSceneTransformOps({
+    objectsRef, foldersRef: hierarchy.foldersRef, groupsRef: hierarchy.groupsRef, selectedIdRef,
+    controllerRef, setLiveTransform, setGroups: hierarchy.setGroups, commitObjects, commitFullState,
+    recordStep: history.recordStep,
+  });
+
   const handleSubSelectChangeWithMerge = useCallback(
     (target: Parameters<typeof subState.handleSubSelectChange>[0], centroid: Parameters<typeof subState.handleSubSelectChange>[1]) => {
-      if (modeling.mergeSession && target?.type === 'vertex') {
-        if (target.vertexIndex !== modeling.mergeSession.sourceIndex) {
-          modeling.executeMergeWithTarget(target.vertexIndex);
-          return;
-        }
+      if (modeling.mergeSession && target?.type === 'vertex' && target.vertexIndex !== modeling.mergeSession.sourceIndex) {
+        modeling.executeMergeWithTarget(target.vertexIndex);
+        return;
       }
       subState.handleSubSelectChange(target, centroid);
     },
     [modeling, subState]
   );
 
-  const previewTransformLive = useCallback((payload: ObjectTransformPayload) => {
-    setLiveTransform(payload);
-  }, []);
-
-  const commitTransform = useCallback(
-    (payload: ObjectTransformPayload) => {
-      setLiveTransform(null);
-      const target = objectsRef.current.find((item) => item.id === payload.id);
-      if (!target || !didObjectTransformChange(target, payload)) {
-        if (target) {
-          controllerRef.current?.previewObjectTransform(
-            target.id, target.position, target.rotation ?? [0, 0, 0], target.scale ?? [1, 1, 1]
-          );
-        }
-        return;
-      }
-      const nextObjects = applyTransformPayload(objectsRef.current, payload);
-      commitObjects(nextObjects, selectedIdRef.current);
-      history.recordStep({actionType: payload.mode, objectName: target.name, objects: nextObjects, targetId: target.id});
-    },
-    [commitObjects, controllerRef, history]
-  );
-
-  const previewNumericTransform = useCallback(
-    (id: string, pos: [number, number, number], rot: [number, number, number], scale: [number, number, number]) => {
-      controllerRef.current?.previewObjectTransform(id, pos, rot, scale);
-      setLiveTransform({id, mode: 'move', position: pos, rotation: rot, scale});
-    },
-    [controllerRef]
-  );
-
-  const commitNumericTransform = useCallback(
-    (objectId: string, mode: 'move' | 'rotate' | 'scale', nextValues: [number, number, number]) => {
-      const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target) return;
-      const payload = buildTransformPayloadForGroup(target, mode, nextValues);
-      controllerRef.current?.previewObjectTransform(objectId, payload.position, payload.rotation, payload.scale);
-      commitTransform(payload);
-    },
-    [commitTransform, controllerRef]
-  );
-
-  const resetTransformGroup = useCallback(
-    (objectId: string, mode: 'move' | 'rotate' | 'scale') => {
-      const target = objectsRef.current.find((item) => item.id === objectId);
-      const isLight = target ? isLightKind(target.kind) : false;
-      const defaults: [number, number, number] =
-        mode === 'scale' ? (isLight ? [0.35, 0.35, 0.35] : [1, 1, 1]) : [0, 0, 0];
-      commitNumericTransform(objectId, mode, defaults);
-    },
-    [commitNumericTransform]
-  );
-
   const saveWithSkyRef = useRef((pid: string, objs: SceneObjectRecord[], sel: string | null) =>
-    saveFnRef.current(pid, objs, sel, skyState.skyRef.current)
+    saveFnRef.current(pid, objs, sel, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current)
   );
   saveWithSkyRef.current = (pid, objs, sel) =>
-    saveFnRef.current(pid, objs, sel, skyState.skyRef.current);
+    saveFnRef.current(pid, objs, sel, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current);
 
-  const {selectFromSceneList, deselectObject, renameObject, toggleVisibility} =
-    useSceneListActions({
-      projectId, objectsRef, selectedIdRef, controllerRef,
-      saveFnRef: saveWithSkyRef, commitObjects, setSelectedObjectId,
-      clearLiveEdits, recordStep: history.recordStep,
-    });
+  const {selectFromSceneList, deselectObject} = useSceneListActions({
+    projectId, objectsRef, foldersRef: hierarchy.foldersRef, groupsRef: hierarchy.groupsRef,
+    selectedIdRef, controllerRef, saveFnRef: saveWithSkyRef,
+    setSelectedObjectId, setOpenedGroupId: hierarchy.setOpenedGroupId, clearLiveEdits,
+  });
 
-  const flushSave = useCallback(async () => {
-    await saveFnRef.current(projectId, objectsRef.current, selectedIdRef.current, skyState.skyRef.current);
-  }, [projectId, skyState.skyRef]);
-
-  const selectedObject = useMemo(
-    () => mergeLiveObjectState(objects, selectedObjectId, liveTransform, liveColor, liveLightProps),
-    [objects, selectedObjectId, liveTransform, liveColor, liveLightProps]
+  const flushSave = useCallback(
+    async (thumbnailDataUrl?: string | null) => {
+      await saveFnRef.current(
+        projectId, objectsRef.current, selectedIdRef.current, skyState.skyRef.current,
+        thumbnailDataUrl, hierarchyFoldersRef.current, hierarchyGroupsRef.current
+      );
+    },
+    [projectId, skyState.skyRef]
   );
 
+  const selectedObject = useMemo(
+    () => mergeLiveObjectState(objects, selectedObjectId, liveTransform, liveColor, liveLightProps, liveSurfaceProps),
+    [objects, selectedObjectId, liveTransform, liveColor, liveLightProps, liveSurfaceProps]
+  );
+  const selectedGroup = useMemo(
+    () => mergeLiveGroupState(hierarchy.groups, selectedObjectId, liveTransform),
+    [hierarchy.groups, selectedObjectId, liveTransform]
+  );
+  const selectedLocked = hierarchy.isSelectedNodeLocked(selectedObjectId);
+
   return {
-    objects, initialObjectsRef, initialSelectedRef, selectedObjectId, selectedObject,
-    handleViewportSelect, deselectObject,
+    objects, initialObjectsRef, initialFoldersRef, initialGroupsRef, initialSelectedRef,
+    selectedObjectId, selectedObject, selectedGroup, selectedLocked,
+    handleViewportSelect, deselectObject, selectFromSceneList,
     canUndo: history.canUndo, canRedo: history.canRedo,
     historyEntries: history.historyEntries, historyCursor: history.historyCursor, historyNotice: history.historyNotice,
-    addPrimitive, addLight, previewLightProps, commitLightProps,
-    previewTransformLive, commitTransform, previewNumericTransform, commitNumericTransform, resetTransformGroup,
-    previewColor, commitColor, previewColorTemp, commitColorTemp,
-    selectFromSceneList, renameObject, toggleVisibility,
+    addPrimitive, ...lightActions, ...transformOps,
     undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, flushSave,
-    ...textureActions, ...skyState, ...subState, ...modeling,
+    ...delkaActions, ...textureActions, ...surfacePropsActions, ...skyState, ...subState, ...modeling, ...hierarchy,
     handleSubSelectChange: handleSubSelectChangeWithMerge,
   };
 }

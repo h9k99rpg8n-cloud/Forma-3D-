@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {SkySettings} from '../types/forma';
 import {sanitizeSkySettings} from './skyDefaults';
 import {
@@ -46,7 +47,28 @@ export function createSkyController(params: {
 
   const builtinCache = new Map<BuiltinSkyPreset, CachedSkyPair>();
   let customCache: {assetId: string; pair: CachedSkyPair} | null = null;
+  let studioEnvTarget: THREE.WebGLRenderTarget | null = null;
   let applySeq = 0;
+
+  const getStudioEnvTex = (): THREE.Texture | null => {
+    if (!studioEnvTarget) {
+      try {
+        const roomEnv = new RoomEnvironment();
+        studioEnvTarget = pmrem.fromScene(roomEnv, 0.04);
+        roomEnv.dispose();
+      } catch {
+        return null;
+      }
+    }
+    return studioEnvTarget.texture;
+  };
+
+  const applyStudioEnvironmentFallback = () => {
+    const studioTex = getStudioEnvTex();
+    scene.environment = studioTex;
+    scene.environmentIntensity = studioTex ? 0.36 : 0;
+    scene.environmentRotation.set(0, 0, 0);
+  };
 
   const buildPair = (bgTex: THREE.Texture): CachedSkyPair => {
     try {
@@ -75,9 +97,7 @@ export function createSkyController(params: {
     scene.backgroundIntensity = 1;
     scene.backgroundRotation.set(0, 0, 0);
     scene.fog = defaultFog;
-    scene.environment = null;
-    scene.environmentIntensity = 0;
-    scene.environmentRotation.set(0, 0, 0);
+    applyStudioEnvironmentFallback();
     onSkyIblActive(false);
     onRequestRender();
   };
@@ -137,9 +157,7 @@ export function createSkyController(params: {
       scene.environmentRotation.set(0, rotRad, 0);
       onSkyIblActive(true);
     } else {
-      scene.environment = null;
-      scene.environmentIntensity = 0;
-      scene.environmentRotation.set(0, 0, 0);
+      applyStudioEnvironmentFallback();
       onSkyIblActive(false);
     }
 
@@ -156,6 +174,8 @@ export function createSkyController(params: {
       disposePair(customCache.pair);
       customCache = null;
     }
+    studioEnvTarget?.dispose();
+    studioEnvTarget = null;
     pmrem.dispose();
   };
 

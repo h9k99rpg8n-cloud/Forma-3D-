@@ -8,6 +8,7 @@ import {
   TransformToolMode,
 } from '../types/forma';
 import {createDefaultEditableMesh} from './editableMeshData';
+import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
 import {isLightKind} from './lightCatalog';
 import {SceneEngineController} from './SceneEngine';
@@ -81,7 +82,7 @@ export function useSubElementState(params: {
   const commitSubTransform = useCallback(
     (payload: SubTransformPayload) => {
       const targetObj = objectsRef.current.find((item) => item.id === payload.objectId);
-      if (!targetObj || isLightKind(targetObj.kind)) return;
+      if (!targetObj || isLightKind(targetObj.kind) || isDelkaKind(targetObj.kind)) return;
       const prevVerts =
         targetObj.meshData?.vertices ??
         createDefaultEditableMesh(targetObj.kind).vertices;

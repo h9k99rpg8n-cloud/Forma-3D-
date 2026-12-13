@@ -1,17 +1,39 @@
+import {useState} from 'react';
 import {TemplateKind} from '../types/forma';
 
 interface ProjectThumbnailProps {
   template: TemplateKind;
+  thumbnailDataUrl?: string;
+  alt?: string;
   className?: string;
 }
 
-export function ProjectThumbnail({template, className = ''}: ProjectThumbnailProps) {
+export function ProjectThumbnail({
+  template,
+  thumbnailDataUrl,
+  alt = '',
+  className = '',
+}: ProjectThumbnailProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = Boolean(thumbnailDataUrl && failedUrl !== thumbnailDataUrl);
+
   return (
     <div
       className={`rounded-xl bg-[#0F131D] border border-white/10 flex items-center justify-center overflow-hidden shrink-0 ${className}`}
-      aria-hidden="true"
+      aria-hidden={showImage ? undefined : true}
     >
-      {template === 'empty' && (
+      {showImage ? (
+        <img
+          src={thumbnailDataUrl}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedUrl(thumbnailDataUrl ?? null)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <>
+          {template === 'empty' && (
         <svg viewBox="0 0 80 80" className="w-full h-full">
           <defs>
             <pattern id="gridEmpty" width="16" height="16" patternUnits="userSpaceOnUse">
@@ -56,6 +78,8 @@ export function ProjectThumbnail({template, className = ''}: ProjectThumbnailPro
           <rect x="34" y="27" width="12" height="15" fill="#CBD5E1" />
           <polygon points="32,27 40,14 48,27" fill="#991B1B" />
         </svg>
+      )}
+        </>
       )}
     </div>
   );

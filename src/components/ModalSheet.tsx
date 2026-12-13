@@ -60,7 +60,7 @@ export function ModalSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 touch-none"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 touch-none animate-forma-fade"
       style={{
         paddingTop: 'env(safe-area-inset-top, 0px)',
         paddingLeft: 'env(safe-area-inset-left, 0px)',
@@ -72,7 +72,7 @@ export function ModalSheet({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#141925] border border-white/12 p-5 sm:p-6 shadow-2xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] overflow-y-auto overscroll-contain touch-pan-y"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#141925] border border-white/12 p-5 sm:p-6 shadow-2xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] overflow-y-auto overscroll-contain touch-pan-y animate-forma-sheet"
         style={{paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))'}}
         onClick={(e) => e.stopPropagation()}
       >
