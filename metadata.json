@@ -1,0 +1,6 @@
+{
+  "name": "Forma-3D",
+  "description": "Launcher personal de proyectos 3D para iPhone y web con almacenamiento local y modo sin conexión.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

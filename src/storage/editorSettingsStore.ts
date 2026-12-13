@@ -1,0 +1,104 @@
+import {EditorSettings, ScaleAccessibilityMode} from '../types/forma';
+
+const SETTINGS_DB_NAME = 'forma3d_editor_settings_db';
+const SETTINGS_STORE = 'settings';
+const SETTINGS_KEY = 'editor_preferences_v1';
+const FALLBACK_STORAGE_KEY = 'forma3d_editor_settings_fallback_v1';
+
+export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
+  showGrid: true,
+  cameraSensitivity: 1,
+  scaleMode: 'both',
+};
+
+function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): EditorSettings {
+  const showGrid = typeof raw?.showGrid === 'boolean' ? raw.showGrid : true;
+  const rawSens = Number(raw?.cameraSensitivity);
+  const cameraSensitivity =
+    Number.isFinite(rawSens) && rawSens >= 0.4 && rawSens <= 2.5 ? rawSens : 1;
+  const scaleMode: ScaleAccessibilityMode =
+    raw?.scaleMode === 'single' ? 'single' : 'both';
+  return {showGrid, cameraSensitivity, scaleMode};
+}
+
+function readFallbackSettings(): EditorSettings {
+  try {
+    const raw = window.localStorage.getItem(FALLBACK_STORAGE_KEY);
+    if (!raw) return DEFAULT_EDITOR_SETTINGS;
+    return sanitizeSettings(JSON.parse(raw) as Partial<EditorSettings>);
+  } catch {
+    return DEFAULT_EDITOR_SETTINGS;
+  }
+}
+
+function writeFallbackSettings(settings: EditorSettings): void {
+  try {
+    window.localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore quota failure on mirror
+  }
+}
+
+function openSettingsDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined' || !('indexedDB' in window)) {
+      reject(new Error('IndexedDB no disponible'));
+      return;
+    }
+    const req = window.indexedDB.open(SETTINGS_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(SETTINGS_STORE)) {
+        db.createObjectStore(SETTINGS_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Error al abrir ajustes'));
+  });
+}
+
+export async function loadEditorSettings(): Promise<EditorSettings> {
+  try {
+    const db = await openSettingsDb();
+    return await new Promise<EditorSettings>((resolve, reject) => {
+      const tx = db.transaction(SETTINGS_STORE, 'readonly');
+      const req = tx.objectStore(SETTINGS_STORE).get(SETTINGS_KEY);
+      req.onsuccess = () => {
+        resolve(sanitizeSettings(req.result as Partial<EditorSettings> | undefined));
+      };
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
+  } catch {
+    return readFallbackSettings();
+  }
+}
+
+export async function saveEditorSettings(
+  next: EditorSettings
+): Promise<EditorSettings> {
+  const clean = sanitizeSettings(next);
+  writeFallbackSettings(clean);
+  try {
+    const db = await openSettingsDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(SETTINGS_STORE, 'readwrite');
+      tx.objectStore(SETTINGS_STORE).put(clean, SETTINGS_KEY);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
+  } catch {
+    // Fallback already saved
+  }
+  return clean;
+}

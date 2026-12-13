@@ -1,0 +1,253 @@
+import type * as THREE from 'three';
+import {LightKind, SceneObjectRecord} from '../types/forma';
+import {getLightDefinition} from './lightCatalog';
+import {createLightIconTexturePool} from './lightIconTextures';
+import {
+  attachLightKindVisuals,
+  createLightSharedGeometries,
+  LightRigEntry,
+  syncLightRigVisuals,
+} from './lightRigBuilders';
+import {LightPropsPatch} from './sceneObjectUpdates';
+import {clampNumber, MAX_LIGHT_RADIUS, MIN_LIGHT_RADIUS} from './transformMath';
+
+export interface LightRigPool {
+  createRig: (record: SceneObjectRecord) => THREE.Mesh;
+  updateRigFromRecord: (record: SceneObjectRecord) => void;
+  updateRigLiveProps: (objectId: string, patch: LightPropsPatch) => void;
+  updateRigScaleVisuals: (objectId: string) => void;
+  setRigColor: (objectId: string, hex: string) => void;
+  setRigSelected: (objectId: string, selected: boolean) => void;
+  getSunAngleHandles: () => THREE.Mesh[];
+  getSunAngleValue: (objectId: string) => number;
+  refreshShadowBudgets: () => void;
+  disposeRig: (mesh: THREE.Mesh) => void;
+  dispose: () => void;
+}
+
+export function createLightRigPool(
+  three: typeof THREE,
+  onTextureReady?: () => void
+): LightRigPool {
+  const entries = new Map<string, LightRigEntry>();
+  const iconTextures = createLightIconTexturePool(three, () => onTextureReady?.());
+  const sharedGeos = createLightSharedGeometries(three);
+  const sharedHitGeo = new three.SphereGeometry(0.45, 12, 10);
+  const sharedHaloGeo = new three.SphereGeometry(0.38, 16, 12);
+  const sharedSunWheelGeo = new three.TorusGeometry(0.68, 0.048, 8, 36);
+  sharedSunWheelGeo.rotateX(Math.PI / 2);
+
+  const sharedHitMat = new three.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const sharedHaloMat = new three.MeshBasicMaterial({
+    color: '#FB923C',
+    wireframe: true,
+    transparent: true,
+    opacity: 0.68,
+    toneMapped: false,
+  });
+  const sharedLineMat = new three.LineBasicMaterial({
+    color: '#FDE68A',
+    transparent: true,
+    opacity: 0.72,
+    toneMapped: false,
+  });
+  const sharedDimLineMat = new three.LineBasicMaterial({
+    color: '#93C5FD',
+    transparent: true,
+    opacity: 0.36,
+    toneMapped: false,
+  });
+
+  const refreshShadowBudgets = () => {
+    const shadowPoints = Array.from(entries.values()).filter(
+      (e) => e.kind === 'light_point' && e.rootMesh.visible && e.light.castShadow
+    );
+    const pointMapSize = shadowPoints.length >= 2 ? 512 : 1024;
+    for (const e of shadowPoints) {
+      if (e.light.shadow.mapSize.x !== pointMapSize) {
+        e.light.shadow.mapSize.set(pointMapSize, pointMapSize);
+        if (e.light.shadow.map) {
+          e.light.shadow.map.dispose();
+          e.light.shadow.map = null;
+        }
+      }
+    }
+  };
+
+  const createRig = (record: SceneObjectRecord): THREE.Mesh => {
+    const kind = record.kind as LightKind;
+    const def = getLightDefinition(kind);
+    const disposables: Array<{dispose: () => void}> = [];
+
+    const rootMesh = new three.Mesh(sharedHitGeo, sharedHitMat);
+    rootMesh.name = record.name;
+    rootMesh.userData.objectId = record.id;
+    rootMesh.userData.kind = kind;
+    rootMesh.userData.isLight = true;
+    rootMesh.userData.supportsRadiusScale = def.supportsRadiusScale;
+    rootMesh.castShadow = false;
+    rootMesh.receiveShadow = false;
+    rootMesh.raycast = () => {};
+    rootMesh.visible = record.visible !== false;
+    rootMesh.position.set(...record.position);
+    if (record.rotation) rootMesh.rotation.set(...record.rotation);
+    const r = def.supportsRadiusScale
+      ? clampNumber(record.lightRadius ?? record.scale?.[0] ?? 0.35, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2)
+      : 1;
+    rootMesh.scale.set(r, r, r);
+
+    const tapHitMesh = new three.Mesh(sharedHitGeo, sharedHitMat);
+    tapHitMesh.userData.objectId = record.id;
+    rootMesh.add(tapHitMesh);
+
+    const iconMat = new three.SpriteMaterial({
+      map: iconTextures.getTexture(kind),
+      color: '#FFFFFF',
+      transparent: true,
+      alphaTest: 0.02,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const iconSprite = new three.Sprite(iconMat);
+    iconSprite.raycast = () => {};
+    iconSprite.renderOrder = 3;
+    rootMesh.add(iconSprite);
+    disposables.push(iconMat);
+
+    const haloMesh = new three.Mesh(sharedHaloGeo, sharedHaloMat);
+    haloMesh.raycast = () => {};
+    haloMesh.visible = false;
+    rootMesh.add(haloMesh);
+
+    const built = attachLightKindVisuals({
+      three,
+      kind,
+      recordId: record.id,
+      rootMesh,
+      sharedSunWheelGeo,
+      sharedGeos,
+      lineMat: sharedLineMat,
+      dimLineMat: sharedDimLineMat,
+      disposables,
+    });
+
+    const entry: LightRigEntry = {
+      id: record.id,
+      kind,
+      rootMesh,
+      tapHitMesh,
+      iconSprite,
+      iconMat,
+      haloMesh,
+      ...built,
+      state: {...record},
+      disposables,
+    };
+    entries.set(record.id, entry);
+    syncLightRigVisuals(three, entry);
+    refreshShadowBudgets();
+    return rootMesh;
+  };
+
+  const updateRigFromRecord = (record: SceneObjectRecord) => {
+    const entry = entries.get(record.id);
+    if (!entry) return;
+    entry.state = {...record};
+    entry.rootMesh.name = record.name;
+    entry.rootMesh.visible = record.visible !== false;
+    entry.rootMesh.position.set(...record.position);
+    entry.rootMesh.rotation.set(...(record.rotation ?? [0, 0, 0]));
+    const def = getLightDefinition(entry.kind);
+    const r = def.supportsRadiusScale
+      ? clampNumber(record.lightRadius ?? record.scale?.[0] ?? 0.35, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2)
+      : 1;
+    entry.rootMesh.scale.set(r, r, r);
+    syncLightRigVisuals(three, entry);
+    refreshShadowBudgets();
+  };
+
+  const updateRigLiveProps = (objectId: string, patch: LightPropsPatch) => {
+    const entry = entries.get(objectId);
+    if (!entry) return;
+    entry.state = {...entry.state, ...patch};
+    if (typeof patch.lightRadius === 'number' && getLightDefinition(entry.kind).supportsRadiusScale) {
+      entry.rootMesh.scale.setScalar(patch.lightRadius);
+    }
+    syncLightRigVisuals(three, entry);
+    refreshShadowBudgets();
+  };
+
+  const updateRigScaleVisuals = (objectId: string) => {
+    const entry = entries.get(objectId);
+    if (!entry || !getLightDefinition(entry.kind).supportsRadiusScale) return;
+    entry.state = {...entry.state, lightRadius: entry.rootMesh.scale.x};
+    syncLightRigVisuals(three, entry);
+  };
+
+  const setRigColor = (objectId: string, hex: string) => {
+    const entry = entries.get(objectId);
+    if (!entry) return;
+    entry.state = {...entry.state, color: hex};
+    syncLightRigVisuals(three, entry);
+  };
+
+  const setRigSelected = (objectId: string, selected: boolean) => {
+    const entry = entries.get(objectId);
+    if (!entry) return;
+    entry.haloMesh.visible = selected;
+    if (entry.distanceWire) entry.distanceWire.visible = selected;
+  };
+
+  const getSunAngleHandles = (): THREE.Mesh[] => {
+    const out: THREE.Mesh[] = [];
+    entries.forEach((entry) => {
+      if (entry.sunWheel && entry.rootMesh.visible) out.push(entry.sunWheel);
+    });
+    return out;
+  };
+
+  const getSunAngleValue = (objectId: string): number =>
+    entries.get(objectId)?.state.sunAngle ?? 5;
+
+  const disposeRig = (mesh: THREE.Mesh) => {
+    const id = String(mesh.userData.objectId ?? '');
+    const entry = entries.get(id);
+    if (!entry) return;
+    if (entry.light.shadow.map) entry.light.shadow.map.dispose();
+    entry.light.dispose();
+    entry.disposables.forEach((d) => d.dispose());
+    entries.delete(id);
+    refreshShadowBudgets();
+  };
+
+  const dispose = () => {
+    Array.from(entries.values()).forEach((e) => disposeRig(e.rootMesh));
+    iconTextures.dispose();
+    sharedGeos.dispose();
+    sharedHitGeo.dispose();
+    sharedHaloGeo.dispose();
+    sharedSunWheelGeo.dispose();
+    sharedHitMat.dispose();
+    sharedHaloMat.dispose();
+    sharedLineMat.dispose();
+    sharedDimLineMat.dispose();
+  };
+
+  return {
+    createRig,
+    updateRigFromRecord,
+    updateRigLiveProps,
+    updateRigScaleVisuals,
+    setRigColor,
+    setRigSelected,
+    getSunAngleHandles,
+    getSunAngleValue,
+    refreshShadowBudgets,
+    disposeRig,
+    dispose,
+  };
+}

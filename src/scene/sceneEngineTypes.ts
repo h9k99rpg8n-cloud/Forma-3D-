@@ -1,0 +1,101 @@
+import {
+  EditableMeshData,
+  MaterialPresetId,
+  ScaleAccessibilityMode,
+  SceneObjectRecord,
+  SelectionSubMode,
+  SkySettings,
+  SubElementTarget,
+  SubTransformPayload,
+  TransformToolMode,
+} from '../types/forma';
+import {AxisDirection} from './cameraController';
+import {GraphicsCapabilities} from './graphicsProbe';
+import type {ModelExportFormat, ModelExportResult} from './modelExporter';
+import {LightPropsPatch} from './sceneObjectUpdates';
+import {ObjectTransformPayload} from './transformController';
+
+export interface SceneProgressUpdate {
+  progress: number;
+  status: string;
+}
+
+export interface SceneEngineController {
+  orbitByDelta: (deltaX: number, deltaY: number) => void;
+  alignToAxis: (axis: AxisDirection) => void;
+  setInteractionEnabled: (enabled: boolean) => void;
+  setGridVisible: (visible: boolean) => void;
+  setCameraSensitivity: (sensitivity: number) => void;
+  setScaleMode: (mode: ScaleAccessibilityMode) => void;
+  getGraphicsInfo: () => GraphicsCapabilities;
+  setToolMode: (tool: TransformToolMode) => void;
+  setSubMode: (mode: SelectionSubMode) => void;
+  setSubTarget: (target: SubElementTarget | null) => void;
+  previewObjectMeshData: (objectId: string, meshData: EditableMeshData) => void;
+  setCutPlaneMode: (active: boolean, tool?: 'move' | 'rotate') => void;
+  getCutPlaneLocalData: (
+    objectId: string
+  ) => {point: [number, number, number]; normal: [number, number, number]} | null;
+  previewSubTransform: (
+    mode: Exclude<TransformToolMode, 'select'>,
+    values: [number, number, number]
+  ) => void;
+  commitSubTransform: (
+    mode: Exclude<TransformToolMode, 'select'>,
+    values: [number, number, number]
+  ) => void;
+  selectObjectById: (objectId: string | null) => void;
+  addPrimitiveMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
+  addLightRig: (record: SceneObjectRecord, autoSelect?: boolean) => void;
+  renameObjectMesh: (objectId: string, nextName: string) => void;
+  setObjectVisibility: (objectId: string, visible: boolean) => void;
+  previewObjectTransform: (
+    objectId: string,
+    position: [number, number, number],
+    rotation: [number, number, number],
+    scale: [number, number, number]
+  ) => void;
+  setObjectColor: (objectId: string, colorHex: string) => void;
+  setObjectMaterialPreset: (
+    objectId: string,
+    presetId: MaterialPresetId | undefined
+  ) => void;
+  setObjectTexture: (objectId: string, textureAssetId: string | undefined) => Promise<void>;
+  setLightProps: (objectId: string, patch: LightPropsPatch) => void;
+  syncObjectsSnapshot: (
+    records: SceneObjectRecord[],
+    preferredSelectedId?: string | null
+  ) => string | null;
+  setSky: (sky: SkySettings) => Promise<void>;
+  exportSceneModel: (
+    format: ModelExportFormat,
+    projectName: string
+  ) => Promise<ModelExportResult | null>;
+  dispose: () => void;
+}
+
+export interface MountSceneEngineParams {
+  container: HTMLElement;
+  initialObjects: SceneObjectRecord[];
+  initialSelectedObjectId?: string | null;
+  initialSky?: SkySettings;
+  initialGridVisible?: boolean;
+  initialCameraSensitivity?: number;
+  initialScaleMode?: ScaleAccessibilityMode;
+  onProgress: (update: SceneProgressUpdate) => void;
+  onCameraQuaternion: (q: [number, number, number, number]) => void;
+  onSelectObject: (objectId: string | null) => void;
+  onTransformLive?: (payload: ObjectTransformPayload) => void;
+  onTransformCommit: (payload: ObjectTransformPayload) => void;
+  onSubSelectChange?: (
+    target: SubElementTarget | null,
+    centroid: [number, number, number] | null
+  ) => void;
+  onSubTransformLive?: (payload: SubTransformPayload) => void;
+  onSubTransformCommit?: (payload: SubTransformPayload) => void;
+  onLightPropsLive?: (objectId: string, patch: LightPropsPatch) => void;
+  onLightPropsCommit?: (objectId: string, patch: LightPropsPatch) => void;
+  onSkyAssetMissing?: (fileName?: string) => void;
+  onContextLost: (lost: boolean) => void;
+  isCancelled: () => boolean;
+}

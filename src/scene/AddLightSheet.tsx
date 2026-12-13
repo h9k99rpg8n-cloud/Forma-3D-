@@ -1,0 +1,86 @@
+import {X} from 'lucide-react';
+import {useEffect} from 'react';
+import {LightKind} from '../types/forma';
+import {LIGHT_CATALOG} from './lightCatalog';
+import {PrimitiveIcon} from './PrimitiveIcon';
+import {stopSceneEventBleed} from './usePopoverHost';
+
+interface AddLightSheetProps {
+  open: boolean;
+  onClose: () => void;
+  onSelect: (kind: LightKind) => void;
+}
+
+export function AddLightSheet({open, onClose, onSelect}: AddLightSheetProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 touch-none animate-forma-fade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Agregar luz"
+      onPointerDown={stopSceneEventBleed}
+      onTouchStart={stopSceneEventBleed}
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-sm max-h-[82dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl bg-[#141821] border border-white/15 p-5 shadow-2xl touch-pan-y animate-forma-sheet"
+        style={{
+          paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
+          paddingLeft: 'calc(1.25rem + env(safe-area-inset-left, 0px))',
+          paddingRight: 'calc(1.25rem + env(safe-area-inset-right, 0px))',
+        }}
+        onPointerDown={stopSceneEventBleed}
+        onTouchStart={stopSceneEventBleed}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-3 sm:hidden" />
+
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <h2 className="font-display text-lg font-bold text-[#F3F4F6]">
+            Agregar luz
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="min-w-[44px] min-h-[44px] -mr-2 rounded-xl flex items-center justify-center text-[#9CA3AF] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          {LIGHT_CATALOG.map((item) => (
+            <button
+              key={item.kind}
+              type="button"
+              onClick={() => onSelect(item.kind)}
+              className="w-full min-h-[68px] rounded-2xl bg-[#1C2230] border border-white/10 px-4 py-3 flex items-center gap-3.5 text-left text-[#F3F4F6] hover:bg-[#242C3D] hover:border-amber-400/50 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-transparent border border-white/15 flex items-center justify-center shrink-0">
+                <PrimitiveIcon kind={item.kind} className="w-5 h-5 text-white" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold leading-tight">{item.label}</span>
+                <span className="block text-sm text-[#9CA3AF] truncate">
+                  {item.shortDesc}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

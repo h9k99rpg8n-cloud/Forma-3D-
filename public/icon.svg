@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0B0D12" />
+  <g transform="translate(256 256)">
+    <!-- Top face -->
+    <polygon points="0,-136 118,-68 0,0 -118,-68" fill="#60A5FA" />
+    <!-- Left face -->
+    <polygon points="-118,-68 0,0 0,136 -118,68" fill="#2563EB" />
+    <!-- Right face -->
+    <polygon points="118,-68 118,68 0,136 0,0" fill="#1D4ED8" />
+    <!-- Crisp inner edges -->
+    <polyline points="-118,-68 0,0 118,-68" fill="none" stroke="#93C5FD" stroke-width="6" stroke-linejoin="round" />
+    <line x1="0" y1="0" x2="0" y2="136" stroke="#93C5FD" stroke-width="6" stroke-linecap="round" />
+    <polygon points="0,-136 118,-68 118,68 0,136 -118,68 -118,-68" fill="none" stroke="#BFDBFE" stroke-opacity="0.35" stroke-width="4" stroke-linejoin="round" />
+  </g>
+</svg>
