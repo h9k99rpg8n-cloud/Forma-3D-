@@ -15,6 +15,8 @@ import {MirrorDockControls} from './MirrorDockItems';
 import {ModelingActionStrip} from './ModelingActionStrip';
 import {isSegmentablePrimitiveKind} from './primitiveSegments';
 import {SegmentsStripControl} from './SegmentsStripControl';
+import {SeparateSelectionStrip} from './SeparateSelectionStrip';
+import {SeparateSelectSession} from './useSceneCombineActions';
 import {CutModeSession, ExtrudeSession, VertexMergeSession} from './useSceneModelingActions';
 import {SubStripValues} from './useSubElementState';
 
@@ -44,6 +46,7 @@ export function SceneBottomHud(props: {
   mergeSession: VertexMergeSession | null;
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
+  separateSelectSession: SeparateSelectSession | null;
   modelingNotice: string | null;
   onUndo: () => void;
   onRedo: () => void;
@@ -53,6 +56,11 @@ export function SceneBottomHud(props: {
   onAddText3d: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
+  onJoinMulti: () => void;
+  onUnifyMulti: () => void;
+  onSeparateMulti: () => void;
+  onCommitSeparateSelection: () => void;
+  onCancelSeparateSelection: () => void;
   onCancelMultiSelect: () => void;
   onCloseOpenedGroup: () => void;
   onOpenSky: () => void;
@@ -108,7 +116,7 @@ export function SceneBottomHud(props: {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount, openedGroup, activePanel, activeTool, subMode,
     materialDockOpen, segmentsStripOpen, subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
-    skyPreset, extrudeSession, mergeSession, cutSession, mirror, modelingNotice,
+    skyPreset, extrudeSession, mergeSession, cutSession, mirror, separateSelectSession, modelingNotice,
   } = props;
 
   const transformTarget: TransformStripTarget | null = selectedObject ?? selectedGroup;
@@ -117,18 +125,18 @@ export function SceneBottomHud(props: {
 
   const canShowStrip =
     Boolean(transformTarget && targetVisible) &&
-    !selectedLocked && !multiSelectMode && stripMode !== null && numericStripOpen &&
+    !selectedLocked && !multiSelectMode && !separateSelectSession && stripMode !== null && numericStripOpen &&
     activePanel === null && !extrudeSession && !mergeSession && !cutSession && !mirror.session &&
     (subMode === 'object' || (subTarget !== null && subValues !== null));
 
   const canShowSegmentsStrip =
     Boolean(selectedObject && targetVisible && isSegmentablePrimitiveKind(selectedObject.kind)) &&
-    !selectedLocked && !multiSelectMode && segmentsStripOpen &&
+    !selectedLocked && !multiSelectMode && !separateSelectSession && segmentsStripOpen &&
     activePanel === null && subMode === 'object' && !materialDockOpen &&
     !extrudeSession && !mergeSession && !cutSession && !mirror.session;
 
   const subHint =
-    selectedObject && targetVisible && !selectedLocked && subMode !== 'object' &&
+    selectedObject && targetVisible && !selectedLocked && !separateSelectSession && subMode !== 'object' &&
     !subTarget && !extrudeSession && !mergeSession && !cutSession && !mirror.session && activePanel === null
       ? subMode === 'face' ? `Toca una cara de ${selectedObject.name}`
         : subMode === 'edge' ? `Toca una arista de ${selectedObject.name}`
@@ -136,7 +144,7 @@ export function SceneBottomHud(props: {
       : null;
 
   const activeMirrorName =
-    selectedObject && targetVisible && !selectedLocked && !multiSelectMode &&
+    selectedObject && targetVisible && !selectedLocked && !multiSelectMode && !separateSelectSession &&
     activePanel === null && !materialDockOpen && selectedObject.mirrorEnabled
       ? selectedObject.name
       : null;
@@ -172,6 +180,14 @@ export function SceneBottomHud(props: {
             onClose={props.onCloseSegments}
           />
         </div>
+      )}
+
+      {separateSelectSession && activePanel === null && (
+        <SeparateSelectionStrip
+          session={separateSelectSession}
+          onCommit={props.onCommitSeparateSelection}
+          onCancel={props.onCancelSeparateSelection}
+        />
       )}
 
       <ModelingActionStrip
@@ -232,6 +248,7 @@ export function SceneBottomHud(props: {
             mergeActive={Boolean(mergeSession)} cutSession={cutSession} mirror={mirror} skyPreset={skyPreset}
             onOpenAdd={props.onOpenAdd} onOpenMedios={props.onOpenMedios} onAddText3d={props.onAddText3d}
             onEnterMultiSelect={props.onEnterMultiSelect} onCreateGroupFromMulti={props.onCreateGroupFromMulti}
+            onJoinMulti={props.onJoinMulti} onUnifyMulti={props.onUnifyMulti} onSeparateMulti={props.onSeparateMulti}
             onCancelMultiSelect={props.onCancelMultiSelect} onOpenSky={props.onOpenSky}
             onOpenAddLight={props.onOpenAddLight} onOpenExport={props.onOpenExport} onOpenSettings={props.onOpenSettings}
             onDeselect={props.onDeselect} onUnlockNode={props.onUnlockNode} onDuplicateNode={props.onDuplicateNode}

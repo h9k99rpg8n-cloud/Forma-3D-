@@ -61,12 +61,14 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     selectedGroup: state.selectedGroup,
     selectedLocked: state.selectedLocked,
     multiSelectMode: state.multiSelectMode,
+    separateSelectObjectId: state.separateSelectSession?.objectId ?? null,
     addPrimitive: state.addPrimitive,
     addLight: state.addLight,
     addText3d: state.addText3d,
     deselectObject: state.deselectObject,
     clearSubUi: state.clearSubUi,
     clearModelingSessions: state.clearAllModelingSessions,
+    clearSeparateSession: state.clearSeparateSessions,
   });
 
   const mirrorStyle = useMemo(
@@ -101,7 +103,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     cutPlaneColor: editorSettings.cutPlaneColor,
     cutPlaneOpacity: editorSettings.cutPlaneOpacity,
     mirrorStyle,
-    interactionEnabled: ui.activePanel === null && deleteTarget === null,
+    interactionEnabled: ui.activePanel === null && !state.separatePickerOpen && deleteTarget === null,
     activeTool: ui.activeTool,
     subMode: ui.subMode,
     onSelectObject: state.handleViewportSelect,
@@ -224,7 +226,8 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
               ui.activePanel === null &&
               !ui.materialDockOpen &&
               !state.cutSession &&
-              !state.mirrorSession
+              !state.mirrorSession &&
+              !state.separateSelectSession
             }
             subMode={ui.subMode}
             onSelectSubMode={ui.handleSelectSubMode}

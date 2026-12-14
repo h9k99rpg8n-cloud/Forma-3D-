@@ -32,6 +32,8 @@ import {DeleteConfirmTarget, SceneDeleteConfirmModal} from './SceneDeleteConfirm
 import {SceneListSheet} from './SceneListSheet';
 import {SceneLoadingOverlay} from './SceneLoadingOverlay';
 import {LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
+import {SeparateMode} from './meshSeparateOps';
+import {SeparateOptionsPopover} from './SeparateOptionsPopover';
 import {SkyPopover} from './SkyPopover';
 import {TextPropsPatch} from './textCatalog';
 import {TextPanelMode, TextPropsPopover} from './TextPropsPopover';
@@ -92,6 +94,10 @@ interface SceneOverlaysProps {
   onExitMultiSelect: () => void;
   onToggleMultiSelectId: (id: string) => void;
   onCreateGroupFromSelection: () => void;
+  separatePickerOpen: boolean;
+  separateTargetObject: SceneObjectRecord | null;
+  onCloseSeparatePicker: () => void;
+  onSelectSeparateMode: (mode: SeparateMode) => void;
   onPreviewColor: (objectId: string, hex: string) => void;
   onCommitColor: (objectId: string, nextHex: string) => void;
   onPreviewColorTemp: (objectId: string, kelvin: number | undefined) => void;
@@ -136,6 +142,7 @@ export function SceneOverlays(props: SceneOverlaysProps) {
     onSelectFromList, onOpenGroup, onCreateFolder, onRenameNode, onDuplicateNode,
     onRequestDeleteNode, onMoveNode, onToggleVisibility, onToggleLock, onToggleCollapsed,
     onEnterMultiSelect, onExitMultiSelect, onToggleMultiSelectId, onCreateGroupFromSelection,
+    separatePickerOpen, separateTargetObject, onCloseSeparatePicker, onSelectSeparateMode,
     onPreviewColor, onCommitColor, onPreviewColorTemp, onCommitColorTemp,
     onPreviewLightProps, onCommitLightProps, textureBusy, textureError,
     onToggleMaterialPreset, onImportTexture, onClearTexture, onClearTextureError,
@@ -224,6 +231,12 @@ export function SceneOverlays(props: SceneOverlaysProps) {
       <TextPropsPopover mode={textMode} selectedObject={selectedObject} onClose={onClosePanel} onPreviewTextProps={onPreviewTextProps} onCommitTextProps={onCommitTextProps} />
       <EditorSettingsFullscreen open={activePanel === 'settings'} settings={editorSettings} saveStatus={saveStatus} graphicsInfo={graphicsInfo} onChangeSettings={onChangeSettings} onSaveNow={onSaveNow} onClose={onClosePanel} />
       <HistorySheet open={activePanel === 'history'} entries={historyEntries} cursor={historyCursor} onClose={onClosePanel} onSelectIndex={onJumpToHistory} />
+      <SeparateOptionsPopover
+        open={separatePickerOpen}
+        targetObject={separateTargetObject}
+        onClose={onCloseSeparatePicker}
+        onSelectMode={onSelectSeparateMode}
+      />
       <SceneDeleteConfirmModal
         target={deleteTarget}
         onClose={onCloseDeleteModal}

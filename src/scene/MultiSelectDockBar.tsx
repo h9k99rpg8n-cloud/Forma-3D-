@@ -1,9 +1,12 @@
-import {Boxes, CheckSquare, X} from 'lucide-react';
+import {Boxes, CheckSquare, Combine, Minimize2, Split, X} from 'lucide-react';
 
 interface MultiSelectDockBarProps {
   selectedCount: number;
   dockButtonBase: string;
   onCreateGroup: () => void;
+  onJoinObjects: () => void;
+  onUnifyObjects: () => void;
+  onSeparateObject: () => void;
   onOpenSceneList: () => void;
   onCancel: () => void;
 }
@@ -12,6 +15,9 @@ export function MultiSelectDockBar({
   selectedCount,
   dockButtonBase,
   onCreateGroup,
+  onJoinObjects,
+  onUnifyObjects,
+  onSeparateObject,
   onOpenSceneList,
   onCancel,
 }: MultiSelectDockBarProps) {
@@ -34,7 +40,7 @@ export function MultiSelectDockBar({
         disabled={selectedCount < 1}
         onClick={onCreateGroup}
         aria-label="Crear grupo con la selección"
-        className={`${dockButtonBase} px-3 ${
+        className={`${dockButtonBase} px-2.5 ${
           selectedCount >= 1
             ? 'bg-blue-600/25 border border-blue-400/40 text-blue-200 hover:bg-blue-600/35'
             : 'text-white/35 cursor-not-allowed'
@@ -44,6 +50,55 @@ export function MultiSelectDockBar({
         <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">
           Crear grupo
         </span>
+      </button>
+
+      <button
+        type="button"
+        disabled={selectedCount < 1}
+        onClick={onJoinObjects}
+        aria-label="Unir objetos en uno solo"
+        className={`${dockButtonBase} px-2.5 ${
+          selectedCount >= 2
+            ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30'
+            : selectedCount === 1
+              ? 'text-white/55 hover:bg-white/8'
+              : 'text-white/35 cursor-not-allowed'
+        }`}
+      >
+        <Combine className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+        <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">Unir</span>
+      </button>
+
+      <button
+        type="button"
+        disabled={selectedCount < 1}
+        onClick={onUnifyObjects}
+        aria-label="Unificar vértices que se tocan"
+        className={`${dockButtonBase} px-2.5 ${
+          selectedCount >= 1
+            ? 'bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:bg-sky-500/30'
+            : 'text-white/35 cursor-not-allowed'
+        }`}
+      >
+        <Minimize2 className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+        <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">Unificar</span>
+      </button>
+
+      <button
+        type="button"
+        disabled={selectedCount < 1}
+        onClick={onSeparateObject}
+        aria-label="Separar objeto"
+        className={`${dockButtonBase} px-2.5 ${
+          selectedCount === 1
+            ? 'bg-amber-500/20 border border-amber-400/45 text-amber-200 hover:bg-amber-500/30'
+            : selectedCount > 1
+              ? 'text-white/55 hover:bg-white/8'
+              : 'text-white/35 cursor-not-allowed'
+        }`}
+      >
+        <Split className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+        <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">Separar</span>
       </button>
 
       <button

@@ -24,16 +24,19 @@ export function useSceneEditorUi(params: {
   selectedGroup: SceneGroupRecord | null;
   selectedLocked: boolean;
   multiSelectMode: boolean;
+  separateSelectObjectId?: string | null;
   addPrimitive: (kind: PrimitiveKind) => void;
   addLight: (kind: LightKind) => void;
   addText3d: () => void;
   deselectObject: () => void;
   clearSubUi: () => void;
   clearModelingSessions?: () => void;
+  clearSeparateSession?: () => void;
 }) {
   const {
-    selectedObject, selectedGroup, selectedLocked, multiSelectMode,
-    addPrimitive, addLight, addText3d, deselectObject, clearSubUi, clearModelingSessions,
+    selectedObject, selectedGroup, selectedLocked, multiSelectMode, separateSelectObjectId = null,
+    addPrimitive, addLight, addText3d, deselectObject, clearSubUi,
+    clearModelingSessions, clearSeparateSession,
   } = params;
 
   const [activePanel, setActivePanelState] = useState<ContextualPanelId>(null);
@@ -46,6 +49,7 @@ export function useSceneEditorUi(params: {
 
   const selectedId = selectedObject?.id ?? selectedGroup?.id ?? null;
   const prevSelectedIdRef = useRef<string | null>(selectedId);
+  const prevSeparateRef = useRef<string | null>(separateSelectObjectId);
 
   const setActivePanel = useCallback(
     (next: ContextualPanelId | ((prev: ContextualPanelId) => ContextualPanelId)) => {
@@ -57,7 +61,26 @@ export function useSceneEditorUi(params: {
 
   useEffect(() => {
     const prevId = prevSelectedIdRef.current;
+    const prevSepId = prevSeparateRef.current;
     prevSelectedIdRef.current = selectedId;
+    prevSeparateRef.current = separateSelectObjectId;
+
+    if (separateSelectObjectId && selectedId === separateSelectObjectId && !multiSelectMode && !selectedLocked) {
+      setActivePanelState(null);
+      setMaterialDockOpen(false);
+      setNumericStripOpen(false);
+      setSegmentsStripOpen(false);
+      setActiveTool('select');
+      if (subMode !== 'face') setSubMode('face');
+      return;
+    }
+    if (separateSelectObjectId && selectedId !== separateSelectObjectId) {
+      clearSeparateSession?.();
+    }
+    if (prevSepId && !separateSelectObjectId && subMode !== 'object') {
+      setSubMode('object');
+      clearSubUi();
+    }
 
     if ((!selectedObject && !selectedGroup) || multiSelectMode || selectedLocked) {
       setActiveTool('select');
@@ -108,8 +131,8 @@ export function useSceneEditorUi(params: {
       setNumericStripOpen(false);
     }
   }, [
-    selectedObject, selectedGroup, selectedId, selectedLocked, multiSelectMode,
-    activeTool, subMode, materialDockOpen, segmentsStripOpen, clearSubUi, clearModelingSessions,
+    selectedObject, selectedGroup, selectedId, selectedLocked, multiSelectMode, separateSelectObjectId,
+    activeTool, subMode, materialDockOpen, segmentsStripOpen, clearSubUi, clearModelingSessions, clearSeparateSession,
   ]);
 
   const clearToolStrips = useCallback(() => {

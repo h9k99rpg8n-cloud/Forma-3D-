@@ -277,6 +277,7 @@ export function useSceneHierarchyActions(params: {
 
   return {
     folders, groups, foldersRef, groupsRef, setFolders, setGroups,
+    applyAndSyncSnapshot,
     ...multi,
     createFolder, renameNode, duplicateNode, deleteNode, moveNode,
     toggleNodeVisibility, toggleNodeLock, toggleNodeCollapsed, isSelectedNodeLocked,

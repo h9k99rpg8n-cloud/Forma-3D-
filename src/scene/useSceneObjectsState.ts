@@ -7,6 +7,7 @@ import {buildNewPrimitiveRecord, mergeLiveObjectState, LightPropsPatch, Material
 import {SceneEngineController} from './SceneEngine';
 import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
+import {useSceneCombineActions} from './useSceneCombineActions';
 import {useSceneDelkaActions} from './useSceneDelkaActions';
 import {mergeLiveGroupState, useSceneHierarchyActions} from './useSceneHierarchyActions';
 import {useSceneHistoryBridge} from './useSceneHistoryBridge';
@@ -204,7 +205,21 @@ export function useSceneObjectsState(params: {
   clearSegmentsRef.current = segmentsActions.clearLiveSegments;
   const subState = useSubElementState({objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep});
   const modeling = useSceneModelingActions({objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep});
-  clearModelingRef.current = modeling.clearAllModelingSessions;
+  const combine = useSceneCombineActions({
+    objectsRef,
+    foldersRef: hierarchy.foldersRef,
+    groupsRef: hierarchy.groupsRef,
+    controllerRef,
+    clearLiveEdits,
+    clearModelingSessions: modeling.clearAllModelingSessions,
+    exitMultiSelectMode: hierarchy.exitMultiSelectMode,
+    commitFullState,
+    applyAndSyncSnapshot: hierarchy.applyAndSyncSnapshot,
+  });
+  clearModelingRef.current = () => {
+    modeling.clearAllModelingSessions();
+    combine.clearSeparateSessions();
+  };
 
   const transformOps = useSceneTransformOps({
     objectsRef, foldersRef: hierarchy.foldersRef, groupsRef: hierarchy.groupsRef, selectedIdRef,
@@ -214,13 +229,17 @@ export function useSceneObjectsState(params: {
 
   const handleSubSelectChangeWithMerge = useCallback(
     (target: Parameters<typeof subState.handleSubSelectChange>[0], centroid: Parameters<typeof subState.handleSubSelectChange>[1]) => {
+      if (combine.separateSelectSession) {
+        if (target?.type === 'face') combine.toggleSeparateFace(target.faceIndex);
+        return;
+      }
       if (modeling.mergeSession && target?.type === 'vertex' && target.vertexIndex !== modeling.mergeSession.sourceIndex) {
         modeling.executeMergeWithTarget(target.vertexIndex);
         return;
       }
       subState.handleSubSelectChange(target, centroid);
     },
-    [modeling, subState]
+    [combine, modeling, subState]
   );
 
   const saveWithSkyRef = useRef((pid: string, objs: SceneObjectRecord[], sel: string | null) =>
@@ -260,7 +279,10 @@ export function useSceneObjectsState(params: {
     historyEntries: history.historyEntries, historyCursor: history.historyCursor, historyNotice: history.historyNotice,
     addPrimitive, ...lightActions, ...textActions, ...transformOps, ...segmentsActions,
     undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, flushSave,
-    ...delkaActions, ...textureActions, ...surfacePropsActions, ...skyState, ...subState, ...modeling, ...hierarchy,
+    ...delkaActions, ...textureActions, ...surfacePropsActions, ...skyState, ...subState,
+    ...modeling, ...combine,
+    modelingNotice: combine.combineNotice ?? modeling.modelingNotice,
+    ...hierarchy,
     handleSubSelectChange: handleSubSelectChangeWithMerge,
   };
 }

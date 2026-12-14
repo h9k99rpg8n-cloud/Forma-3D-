@@ -78,6 +78,7 @@ export function SceneEditorOverlaysLayer({
             onCancel: () => { ui.resetTool(); state.cancelMirrorPlacement(); },
             onDisable: (id) => { ui.resetTool(); state.disableMirror(id); },
           }}
+          separateSelectSession={state.separateSelectSession}
           modelingNotice={state.modelingNotice}
           onUndo={state.undo}
           onRedo={state.redo}
@@ -87,7 +88,15 @@ export function SceneEditorOverlaysLayer({
           onAddText3d={ui.handleAddText3d}
           onEnterMultiSelect={state.enterMultiSelectMode}
           onCreateGroupFromMulti={() => state.createGroup(state.multiSelectedIds)}
-          onCancelMultiSelect={state.exitMultiSelectMode}
+          onJoinMulti={() => state.joinSelectedObjects(state.multiSelectedIds)}
+          onUnifyMulti={() => state.unifySelectedObjects(state.multiSelectedIds)}
+          onSeparateMulti={() => state.requestSeparateSelected(state.multiSelectedIds)}
+          onCommitSeparateSelection={state.commitSeparateSelection}
+          onCancelSeparateSelection={state.cancelSeparateSelection}
+          onCancelMultiSelect={() => {
+            state.clearSeparateSessions();
+            state.exitMultiSelectMode();
+          }}
           onCloseOpenedGroup={state.closeOpenedGroup}
           onOpenSky={() => ui.togglePanel('sky')}
           onOpenAddLight={() => ui.togglePanel('add_light')}
@@ -187,6 +196,10 @@ export function SceneEditorOverlaysLayer({
         onExitMultiSelect={state.exitMultiSelectMode}
         onToggleMultiSelectId={state.toggleMultiSelectId}
         onCreateGroupFromSelection={() => state.createGroup(state.multiSelectedIds)}
+        separatePickerOpen={state.separatePickerOpen}
+        separateTargetObject={state.separateTargetObject}
+        onCloseSeparatePicker={() => state.setSeparatePickerOpen(false)}
+        onSelectSeparateMode={state.executeSeparateMode}
         onPreviewColor={state.previewColor}
         onCommitColor={state.commitColor}
         onPreviewColorTemp={state.previewColorTemp}

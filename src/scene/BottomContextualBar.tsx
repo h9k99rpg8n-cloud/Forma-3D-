@@ -45,6 +45,9 @@ interface BottomContextualBarProps {
   onAddText3d: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
+  onJoinMulti: () => void;
+  onUnifyMulti: () => void;
+  onSeparateMulti: () => void;
   onCancelMultiSelect: () => void;
   onOpenSky: () => void;
   onOpenAddLight: () => void;
@@ -87,7 +90,8 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
     multiSelectMode, multiSelectedCount,
     activePanel, activeTool, subMode, subTarget, materialDockOpen, segmentsStripOpen,
     extrudeActive, mergeActive, cutSession, mirror, skyPreset,
-    onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect, onCreateGroupFromMulti, onCancelMultiSelect,
+    onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect, onCreateGroupFromMulti,
+    onJoinMulti, onUnifyMulti, onSeparateMulti, onCancelMultiSelect,
     onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
     onDeselect, onUnlockNode, onDuplicateNode, onRequestDeleteNode, onOpenGroup,
     onSelectSubMode, onSelectTransformGroup,
@@ -121,6 +125,9 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           selectedCount={multiSelectedCount}
           dockButtonBase={dockButtonBase}
           onCreateGroup={onCreateGroupFromMulti}
+          onJoinObjects={onJoinMulti}
+          onUnifyObjects={onUnifyMulti}
+          onSeparateObject={onSeparateMulti}
           onOpenSceneList={onOpenSceneList}
           onCancel={onCancelMultiSelect}
         />
