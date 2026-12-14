@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import {SelectionSubMode, SubElementTarget, SubTransformPayload, TransformToolMode} from '../types/forma';
 import {cloneEditableMeshData, computeVerticesCentroid, getVertexIndicesForSubTarget} from './editableMeshData';
 import {applySubTransformMatrix, EditableMeshTopology, syncGeometryPositions} from './editableMeshGeometry';
+import {applyMirrorSymmetryToVertices, MirrorSymmetryMap} from './mirrorGeometry';
 import {createSubElementOverlay} from './subElementOverlay';
 import {bindSubElementTapPicker} from './subElementPointer';
 
@@ -157,6 +158,10 @@ export function createSubElementController(params: {
       scale: scl,
       outVertices: topo.data.vertices,
     });
+    const mirrorSym = activeMesh.userData.mirrorSymmetry as MirrorSymmetryMap | undefined;
+    if (mirrorSym) {
+      applyMirrorSymmetryToVertices(topo.data.vertices, snap.indices, mirrorSym);
+    }
     syncGeometryPositions(activeMesh.geometry, topo.data.vertices, topo);
     overlay.sync(activeMesh, subMode, selectedTarget);
     onRequestRender();

@@ -12,6 +12,8 @@ import {
 } from './hierarchyMath';
 import {isLightKind} from './lightCatalog';
 import {LightRigPool} from './lightsFactory';
+import {cloneMirrorPlane} from './mirrorCatalog';
+import {MirrorController} from './mirrorController';
 import {PrimitiveMeshPool} from './primitivesFactory';
 import type {SceneEngineController} from './sceneEngineTypes';
 import {
@@ -21,6 +23,19 @@ import {
 } from './sceneHierarchySync';
 import {SelectionController} from './selectionController';
 import {SubElementController} from './subElementController';
+import {isTextKind} from './textCatalog';
+
+export {createNoopSceneController} from './sceneNoopController';
+
+export function getEditableSubMesh(node: THREE.Object3D | null): THREE.Mesh | null {
+  return node &&
+    !node.userData.isGroup &&
+    !node.userData.isLight &&
+    !node.userData.isDelka &&
+    !node.userData.isText
+    ? (node as THREE.Mesh)
+    : null;
+}
 
 export function bindSceneViewportEvents(params: {
   container: HTMLElement;
@@ -30,11 +45,23 @@ export function bindSceneViewportEvents(params: {
   onRequestRender: () => void;
 }): () => void {
   const {container, canvas, onResize, onContextLost, onRequestRender} = params;
+  const resizeTimers = new Set<number>();
+  const scheduleOrientationResize = () => {
+    onResize();
+    for (const delayMs of [120, 320]) {
+      const id = window.setTimeout(() => {
+        resizeTimers.delete(id);
+        onResize();
+      }, delayMs);
+      resizeTimers.add(id);
+    }
+  };
   const resizeObserver =
     typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
   resizeObserver?.observe(container);
   window.addEventListener('resize', onResize);
-  window.addEventListener('orientationchange', onResize);
+  window.addEventListener('orientationchange', scheduleOrientationResize);
+  window.visualViewport?.addEventListener('resize', onResize);
 
   const handleContextLost = (e: Event) => {
     e.preventDefault();
@@ -48,61 +75,14 @@ export function bindSceneViewportEvents(params: {
   canvas.addEventListener('webglcontextrestored', handleContextRestored);
 
   return () => {
+    resizeTimers.forEach((id) => window.clearTimeout(id));
+    resizeTimers.clear();
     resizeObserver?.disconnect();
     window.removeEventListener('resize', onResize);
-    window.removeEventListener('orientationchange', onResize);
+    window.removeEventListener('orientationchange', scheduleOrientationResize);
+    window.visualViewport?.removeEventListener('resize', onResize);
     canvas.removeEventListener('webglcontextlost', handleContextLost);
     canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-  };
-}
-
-export function createNoopSceneController(): SceneEngineController {
-  const noop = () => {};
-  return {
-    orbitByDelta: noop,
-    alignToAxis: noop,
-    setInteractionEnabled: noop,
-    setGridVisible: noop,
-    setCameraSensitivity: noop,
-    setScaleMode: noop,
-    setCutPlaneStyle: noop,
-    getGraphicsInfo: () => ({
-      webgl2Supported: false,
-      webglSupported: false,
-      webgpuDetected: false,
-      isSoftwareGl: false,
-    }),
-    setToolMode: noop,
-    setSubMode: noop,
-    setSubTarget: noop,
-    previewObjectMeshData: noop,
-    setCutPlaneMode: noop,
-    getCutPlaneLocalData: () => null,
-    previewSubTransform: noop,
-    commitSubTransform: noop,
-    selectObjectById: noop,
-    setOpenedGroupId: noop,
-    setMultiSelectMode: noop,
-    setMultiSelectedIds: noop,
-    syncHierarchyMetadata: noop,
-    addPrimitiveMesh: noop,
-    addLightRig: noop,
-    addDelkaMesh: noop,
-    setDelkaPlayback: noop,
-    setDelkaFilter: noop,
-    renameObjectMesh: noop,
-    setObjectVisibility: noop,
-    previewObjectTransform: noop,
-    setObjectColor: noop,
-    setObjectSurfaceProps: noop,
-    setObjectMaterialPreset: noop,
-    setObjectTexture: async () => {},
-    setLightProps: noop,
-    syncObjectsSnapshot: () => null,
-    setSky: async () => {},
-    captureThumbnail: () => null,
-    exportSceneModel: async () => null,
-    dispose: noop,
   };
 }
 
@@ -128,6 +108,7 @@ export function syncSceneMeshSnapshot(params: {
   groupMap: Map<string, THREE.Group>;
   selectionController: SelectionController;
   subElementController?: SubElementController;
+  mirrorController?: MirrorController;
   syncTransformAttachment: () => void;
   syncEnvironmentLighting: () => void;
   onSelectObject: (objectId: string | null) => void;
@@ -138,24 +119,10 @@ export function syncSceneMeshSnapshot(params: {
   preferredSelectedId?: string | null;
 }): string | null {
   const {
-    three,
-    scene,
-    primitivePool,
-    lightPool,
-    delkaPool,
-    meshMap,
-    meshList,
-    groupMap,
-    selectionController,
-    subElementController,
-    syncTransformAttachment,
-    syncEnvironmentLighting,
-    onSelectObject,
-    onRequestRender,
-    records,
-    folders,
-    groups,
-    preferredSelectedId,
+    three, scene, primitivePool, lightPool, delkaPool, meshMap, meshList, groupMap,
+    selectionController, subElementController, mirrorController,
+    syncTransformAttachment, syncEnvironmentLighting, onSelectObject, onRequestRender,
+    records, folders, groups, preferredSelectedId,
   } = params;
 
   const nextIds = new Set(records.map((item) => item.id));
@@ -202,6 +169,10 @@ export function syncSceneMeshSnapshot(params: {
         record.rotation ?? [0, 0, 0],
         record.scale ?? [1, 1, 1]
       );
+      if (!isTextKind(record.kind)) {
+        mesh.userData.mirrorPlane =
+          record.mirrorEnabled && record.mirrorPlane ? cloneMirrorPlane(record.mirrorPlane) : undefined;
+      }
       primitivePool.updateMeshGeometry(mesh, record);
       primitivePool.setMeshColor(mesh, record.color);
       primitivePool.setMeshMaterialPreset(mesh, record.materialPreset);
@@ -230,10 +201,9 @@ export function syncSceneMeshSnapshot(params: {
 
   selectionController.selectById(resolvedSelectedId);
   selectionController.syncOutline();
-  const activeNode = selectionController.getSelectedMesh();
-  const activeMesh = activeNode && !activeNode.userData.isGroup ? (activeNode as THREE.Mesh) : null;
-  subElementController?.setActiveMesh(activeMesh);
+  subElementController?.setActiveMesh(getEditableSubMesh(selectionController.getSelectedMesh()));
   subElementController?.syncAfterMeshMutation();
+  mirrorController?.syncActiveMirrors(records, meshMap);
   syncTransformAttachment();
   syncEnvironmentLighting();
   onSelectObject(resolvedSelectedId);

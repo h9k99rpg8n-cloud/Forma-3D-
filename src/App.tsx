@@ -70,15 +70,9 @@ export default function App() {
   useEffect(() => {
     let active = true;
     loadAllProjects()
-      .then((list) => {
-        if (active) setProjects(list);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .then((list) => { if (active) setProjects(list); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const handleOpenCreateModal = (template: TemplateKind = 'empty') => {
@@ -99,21 +93,20 @@ export default function App() {
   const handleRenameConfirm = async (project: ProjectRecord, nextName: string) => {
     const renamed = applyProjectRename(project, nextName);
     const updatedList = await saveProjectRecord(renamed);
+    projectsRef.current = updatedList;
     setProjects(updatedList);
     showToast(`Renombrado a «${renamed.name}»`);
   };
 
   const handleDuplicate = async (project: ProjectRecord) => {
     try {
-      const baseCopy = buildDuplicateProject(project);
-      const copy = await cloneProjectBinaryAssets(baseCopy);
+      const copy = await cloneProjectBinaryAssets(buildDuplicateProject(project));
       const updatedList = await saveProjectRecord(copy);
+      projectsRef.current = updatedList;
       setProjects(updatedList);
       showToast(`Duplicado como «${copy.name}»`);
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'No se pudo duplicar el proyecto.'
-      );
+      showToast(err instanceof Error ? err.message : 'No se pudo duplicar el proyecto.');
     }
   };
 
@@ -130,25 +123,23 @@ export default function App() {
     try {
       const imported = await parseBackupFile(file);
       const updatedList = await saveProjectRecord(imported);
+      projectsRef.current = updatedList;
       setProjects(updatedList);
       showToast(`Proyecto «${imported.name}» importado`);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'No se pudo importar el respaldo.';
-      showToast(msg);
+      showToast(err instanceof Error ? err.message : 'No se pudo importar el respaldo.');
     }
   };
 
   const handleConfirmDelete = async (project: ProjectRecord) => {
     try {
       const updatedList = await removeProjectRecord(project.id);
+      projectsRef.current = updatedList;
       setProjects(updatedList);
       void cleanupOrphanedProjectAssets(project, updatedList);
       showToast(`Proyecto «${project.name}» eliminado`);
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'No se pudo eliminar el proyecto.'
-      );
+      showToast(err instanceof Error ? err.message : 'No se pudo eliminar el proyecto.');
     }
   };
 
@@ -225,7 +216,13 @@ export default function App() {
               const touched = touchProjectLastUsed(proj);
               setSaveStatus('saved');
               setOpenedProject(touched);
-              void saveProjectRecord(touched).then((list) => setProjects(list));
+              saveQueueRef.current = saveQueueRef.current
+                .catch(() => {})
+                .then(async () => {
+                  const list = await saveProjectRecord(touched);
+                  projectsRef.current = list;
+                  setProjects(list);
+                });
             }}
             onRenameProject={setRenameTarget}
             onDuplicateProject={handleDuplicate}
@@ -265,31 +262,10 @@ export default function App() {
 
       <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
 
-      <CreateProjectModal
-        open={createOpen}
-        initialTemplate={createTemplate}
-        onClose={() => setCreateOpen(false)}
-        onCreate={handleCreateProject}
-      />
-
-      <RenameProjectModal
-        project={renameTarget}
-        onClose={() => setRenameTarget(null)}
-        onConfirm={handleRenameConfirm}
-      />
-
-      <DeleteConfirmModal
-        project={deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirmDelete={handleConfirmDelete}
-      />
-
-      <UpdateDetailsModal
-        release={updater.pendingRelease}
-        open={updater.updateModalOpen}
-        onUpdateNow={() => void updater.applyPendingUpdate()}
-        onLater={updater.dismissUpdateLater}
-      />
+      <CreateProjectModal open={createOpen} initialTemplate={createTemplate} onClose={() => setCreateOpen(false)} onCreate={handleCreateProject} />
+      <RenameProjectModal project={renameTarget} onClose={() => setRenameTarget(null)} onConfirm={handleRenameConfirm} />
+      <DeleteConfirmModal project={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirmDelete={handleConfirmDelete} />
+      <UpdateDetailsModal release={updater.pendingRelease} open={updater.updateModalOpen} onUpdateNow={() => void updater.applyPendingUpdate()} onLater={updater.dismissUpdateLater} />
     </div>
   );
 }

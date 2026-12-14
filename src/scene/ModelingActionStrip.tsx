@@ -1,8 +1,9 @@
-import {Check, GitMerge, Scissors, X} from 'lucide-react';
+import {Check, FlipHorizontal2, GitMerge, Scissors, X} from 'lucide-react';
 import {VertexMergePositionMode} from './meshVertexMerge';
 import {
   CutModeSession,
   ExtrudeSession,
+  MirrorModeSession,
   VertexMergeSession,
 } from './useSceneModelingActions';
 import {stopSceneEventBleed} from './usePopoverHost';
@@ -11,6 +12,9 @@ interface ModelingActionStripProps {
   extrudeSession: ExtrudeSession | null;
   mergeSession: VertexMergeSession | null;
   cutSession: CutModeSession | null;
+  mirrorSession: MirrorModeSession | null;
+  activeMirrorName: string | null;
+  onDisableActiveMirror: () => void;
   modelingNotice: string | null;
   onChangeExtrudeDistance: (distance: number) => void;
   onCommitExtrude: () => void;
@@ -24,6 +28,9 @@ export function ModelingActionStrip({
   extrudeSession,
   mergeSession,
   cutSession,
+  mirrorSession,
+  activeMirrorName,
+  onDisableActiveMirror,
   modelingNotice,
   onChangeExtrudeDistance,
   onCommitExtrude,
@@ -32,7 +39,7 @@ export function ModelingActionStrip({
   onMergeNearest,
   onCancelMerge,
 }: ModelingActionStripProps) {
-  if (!extrudeSession && !mergeSession && !cutSession && !modelingNotice) {
+  if (!extrudeSession && !mergeSession && !cutSession && !mirrorSession && !activeMirrorName && !modelingNotice) {
     return null;
   }
 
@@ -152,6 +159,27 @@ export function ModelingActionStrip({
         <div className="px-3.5 py-1.5 rounded-full bg-[#141821]/88 border border-red-400/45 text-sm font-medium text-red-200 shadow-lg flex items-center gap-1.5">
           <Scissors className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
           <span>Mueve o rota el plano para cortar {cutSession.objectName}</span>
+        </div>
+      )}
+
+      {mirrorSession && (
+        <div className="px-3.5 py-1.5 rounded-full bg-[#141821]/90 border border-sky-400/50 text-xs sm:text-sm font-medium text-sky-100 shadow-lg flex items-center gap-1.5 max-w-[92vw] text-center">
+          <FlipHorizontal2 className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+          <span>Coloca la línea del espejo en {mirrorSession.objectName} y pulsa Aceptar</span>
+        </div>
+      )}
+
+      {!mirrorSession && !cutSession && activeMirrorName && (
+        <div className="px-3 py-1 rounded-full bg-[#141821]/88 border border-sky-400/40 text-[11px] font-medium text-sky-200 shadow-lg inline-flex items-center gap-2 max-w-[92vw]">
+          <FlipHorizontal2 className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+          <span className="truncate">Espejo activo en {activeMirrorName}</span>
+          <button
+            type="button"
+            onClick={onDisableActiveMirror}
+            className="px-2 py-0.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-semibold cursor-pointer forma-press shrink-0"
+          >
+            Desactivar
+          </button>
         </div>
       )}
     </div>

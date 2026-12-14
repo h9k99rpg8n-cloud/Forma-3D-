@@ -69,12 +69,21 @@ export function SceneEditorOverlaysLayer({
           extrudeSession={state.extrudeSession}
           mergeSession={state.mergeSession}
           cutSession={state.cutSession}
+          mirror={{
+            session: state.mirrorSession,
+            onStart: () => { ui.resetTool(); state.startMirrorPlacement(); },
+            onSetTool: state.setMirrorLineTool,
+            onAccept: () => { ui.resetTool(); state.acceptMirrorPlacement(); },
+            onCancel: () => { ui.resetTool(); state.cancelMirrorPlacement(); },
+            onDisable: (id) => { ui.resetTool(); state.disableMirror(id); },
+          }}
           modelingNotice={state.modelingNotice}
           onUndo={state.undo}
           onRedo={state.redo}
           onOpenHistory={() => ui.togglePanel('history')}
           onOpenAdd={() => ui.togglePanel('add')}
           onOpenMedios={() => ui.togglePanel('medios')}
+          onAddText3d={ui.handleAddText3d}
           onEnterMultiSelect={state.enterMultiSelectMode}
           onCreateGroupFromMulti={() => state.createGroup(state.multiSelectedIds)}
           onCancelMultiSelect={state.exitMultiSelectMode}
@@ -99,10 +108,10 @@ export function SceneEditorOverlaysLayer({
           onMergeNearest={state.mergeWithNearestVertex}
           onCancelMerge={state.cancelVertexMerge}
           onSubdivide={state.subdivideSelectedObject}
-          onStartCut={state.startCutMode}
+          onStartCut={() => { ui.resetTool(); state.startCutMode(); }}
           onSetCutTool={state.setCutPlaneTool}
-          onApplyCut={state.applyCutPlane}
-          onCancelCut={state.cancelCutMode}
+          onApplyCut={() => { ui.resetTool(); state.applyCutPlane(); }}
+          onCancelCut={() => { ui.resetTool(); state.cancelCutMode(); }}
           onOpenMaterial={ui.handleEnterMaterialMode}
           onExitMaterial={ui.handleExitMaterialMode}
           onOpenMaterialPresets={() => ui.togglePanel('material_presets')}
@@ -115,6 +124,7 @@ export function SceneEditorOverlaysLayer({
           onOpenDelkaFilters={() => ui.togglePanel('delka_filters')}
           onToggleDelkaPlaying={state.toggleDelkaPlaying}
           onToggleDelkaMuted={state.toggleDelkaMuted}
+          onOpenTextPanel={(panel) => ui.togglePanel(panel)}
           onOpenSceneList={() => ui.setActivePanel('scene')}
           onPreviewTransform={state.previewNumericTransform}
           onCommitNumericTransform={state.commitNumericTransform}
@@ -186,6 +196,8 @@ export function SceneEditorOverlaysLayer({
         onClearTextureError={state.clearTextureError}
         onPreviewSurfaceProps={state.previewSurfaceProps}
         onCommitSurfaceProps={state.commitSurfaceProps}
+        onPreviewTextProps={state.previewTextProps}
+        onCommitTextProps={state.commitTextProps}
         onExportModel={onExportModel}
         sky={state.sky}
         skyBusy={state.skyBusy}

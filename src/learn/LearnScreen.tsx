@@ -16,12 +16,16 @@ const GUIDE_ITEMS = [
     detail: 'Abre Medios para importar una foto (Delka 2D) o un video fluido (Delka 3D), transformarlos en la escena y aplicarles filtros en tiempo real (Neblina, Borroso o Distorsionado).',
   },
   {
+    title: 'Texto 3D',
+    detail: 'Crea texto con volumen real desde Texto 3D: edita el contenido al momento, ajusta tamaño y altura numéricos, inclina con Ángulo y cambia su material igual que un cubo.',
+  },
+  {
     title: 'Navegación táctil',
     detail: 'Arrastra con 1 dedo para orbitar, pellizca para acercar/alejar y usa 2 dedos para desplazar la vista.',
   },
   {
-    title: 'Modelado y Subdivisión',
-    detail: 'Al seleccionar una malla puedes subdividir, cortar con el plano rojo personalizable, o editar vértices, aristas y caras (extruir y fusionar).',
+    title: 'Modelado, Subdivisión y Espejo',
+    detail: 'Al seleccionar una malla puedes subdividir, cortar con el plano personalizable, activar Espejo para reflejar en vivo todo lo que modeles, o editar vértices, aristas y caras (extruir y fusionar).',
   },
   {
     title: 'Luces y Materiales',

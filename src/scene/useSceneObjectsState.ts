@@ -9,6 +9,7 @@ import {
 import {HistoryActionType} from './historyCommands';
 import {buildNewPrimitiveRecord, mergeLiveObjectState, LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {SceneEngineController} from './SceneEngine';
+import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
 import {useSceneDelkaActions} from './useSceneDelkaActions';
 import {mergeLiveGroupState, useSceneHierarchyActions} from './useSceneHierarchyActions';
@@ -17,6 +18,7 @@ import {useSceneLightActions} from './useSceneLightActions';
 import {useSceneListActions} from './useSceneListActions';
 import {useSceneMaterialPropsActions} from './useSceneMaterialPropsActions';
 import {useSceneModelingActions} from './useSceneModelingActions';
+import {useSceneTextActions} from './useSceneTextActions';
 import {useSceneTextureActions} from './useSceneTextureActions';
 import {useSceneTransformOps} from './useSceneTransformOps';
 import {useSkyState} from './useSkyState';
@@ -80,12 +82,14 @@ export function useSceneObjectsState(params: {
   const [liveColor, setLiveColor] = useState<{id: string; color: string} | null>(null);
   const [liveLightProps, setLiveLightProps] = useState<{id: string; patch: LightPropsPatch} | null>(null);
   const [liveSurfaceProps, setLiveSurfaceProps] = useState<{id: string; patch: MaterialSurfacePatch} | null>(null);
+  const [liveTextProps, setLiveTextProps] = useState<{id: string; patch: TextPropsPatch} | null>(null);
 
   const clearLiveEdits = useCallback(() => {
     setLiveTransform(null);
     setLiveColor(null);
     setLiveLightProps(null);
     setLiveSurfaceProps(null);
+    setLiveTextProps(null);
   }, []);
 
   const skyState = useSkyState({
@@ -218,18 +222,11 @@ export function useSceneObjectsState(params: {
   const textureActions = useSceneTextureActions({
     objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep,
   });
-  const delkaActions = useSceneDelkaActions({
-    objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits, recordStep: history.recordStep,
-  });
-  const surfacePropsActions = useSceneMaterialPropsActions({
-    objectsRef, selectedIdRef, controllerRef, commitObjects, setLiveSurfaceProps, recordStep: history.recordStep,
-  });
-  const subState = useSubElementState({
-    objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep,
-  });
-  const modeling = useSceneModelingActions({
-    objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep,
-  });
+  const delkaActions = useSceneDelkaActions({objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits, recordStep: history.recordStep});
+  const textActions = useSceneTextActions({objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits, setLiveTextProps, recordStep: history.recordStep});
+  const surfacePropsActions = useSceneMaterialPropsActions({objectsRef, selectedIdRef, controllerRef, commitObjects, setLiveSurfaceProps, recordStep: history.recordStep});
+  const subState = useSubElementState({objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep});
+  const modeling = useSceneModelingActions({objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep});
   clearModelingRef.current = modeling.clearAllModelingSessions;
 
   const transformOps = useSceneTransformOps({
@@ -272,8 +269,8 @@ export function useSceneObjectsState(params: {
   );
 
   const selectedObject = useMemo(
-    () => mergeLiveObjectState(objects, selectedObjectId, liveTransform, liveColor, liveLightProps, liveSurfaceProps),
-    [objects, selectedObjectId, liveTransform, liveColor, liveLightProps, liveSurfaceProps]
+    () => mergeLiveObjectState(objects, selectedObjectId, liveTransform, liveColor, liveLightProps, liveSurfaceProps, liveTextProps),
+    [objects, selectedObjectId, liveTransform, liveColor, liveLightProps, liveSurfaceProps, liveTextProps]
   );
   const selectedGroup = useMemo(
     () => mergeLiveGroupState(hierarchy.groups, selectedObjectId, liveTransform),
@@ -287,7 +284,7 @@ export function useSceneObjectsState(params: {
     handleViewportSelect, deselectObject, selectFromSceneList,
     canUndo: history.canUndo, canRedo: history.canRedo,
     historyEntries: history.historyEntries, historyCursor: history.historyCursor, historyNotice: history.historyNotice,
-    addPrimitive, ...lightActions, ...transformOps,
+    addPrimitive, ...lightActions, ...textActions, ...transformOps,
     undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, flushSave,
     ...delkaActions, ...textureActions, ...surfacePropsActions, ...skyState, ...subState, ...modeling, ...hierarchy,
     handleSubSelectChange: handleSubSelectChangeWithMerge,

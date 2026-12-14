@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Pill,
   Square,
+  Type,
 } from 'lucide-react';
 import {LightKind, SceneObjectKind} from '../types/forma';
 
@@ -30,6 +31,7 @@ const MESH_ICONS = {
   plane: Square,
   delka_2d: ImageIcon,
   delka_3d: Film,
+  text_3d: Type,
 } as const;
 
 function TorusSvgIcon({className = 'w-5 h-5'}: {className?: string}) {

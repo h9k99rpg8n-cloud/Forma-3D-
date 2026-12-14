@@ -10,6 +10,7 @@ import {
 } from '../storage/storageQuota';
 import {useEditorSettings} from '../storage/useEditorSettings';
 import {CutPlaneCustomizeSection} from '../scene/CutPlaneCustomizeSection';
+import {MirrorLineCustomizeSection} from '../scene/MirrorLineCustomizeSection';
 import {APP_VERSION, StorageDiagnostics} from '../types/forma';
 import {ScaleAccessibilityControl} from './ScaleAccessibilityControl';
 
@@ -128,6 +129,11 @@ export function SettingsScreen({
       />
 
       <CutPlaneCustomizeSection
+        settings={editorSettings}
+        onChangeSettings={updateEditorSettings}
+      />
+
+      <MirrorLineCustomizeSection
         settings={editorSettings}
         onChangeSettings={updateEditorSettings}
       />

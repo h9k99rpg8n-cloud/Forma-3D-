@@ -7,6 +7,7 @@ import {
   Share,
   SlidersHorizontal,
   Sun,
+  Type,
 } from 'lucide-react';
 import {
   SceneGroupRecord,
@@ -17,6 +18,7 @@ import {
   TransformToolMode,
 } from '../types/forma';
 import {GroupDockItems} from './GroupDockItems';
+import {MirrorDockControls} from './MirrorDockItems';
 import {MultiSelectDockBar} from './MultiSelectDockBar';
 import {SelectedDockItems} from './SelectedDockItems';
 import {CutModeSession} from './useSceneModelingActions';
@@ -26,6 +28,7 @@ export type ContextualPanelId =
   | 'add' | 'medios' | 'sky' | 'add_light' | 'scene'
   | 'material' | 'material_presets' | 'material_texture' | 'material_surface'
   | 'delka_filters'
+  | 'text_edit' | 'text_size' | 'text_angle'
   | 'light_intensity' | 'light_temp' | 'light_shadows'
   | 'export' | 'settings' | 'history' | null;
 
@@ -44,9 +47,11 @@ interface BottomContextualBarProps {
   extrudeActive: boolean;
   mergeActive: boolean;
   cutSession: CutModeSession | null;
+  mirror: MirrorDockControls;
   skyPreset: SkyPresetKind;
   onOpenAdd: () => void;
   onOpenMedios: () => void;
+  onAddText3d: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
   onCancelMultiSelect: () => void;
@@ -80,6 +85,7 @@ interface BottomContextualBarProps {
   onOpenDelkaFilters: () => void;
   onToggleDelkaPlaying: (objectId: string) => void;
   onToggleDelkaMuted: (objectId: string) => void;
+  onOpenTextPanel: (panel: 'text_edit' | 'text_size' | 'text_angle') => void;
   onOpenSceneList: () => void;
 }
 
@@ -88,15 +94,15 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount,
     activePanel, activeTool, subMode, subTarget, materialDockOpen,
-    extrudeActive, mergeActive, cutSession, skyPreset,
-    onOpenAdd, onOpenMedios, onEnterMultiSelect, onCreateGroupFromMulti, onCancelMultiSelect,
+    extrudeActive, mergeActive, cutSession, mirror, skyPreset,
+    onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect, onCreateGroupFromMulti, onCancelMultiSelect,
     onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
     onDeselect, onUnlockNode, onDuplicateNode, onRequestDeleteNode, onOpenGroup,
     onSelectSubMode, onSelectTransformGroup,
     onStartExtrude, onStartMerge, onSubdivide, onStartCut, onSetCutTool, onApplyCut, onCancelCut,
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
     onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp, onOpenLightShadows,
-    onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted, onOpenSceneList,
+    onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted, onOpenTextPanel, onOpenSceneList,
   } = props;
 
   const dockButtonBase =
@@ -152,6 +158,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           extrudeActive={extrudeActive}
           mergeActive={mergeActive}
           cutSession={cutSession}
+          mirror={mirror}
           dockButtonBase={dockButtonBase}
           onDeselect={onDeselect}
           onUnlockObject={(id) => onUnlockNode('object', id)}
@@ -178,6 +185,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           onOpenDelkaFilters={onOpenDelkaFilters}
           onToggleDelkaPlaying={onToggleDelkaPlaying}
           onToggleDelkaMuted={onToggleDelkaMuted}
+          onOpenTextPanel={onOpenTextPanel}
           onOpenSceneList={onOpenSceneList}
         />
       ) : (
@@ -202,6 +210,16 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           >
             <Images className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Medios</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onAddText3d}
+            aria-label="Texto 3D"
+            className={`${dockButtonBase} text-white hover:bg-white/8`}
+          >
+            <Type className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Texto 3D</span>
           </button>
 
           <button

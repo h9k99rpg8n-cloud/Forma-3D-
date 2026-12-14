@@ -5,6 +5,7 @@ import {
   SkySettings,
 } from '../types/forma';
 import {cloneEditableMeshData} from './editableMeshData';
+import {cloneMirrorPlane} from './mirrorCatalog';
 import {ObjectTransformPayload} from './transformController';
 import {normalizeHexColor} from './transformMath';
 
@@ -21,6 +22,9 @@ export type HistoryActionType =
   | 'sub_merge'
   | 'subdivide'
   | 'cut'
+  | 'mirror_on'
+  | 'mirror_line'
+  | 'mirror_off'
   | 'rename'
   | 'hide'
   | 'show'
@@ -40,6 +44,7 @@ export type HistoryActionType =
   | 'texture'
   | 'delka_filter'
   | 'light_props'
+  | 'text_props'
   | 'sky';
 
 export interface HistoryEntry {
@@ -66,10 +71,12 @@ export function cloneSceneObjects(objects: SceneObjectRecord[]): SceneObjectReco
     position: [item.position[0], item.position[1], item.position[2]],
     rotation: item.rotation ? [item.rotation[0], item.rotation[1], item.rotation[2]] : [0, 0, 0],
     scale: item.scale ? [item.scale[0], item.scale[1], item.scale[2]] : [1, 1, 1],
-    color: normalizeHexColor(item.color),
+    color: item.color ? normalizeHexColor(item.color) : undefined,
     visible: item.visible !== false,
     locked: Boolean(item.locked),
     meshData: item.meshData ? cloneEditableMeshData(item.meshData) : undefined,
+    mirrorEnabled: item.mirrorEnabled ? true : undefined,
+    mirrorPlane: cloneMirrorPlane(item.mirrorPlane),
   }));
 }
 
@@ -133,6 +140,9 @@ export function buildHistoryLabel(
     case 'sub_merge': return `Fusionar ${objectName}`;
     case 'subdivide': return `Subdividir ${objectName}`;
     case 'cut': return `Cortar ${objectName}`;
+    case 'mirror_on': return `Activar espejo en ${objectName}`;
+    case 'mirror_line': return `Mover línea de espejo en ${objectName}`;
+    case 'mirror_off': return `Desactivar espejo en ${objectName}`;
     case 'rename': return `Renombrar ${objectName}`;
     case 'hide': return `Ocultar ${objectName}`;
     case 'show': return `Mostrar ${objectName}`;
@@ -153,5 +163,6 @@ export function buildHistoryLabel(
     case 'texture': return `Textura de ${objectName}`;
     case 'delka_filter': return objectName;
     case 'light_props': return `Ajustar luz ${objectName}`;
+    case 'text_props': return objectName;
   }
 }

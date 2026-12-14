@@ -3,7 +3,7 @@ declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.4.5';
+    : '0.4.7';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -22,9 +22,11 @@ export type LightKind = 'light_directional' | 'light_point' | 'light_spot';
 
 export type DelkaKind = 'delka_2d' | 'delka_3d';
 
+export type TextKind = 'text_3d';
+
 export type DelkaFilterId = 'none' | 'fog' | 'blur' | 'distort';
 
-export type SceneObjectKind = PrimitiveKind | LightKind | DelkaKind;
+export type SceneObjectKind = PrimitiveKind | LightKind | DelkaKind | TextKind;
 
 export type TransformToolMode = 'select' | 'move' | 'rotate' | 'scale';
 
@@ -63,12 +65,25 @@ export interface SubTransformPayload {
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
+export type MirrorLineStyle = 'solid' | 'dashed';
+export type MirrorLineThickness = 'thin' | 'medium' | 'thick';
+
+export interface ObjectMirrorPlane {
+  point: [number, number, number];
+  normal: [number, number, number];
+}
+
 export interface EditorSettings {
   showGrid: boolean;
   cameraSensitivity: number;
   scaleMode: ScaleAccessibilityMode;
   cutPlaneColor: string;
   cutPlaneOpacity: number;
+  mirrorLineColor: string;
+  mirrorLineOpacity: number;
+  mirrorLineStyle: MirrorLineStyle;
+  mirrorLineThickness: MirrorLineThickness;
+  mirrorShowPlaneTint: boolean;
   scenePanelSize: number;
 }
 
@@ -131,10 +146,16 @@ export interface SceneObjectRecord {
   delkaPlaying?: boolean;
   delkaMuted?: boolean;
   delkaFilter?: DelkaFilterId;
+  textContent?: string;
+  textSize?: number;
+  textDepth?: number;
+  textAngleDeg?: number;
   visible?: boolean;
   locked?: boolean;
   createdAt: number;
   meshData?: EditableMeshData;
+  mirrorEnabled?: boolean;
+  mirrorPlane?: ObjectMirrorPlane;
   // Light properties (applicable when kind is a LightKind)
   intensity?: number;
   castShadow?: boolean;

@@ -1,3 +1,11 @@
+import {
+  DEFAULT_MIRROR_LINE_COLOR,
+  DEFAULT_MIRROR_LINE_OPACITY,
+  DEFAULT_MIRROR_LINE_STYLE,
+  DEFAULT_MIRROR_LINE_THICKNESS,
+  DEFAULT_MIRROR_SHOW_PLANE_TINT,
+  sanitizeMirrorVisualStyle,
+} from '../scene/mirrorCatalog';
 import {EditorSettings, ScaleAccessibilityMode} from '../types/forma';
 
 const SETTINGS_DB_NAME = 'forma3d_editor_settings_db';
@@ -8,6 +16,13 @@ const FALLBACK_STORAGE_KEY = 'forma3d_editor_settings_fallback_v1';
 export const DEFAULT_CUT_PLANE_COLOR = '#EF4444';
 export const DEFAULT_CUT_PLANE_OPACITY = 0.34;
 export const DEFAULT_SCENE_PANEL_SIZE = 56;
+export {
+  DEFAULT_MIRROR_LINE_COLOR,
+  DEFAULT_MIRROR_LINE_OPACITY,
+  DEFAULT_MIRROR_LINE_STYLE,
+  DEFAULT_MIRROR_LINE_THICKNESS,
+  DEFAULT_MIRROR_SHOW_PLANE_TINT,
+};
 
 export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   showGrid: true,
@@ -15,6 +30,11 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   scaleMode: 'both',
   cutPlaneColor: DEFAULT_CUT_PLANE_COLOR,
   cutPlaneOpacity: DEFAULT_CUT_PLANE_OPACITY,
+  mirrorLineColor: DEFAULT_MIRROR_LINE_COLOR,
+  mirrorLineOpacity: DEFAULT_MIRROR_LINE_OPACITY,
+  mirrorLineStyle: DEFAULT_MIRROR_LINE_STYLE,
+  mirrorLineThickness: DEFAULT_MIRROR_LINE_THICKNESS,
+  mirrorShowPlaneTint: DEFAULT_MIRROR_SHOW_PLANE_TINT,
   scenePanelSize: DEFAULT_SCENE_PANEL_SIZE,
 };
 
@@ -34,6 +54,13 @@ function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): Edit
     Number.isFinite(rawOpacity) && rawOpacity >= 0.15 && rawOpacity <= 0.75
       ? Math.round(rawOpacity * 100) / 100
       : DEFAULT_CUT_PLANE_OPACITY;
+  const mirrorStyle = sanitizeMirrorVisualStyle({
+    color: raw?.mirrorLineColor,
+    opacity: raw?.mirrorLineOpacity,
+    style: raw?.mirrorLineStyle,
+    thickness: raw?.mirrorLineThickness,
+    showPlaneTint: raw?.mirrorShowPlaneTint,
+  });
   const rawPanel = Number(raw?.scenePanelSize);
   const scenePanelSize =
     Number.isFinite(rawPanel) && rawPanel >= 36 && rawPanel <= 84
@@ -45,6 +72,11 @@ function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): Edit
     scaleMode,
     cutPlaneColor,
     cutPlaneOpacity,
+    mirrorLineColor: mirrorStyle.color,
+    mirrorLineOpacity: mirrorStyle.opacity,
+    mirrorLineStyle: mirrorStyle.style,
+    mirrorLineThickness: mirrorStyle.thickness,
+    mirrorShowPlaneTint: mirrorStyle.showPlaneTint,
     scenePanelSize,
   };
 }

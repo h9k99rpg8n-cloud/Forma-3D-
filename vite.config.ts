@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.4.5';
+const APP_VERSION = packageJson.version?.trim() || '0.4.7';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: filtros en tiempo real para Delka 2D/3D (Neblina, Borroso y Distorsionado) y materiales renovados con materiales físicos de Three.js.`,
+      summary: `Forma-3D ${version}: cierre de la era Herramientas útiles con Espejo en tiempo real y mantenimiento integral.`,
       highlights: [
-        'Nuevos filtros para Delka 2D y Delka 3D: Normal, Neblina, Borroso y Distorsionado en tiempo real por GPU sin trabar el video ni perder transparencia.',
-        'Materiales de la librería Three.js (MeshPhysicalMaterial) con capas físicas reales de barniz, brillo, anisotropía e iluminación ambiental sutil.',
-        'Mantenimiento general y optimización para iPhone: auto-pausa de videos al salir de la app, limpieza segura de texturas y conteo completo en Escena.',
+        'Nueva herramienta Espejo en modelado: coloca y orienta la línea del espejo en la escena, confirma con Aceptar y refleja al instante cada cambio de Mover, Rotar, Escalar, Cara, Arista, Vértice, Extruir y Fusionar.',
+        'Personalización avanzada de la línea del espejo en Ajustes > Accesibilidad > Personalización (color, opacidad, estilo continuo o discontinuo, grosor y plano guía).',
+        'Mantenimiento general de cierre de era: corrección de rotación en Safari iOS 27, optimización de mallas e historial Deshacer/Rehacer y guardado completo del estado de Espejo en cada proyecto.',
       ],
     },
     null,

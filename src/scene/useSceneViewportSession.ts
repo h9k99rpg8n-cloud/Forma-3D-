@@ -11,6 +11,7 @@ import {
   TransformToolMode,
 } from '../types/forma';
 import {GraphicsCapabilities} from './graphicsProbe';
+import {MirrorLineVisualStyle} from './mirrorCatalog';
 import {LightPropsPatch} from './sceneObjectUpdates';
 import {mountSceneEngine, SceneEngineController} from './SceneEngine';
 import {ObjectTransformPayload} from './transformController';
@@ -29,6 +30,7 @@ export function useSceneViewportSession(params: {
   scaleMode: ScaleAccessibilityMode;
   cutPlaneColor: string;
   cutPlaneOpacity: number;
+  mirrorStyle: MirrorLineVisualStyle;
   interactionEnabled: boolean;
   activeTool: TransformToolMode;
   subMode: SelectionSubMode;
@@ -60,6 +62,7 @@ export function useSceneViewportSession(params: {
     scaleMode,
     cutPlaneColor,
     cutPlaneOpacity,
+    mirrorStyle,
     interactionEnabled,
     activeTool,
     subMode,
@@ -113,6 +116,7 @@ export function useSceneViewportSession(params: {
     scaleMode,
     cutPlaneColor,
     cutPlaneOpacity,
+    mirrorStyle,
   });
   settingsRef.current = {
     gridVisible,
@@ -120,6 +124,7 @@ export function useSceneViewportSession(params: {
     scaleMode,
     cutPlaneColor,
     cutPlaneOpacity,
+    mirrorStyle,
   };
 
   useEffect(() => {
@@ -167,6 +172,7 @@ export function useSceneViewportSession(params: {
       initialScaleMode: settingsRef.current.scaleMode,
       initialCutPlaneColor: settingsRef.current.cutPlaneColor,
       initialCutPlaneOpacity: settingsRef.current.cutPlaneOpacity,
+      initialMirrorStyle: settingsRef.current.mirrorStyle,
       onProgress: ({progress: nextProgress, status}) => {
         if (cancelled) return;
         setProgress(nextProgress);
@@ -236,6 +242,10 @@ export function useSceneViewportSession(params: {
   useEffect(() => {
     controllerRef.current?.setCutPlaneStyle(cutPlaneColor, cutPlaneOpacity);
   }, [cutPlaneColor, cutPlaneOpacity, ready, controllerRef]);
+
+  useEffect(() => {
+    controllerRef.current?.setMirrorStyle(mirrorStyle);
+  }, [mirrorStyle, ready, controllerRef]);
 
   return {progress, statusText, loadError, ready, contextLost, graphicsInfo, camQuat};
 }

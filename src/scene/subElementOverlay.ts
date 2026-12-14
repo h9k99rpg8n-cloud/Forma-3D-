@@ -70,6 +70,9 @@ export function createSubElementOverlay(
   const vecB = new three.Vector3();
   const dir = new three.Vector3();
   const up = new three.Vector3(0, 1, 0);
+  const worldPos = new three.Vector3();
+  const worldQuat = new three.Quaternion();
+  const worldScale = new three.Vector3();
 
   const clearDynamicChildren = () => {
     if (edgeLines) {
@@ -129,14 +132,17 @@ export function createSubElementOverlay(
       return;
     }
 
+    mesh.updateWorldMatrix(true, false);
+    mesh.matrixWorld.decompose(worldPos, worldQuat, worldScale);
+
     group.visible = true;
-    group.position.copy(mesh.position);
-    group.quaternion.copy(mesh.quaternion);
+    group.position.copy(worldPos);
+    group.quaternion.copy(worldQuat);
     group.scale.set(1, 1, 1);
 
-    const sx = mesh.scale.x || 1;
-    const sy = mesh.scale.y || 1;
-    const sz = mesh.scale.z || 1;
+    const sx = worldScale.x || 1;
+    const sy = worldScale.y || 1;
+    const sz = worldScale.z || 1;
     const verts = topology.data.vertices;
     const vCount = verts.length / 3;
 

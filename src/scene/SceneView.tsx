@@ -19,6 +19,7 @@ import {SceneEngineController} from './SceneEngine';
 import {SceneEditorOverlaysLayer} from './SceneEditorOverlaysLayer';
 import {SceneTopBar} from './SceneHudBars';
 import {SelectionModeRail} from './SelectionModeRail';
+import {isTextKind} from './textCatalog';
 import {useSceneEditorUi} from './useSceneEditorUi';
 import {useSceneObjectsState} from './useSceneObjectsState';
 import {useSceneViewportSession} from './useSceneViewportSession';
@@ -62,10 +63,28 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     multiSelectMode: state.multiSelectMode,
     addPrimitive: state.addPrimitive,
     addLight: state.addLight,
+    addText3d: state.addText3d,
     deselectObject: state.deselectObject,
     clearSubUi: state.clearSubUi,
     clearModelingSessions: state.clearAllModelingSessions,
   });
+
+  const mirrorStyle = useMemo(
+    () => ({
+      color: editorSettings.mirrorLineColor,
+      opacity: editorSettings.mirrorLineOpacity,
+      style: editorSettings.mirrorLineStyle,
+      thickness: editorSettings.mirrorLineThickness,
+      showPlaneTint: editorSettings.mirrorShowPlaneTint,
+    }),
+    [
+      editorSettings.mirrorLineColor,
+      editorSettings.mirrorLineOpacity,
+      editorSettings.mirrorLineStyle,
+      editorSettings.mirrorLineThickness,
+      editorSettings.mirrorShowPlaneTint,
+    ]
+  );
 
   const session = useSceneViewportSession({
     projectId: project.id,
@@ -81,6 +100,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     scaleMode: editorSettings.scaleMode,
     cutPlaneColor: editorSettings.cutPlaneColor,
     cutPlaneOpacity: editorSettings.cutPlaneOpacity,
+    mirrorStyle,
     interactionEnabled: ui.activePanel === null && deleteTarget === null,
     activeTool: ui.activeTool,
     subMode: ui.subMode,
@@ -198,11 +218,13 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
                   !state.selectedLocked &&
                   !state.multiSelectMode &&
                   !isLightKind(state.selectedObject.kind) &&
-                  !isDelkaKind(state.selectedObject.kind)
+                  !isDelkaKind(state.selectedObject.kind) &&
+                  !isTextKind(state.selectedObject.kind)
               ) &&
               ui.activePanel === null &&
               !ui.materialDockOpen &&
-              !state.cutSession
+              !state.cutSession &&
+              !state.mirrorSession
             }
             subMode={ui.subMode}
             onSelectSubMode={ui.handleSelectSubMode}

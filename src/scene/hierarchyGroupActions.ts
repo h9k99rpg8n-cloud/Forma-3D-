@@ -2,6 +2,7 @@ import {generateProjectId} from '../projects/projectService';
 import {SceneFolderRecord, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData} from './editableMeshData';
 import type {SceneHierarchySnapshot} from './hierarchyActions';
+import {cloneMirrorPlane} from './mirrorCatalog';
 import {
   computeCentroid,
   generateUniqueBlenderName,
@@ -37,6 +38,7 @@ export function cloneSingleObjectRecord(
     locked: overrides?.locked ?? false,
     createdAt: Date.now(),
     meshData: source.meshData ? cloneEditableMeshData(source.meshData) : undefined,
+    mirrorPlane: cloneMirrorPlane(overrides?.mirrorPlane ?? source.mirrorPlane),
   };
 }
 

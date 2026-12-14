@@ -2,6 +2,7 @@ import {
   DelkaFilterId,
   EditableMeshData,
   MaterialPresetId,
+  ObjectMirrorPlane,
   ScaleAccessibilityMode,
   SceneFolderRecord,
   SceneGroupRecord,
@@ -14,8 +15,10 @@ import {
 } from '../types/forma';
 import {AxisDirection} from './cameraController';
 import {GraphicsCapabilities} from './graphicsProbe';
+import {MirrorLineVisualStyle} from './mirrorCatalog';
 import type {ModelExportFormat, ModelExportResult} from './modelExporter';
 import {LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
+import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
 
 export interface SceneProgressUpdate {
@@ -31,6 +34,7 @@ export interface SceneEngineController {
   setCameraSensitivity: (sensitivity: number) => void;
   setScaleMode: (mode: ScaleAccessibilityMode) => void;
   setCutPlaneStyle: (colorHex: string, opacity: number) => void;
+  setMirrorStyle: (style: Partial<MirrorLineVisualStyle>) => void;
   getGraphicsInfo: () => GraphicsCapabilities;
   setToolMode: (tool: TransformToolMode) => void;
   setSubMode: (mode: SelectionSubMode) => void;
@@ -40,6 +44,12 @@ export interface SceneEngineController {
   getCutPlaneLocalData: (
     objectId: string
   ) => {point: [number, number, number]; normal: [number, number, number]} | null;
+  setMirrorPlacementMode: (
+    active: boolean,
+    tool?: 'move' | 'rotate',
+    existingPlane?: ObjectMirrorPlane
+  ) => void;
+  getMirrorPlacementLocalPlane: (objectId: string) => ObjectMirrorPlane | null;
   previewSubTransform: (
     mode: Exclude<TransformToolMode, 'select'>,
     values: [number, number, number]
@@ -60,6 +70,8 @@ export interface SceneEngineController {
   addPrimitiveMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
   addLightRig: (record: SceneObjectRecord, autoSelect?: boolean) => void;
   addDelkaMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
+  addTextMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
+  setTextProps: (objectId: string, patch: TextPropsPatch) => void;
   setDelkaPlayback: (objectId: string, patch: {playing?: boolean; muted?: boolean}) => void;
   setDelkaFilter: (objectId: string, filter: DelkaFilterId) => void;
   renameObjectMesh: (objectId: string, nextName: string) => void;
@@ -105,6 +117,7 @@ export interface MountSceneEngineParams {
   initialScaleMode?: ScaleAccessibilityMode;
   initialCutPlaneColor?: string;
   initialCutPlaneOpacity?: number;
+  initialMirrorStyle?: Partial<MirrorLineVisualStyle>;
   onProgress: (update: SceneProgressUpdate) => void;
   onCameraQuaternion: (q: [number, number, number, number]) => void;
   onSelectObject: (objectId: string | null) => void;

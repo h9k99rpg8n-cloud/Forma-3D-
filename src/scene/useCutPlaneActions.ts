@@ -1,4 +1,4 @@
-import {RefObject, useCallback, useState} from 'react';
+import {RefObject, useCallback, useRef, useState} from 'react';
 import {generateProjectId} from '../projects/projectService';
 import {EditableMeshData, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
@@ -7,6 +7,7 @@ import {HistoryActionType} from './historyCommands';
 import {isLightKind} from './lightCatalog';
 import {bisectEditableMesh} from './meshBisect';
 import {SceneEngineController} from './SceneEngine';
+import {isTextKind} from './textCatalog';
 
 export interface CutModeSession {
   objectId: string;
@@ -48,46 +49,61 @@ export function useCutPlaneActions(params: {
   }) => void;
   setModelingNotice: (msg: string | null) => void;
   clearSubSessions: () => void;
+  clearMirrorSession?: () => void;
 }) {
   const {
     objectsRef, selectedIdRef, controllerRef,
-    commitObjects, recordStep, setModelingNotice, clearSubSessions,
+    commitObjects, recordStep, setModelingNotice, clearSubSessions, clearMirrorSession,
   } = params;
 
   const [cutSession, setCutSession] = useState<CutModeSession | null>(null);
+  const cutSessionRef = useRef<CutModeSession | null>(null);
+
+  const setCutState = useCallback((next: CutModeSession | null) => {
+    cutSessionRef.current = next;
+    setCutSession(next);
+  }, []);
+
+  const clearCutSession = useCallback(() => {
+    if (!cutSessionRef.current) return;
+    cutSessionRef.current = null;
+    setCutSession(null);
+    controllerRef.current?.setCutPlaneMode(false);
+  }, [controllerRef]);
 
   const startCutMode = useCallback(() => {
     const id = selectedIdRef.current;
     const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-    if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || obj.visible === false) return;
+    if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind) || obj.visible === false) return;
     clearSubSessions();
+    clearMirrorSession?.();
     controllerRef.current?.setCutPlaneMode(true, 'move');
-    setCutSession({objectId: obj.id, objectName: obj.name, tool: 'move'});
-  }, [clearSubSessions, controllerRef, objectsRef, selectedIdRef]);
+    setCutState({objectId: obj.id, objectName: obj.name, tool: 'move'});
+  }, [clearMirrorSession, clearSubSessions, controllerRef, objectsRef, selectedIdRef, setCutState]);
 
   const setCutPlaneTool = useCallback(
     (tool: 'move' | 'rotate') => {
-      setCutSession((prev) => (prev ? {...prev, tool} : null));
+      if (!cutSessionRef.current) return;
+      setCutState({...cutSessionRef.current, tool});
       controllerRef.current?.setToolMode(tool);
     },
-    [controllerRef]
+    [controllerRef, setCutState]
   );
 
   const cancelCutMode = useCallback(() => {
-    setCutSession((prev) => {
-      if (!prev) return null;
-      controllerRef.current?.setCutPlaneMode(false);
-      controllerRef.current?.setToolMode('select');
-      return null;
-    });
-  }, [controllerRef]);
+    if (!cutSessionRef.current) return;
+    setCutState(null);
+    controllerRef.current?.setCutPlaneMode(false);
+    controllerRef.current?.setToolMode('select');
+  }, [controllerRef, setCutState]);
 
   const applyCutPlane = useCallback(() => {
-    if (!cutSession) return;
-    const obj = objectsRef.current.find((item) => item.id === cutSession.objectId);
+    const activeCut = cutSessionRef.current;
+    if (!activeCut) return;
+    const obj = objectsRef.current.find((item) => item.id === activeCut.objectId);
     const plane = obj ? controllerRef.current?.getCutPlaneLocalData(obj.id) : null;
     const sourceMesh: EditableMeshData | null =
-      obj && !isLightKind(obj.kind) && !isDelkaKind(obj.kind)
+      obj && !isLightKind(obj.kind) && !isDelkaKind(obj.kind) && !isTextKind(obj.kind)
         ? obj.meshData
           ? cloneEditableMeshData(obj.meshData)
           : createDefaultEditableMesh(obj.kind)
@@ -123,7 +139,7 @@ export function useCutPlaneActions(params: {
 
     controllerRef.current?.setCutPlaneMode(false);
     controllerRef.current?.setToolMode('select');
-    setCutSession(null);
+    setCutState(null);
     controllerRef.current?.syncObjectsSnapshot(nextObjects, part1.id);
     commitObjects(nextObjects, part1.id);
     recordStep({
@@ -132,7 +148,14 @@ export function useCutPlaneActions(params: {
       objects: nextObjects,
       targetId: part1.id,
     });
-  }, [commitObjects, controllerRef, cutSession, objectsRef, recordStep, setModelingNotice]);
+  }, [commitObjects, controllerRef, objectsRef, recordStep, setCutState, setModelingNotice]);
 
-  return {cutSession, setCutSession, startCutMode, setCutPlaneTool, applyCutPlane, cancelCutMode};
+  return {
+    cutSession,
+    clearCutSession,
+    startCutMode,
+    setCutPlaneTool,
+    applyCutPlane,
+    cancelCutMode,
+  };
 }

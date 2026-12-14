@@ -1,45 +1,37 @@
 import {generateProjectId} from '../projects/projectService';
-import {EditableMeshData, LightKind, PrimitiveKind, SceneObjectRecord} from '../types/forma';
+import {EditableMeshData, PrimitiveKind, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData} from './editableMeshData';
+import {getLightDefinition, isLightKind} from './lightCatalog';
 import {
-  generateLightName,
-  getDefaultLightFields,
-  getLightDefinition,
-  isLightKind,
-} from './lightCatalog';
+  applyLightColorTempToObjects,
+  applyLightPropsUpdate,
+  buildNewLightRecord,
+  LightPropsPatch,
+  sanitizeLightPropsPatch,
+} from './lightPropsUpdates';
 import {
   generateBlenderObjectName,
   getDefaultSpawnPosition,
   getDefaultSpawnRotation,
   getDefaultSpawnScale,
 } from './primitiveCatalog';
+import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
 import {
   clampNumber,
   DEFAULT_OBJECT_COLOR,
   MAX_LIGHT_RADIUS,
-  MAX_SPOT_ANGLE,
-  MAX_SUN_ANGLE,
   MIN_LIGHT_RADIUS,
-  MIN_SPOT_ANGLE,
-  MIN_SUN_ANGLE,
   normalizeHexColor,
 } from './transformMath';
 
-export type LightPropsPatch = Partial<
-  Pick<
-    SceneObjectRecord,
-    | 'intensity'
-    | 'castShadow'
-    | 'lightRadius'
-    | 'sunAngle'
-    | 'distance'
-    | 'decay'
-    | 'spotAngle'
-    | 'penumbra'
-    | 'colorTemperatureK'
-  >
->;
+export {
+  applyLightColorTempToObjects,
+  applyLightPropsUpdate,
+  buildNewLightRecord,
+  sanitizeLightPropsPatch,
+};
+export type {LightPropsPatch};
 
 export type MaterialSurfacePatch = Partial<
   Pick<SceneObjectRecord, 'roughness' | 'opacity' | 'emissiveIntensity' | 'emissiveColor'>
@@ -59,27 +51,6 @@ export function buildNewPrimitiveRecord(
     color: DEFAULT_OBJECT_COLOR,
     visible: true,
     createdAt: Date.now(),
-  };
-}
-
-export function buildNewLightRecord(
-  kind: LightKind,
-  existingObjects: SceneObjectRecord[]
-): SceneObjectRecord {
-  const def = getLightDefinition(kind);
-  const defaults = getDefaultLightFields(kind);
-  const r = defaults.lightRadius ?? 0.35;
-  return {
-    id: generateProjectId(),
-    name: generateLightName(kind, existingObjects),
-    kind,
-    position: [...def.defaultPosition],
-    rotation: [...def.defaultRotation],
-    scale: def.supportsRadiusScale ? [r, r, r] : [1, 1, 1],
-    color: def.defaultColor,
-    visible: true,
-    createdAt: Date.now(),
-    ...defaults,
   };
 }
 
@@ -160,72 +131,6 @@ export function applyColorToObjects(
   );
 }
 
-export function applyLightColorTempToObjects(
-  objects: SceneObjectRecord[],
-  objectId: string,
-  colorTemperatureK: number | undefined
-): SceneObjectRecord[] {
-  return objects.map((item) =>
-    item.id === objectId ? {...item, colorTemperatureK} : item
-  );
-}
-
-export function sanitizeLightPropsPatch(
-  record: SceneObjectRecord,
-  patch: LightPropsPatch
-): LightPropsPatch {
-  if (!isLightKind(record.kind)) return {};
-  const def = getLightDefinition(record.kind);
-  const next: LightPropsPatch = {};
-  if (typeof patch.intensity === 'number') {
-    next.intensity = clampNumber(patch.intensity, 0, def.maxIntensity, 2);
-  }
-  if (typeof patch.castShadow === 'boolean') {
-    next.castShadow = patch.castShadow;
-  }
-  if (typeof patch.lightRadius === 'number' && def.supportsRadiusScale) {
-    next.lightRadius = clampNumber(patch.lightRadius, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2);
-  }
-  if (typeof patch.sunAngle === 'number' && record.kind === 'light_directional') {
-    next.sunAngle = clampNumber(patch.sunAngle, MIN_SUN_ANGLE, MAX_SUN_ANGLE, 1);
-  }
-  if (typeof patch.distance === 'number' && record.kind !== 'light_directional') {
-    next.distance = clampNumber(patch.distance, 0, 60, 1);
-  }
-  if (typeof patch.decay === 'number' && record.kind !== 'light_directional') {
-    next.decay = clampNumber(patch.decay, 0, 3, 2);
-  }
-  if (typeof patch.spotAngle === 'number' && record.kind === 'light_spot') {
-    next.spotAngle = clampNumber(patch.spotAngle, MIN_SPOT_ANGLE, MAX_SPOT_ANGLE, 1);
-  }
-  if (typeof patch.penumbra === 'number' && record.kind === 'light_spot') {
-    next.penumbra = clampNumber(patch.penumbra, 0, 1, 2);
-  }
-  if ('colorTemperatureK' in patch) {
-    next.colorTemperatureK =
-      typeof patch.colorTemperatureK === 'number'
-        ? clampNumber(patch.colorTemperatureK, 1800, 10000, 0)
-        : undefined;
-  }
-  return next;
-}
-
-export function applyLightPropsUpdate(
-  objects: SceneObjectRecord[],
-  objectId: string,
-  patch: LightPropsPatch
-): SceneObjectRecord[] {
-  return objects.map((item) => {
-    if (item.id !== objectId) return item;
-    const clean = sanitizeLightPropsPatch(item, patch);
-    const next: SceneObjectRecord = {...item, ...clean};
-    if (typeof clean.lightRadius === 'number' && isLightKind(item.kind)) {
-      next.scale = [clean.lightRadius, clean.lightRadius, clean.lightRadius];
-    }
-    return next;
-  });
-}
-
 export function sanitizeSurfacePropsPatch(patch: MaterialSurfacePatch): MaterialSurfacePatch {
   const next: MaterialSurfacePatch = {};
   if ('roughness' in patch) {
@@ -270,7 +175,8 @@ export function mergeLiveObjectState(
   liveTransform: ObjectTransformPayload | null,
   liveColor: {id: string; color: string} | null,
   liveLightProps: {id: string; patch: LightPropsPatch} | null = null,
-  liveSurfaceProps: {id: string; patch: MaterialSurfacePatch} | null = null
+  liveSurfaceProps: {id: string; patch: MaterialSurfacePatch} | null = null,
+  liveTextProps: {id: string; patch: TextPropsPatch} | null = null
 ): SceneObjectRecord | null {
   if (!selectedObjectId) return null;
   const base = objects.find((item) => item.id === selectedObjectId) ?? null;
@@ -293,6 +199,9 @@ export function mergeLiveObjectState(
   }
   if (liveSurfaceProps && liveSurfaceProps.id === base.id) {
     merged = {...merged, ...liveSurfaceProps.patch};
+  }
+  if (liveTextProps && liveTextProps.id === base.id) {
+    merged = {...merged, ...liveTextProps.patch};
   }
   return merged;
 }

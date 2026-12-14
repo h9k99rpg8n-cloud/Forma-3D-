@@ -11,6 +11,10 @@ import {
   loadTextureImageFromBlob,
   MeshSurfacePropsPatch,
 } from './primitiveMaterialHelpers';
+import {cloneMirrorPlane} from './mirrorCatalog';
+import {refreshMeshMirrorSymmetry} from './mirrorGeometry';
+import {isTextKind, resolveTextProps} from './textCatalog';
+import {buildText3dGeometry} from './textGeometryBuilder';
 import {normalizeHexColor} from './transformMath';
 
 export interface PrimitiveMeshPool {
@@ -110,9 +114,7 @@ export function createPrimitiveMeshPool(
       return;
     }
 
-    if (mesh.userData.loadedTextureAssetId === cleanId && mat.map) {
-      return;
-    }
+    if (mesh.userData.loadedTextureAssetId === cleanId && mat.map) return;
 
     const loaded = await loadObjectTextureBlob(cleanId);
     if (poolDisposed || mesh.userData.texLoadToken !== nextToken) return;
@@ -148,26 +150,57 @@ export function createPrimitiveMeshPool(
     }
   };
 
-  const attachGeometryFromRecord = (mesh: THREE.Mesh, kind: PrimitiveKind, meshData?: EditableMeshData) => {
+  const attachEditableGeometry = (mesh: THREE.Mesh, kind: PrimitiveKind, meshData?: EditableMeshData) => {
     const data = meshData ? cloneEditableMeshData(meshData) : createDefaultEditableMesh(kind);
     const {geometry, topology} = buildEditableBufferGeometry(three, data);
     activeGeometries.add(geometry);
     mesh.geometry = geometry;
     mesh.userData.topology = topology;
+    refreshMeshMirrorSymmetry(mesh);
+  };
+
+  const attachTextGeometry = (mesh: THREE.Mesh, record: Partial<SceneObjectRecord>) => {
+    const resolved = resolveTextProps(record);
+    const prevKey = mesh.userData.textGeoKey as string | undefined;
+    const nextKey = `${resolved.textContent}\0${resolved.textSize}\0${resolved.textDepth}\0${resolved.textAngleDeg}`;
+    if (prevKey === nextKey && mesh.geometry) return;
+
+    const prevGeo = mesh.geometry;
+    const geometry = buildText3dGeometry(three, resolved);
+    activeGeometries.add(geometry);
+    mesh.geometry = geometry;
+    mesh.userData.isText = true;
+    mesh.userData.topology = undefined;
+    mesh.userData.textProps = resolved;
+    mesh.userData.textGeoKey = nextKey;
+
+    if (prevGeo && activeGeometries.has(prevGeo)) {
+      prevGeo.dispose();
+      activeGeometries.delete(prevGeo);
+    }
   };
 
   const createMesh = (record: SceneObjectRecord): THREE.Mesh => {
-    const kind = record.kind as PrimitiveKind;
-    const baseMat = kind === 'plane' ? basePlaneMaterial : kind === 'cube' ? baseFlatMaterial : baseSolidMaterial;
+    const isText = isTextKind(record.kind);
+    const baseMat = !isText && record.kind === 'plane'
+      ? basePlaneMaterial
+      : !isText && record.kind === 'cube'
+        ? baseFlatMaterial
+        : baseSolidMaterial;
     const material = baseMat.clone();
     material.color.set(normalizeHexColor(record.color));
     activeMaterials.add(material);
 
     const mesh = new three.Mesh(undefined, material);
-    attachGeometryFromRecord(mesh, kind, record.meshData);
     mesh.name = record.name;
     mesh.userData.objectId = record.id;
     mesh.userData.kind = record.kind;
+    if (isText) attachTextGeometry(mesh, record);
+    else {
+      mesh.userData.mirrorPlane = record.mirrorEnabled && record.mirrorPlane ? cloneMirrorPlane(record.mirrorPlane) : undefined;
+      attachEditableGeometry(mesh, record.kind as PrimitiveKind, record.meshData);
+    }
+
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.visible = record.visible !== false;
@@ -176,21 +209,32 @@ export function createPrimitiveMeshPool(
     if (record.scale) mesh.scale.set(record.scale[0], record.scale[1], record.scale[2]);
     if (record.materialPreset) setMeshMaterialPreset(mesh, record.materialPreset);
     applySurfacePropsToMeshMaterial({
-      mesh,
-      mat: material,
+      mesh, mat: material, baseColorHex: record.color,
       patch: {
-        roughness: record.roughness,
-        opacity: record.opacity,
-        emissiveIntensity: record.emissiveIntensity,
-        emissiveColor: record.emissiveColor,
+        roughness: record.roughness, opacity: record.opacity,
+        emissiveIntensity: record.emissiveIntensity, emissiveColor: record.emissiveColor,
       },
-      baseColorHex: record.color,
     });
     if (record.textureAssetId) void setMeshTexture(mesh, record.textureAssetId);
     return mesh;
   };
 
+  const facesMatch = (a: number[][], b: number[][]): boolean => {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      const fa = a[i];
+      const fb = b[i];
+      if (fa.length !== fb.length) return false;
+      for (let j = 0; j < fa.length; j++) if (fa[j] !== fb[j]) return false;
+    }
+    return true;
+  };
+
   const updateMeshGeometry = (mesh: THREE.Mesh, record: SceneObjectRecord) => {
+    if (isTextKind(record.kind) || mesh.userData.isText) {
+      attachTextGeometry(mesh, record);
+      return;
+    }
     const kind = record.kind as PrimitiveKind;
     const nextData = record.meshData
       ? cloneEditableMeshData(record.meshData)
@@ -199,14 +243,15 @@ export function createPrimitiveMeshPool(
     if (
       currentTopology &&
       currentTopology.data.vertices.length === nextData.vertices.length &&
-      currentTopology.data.faces.length === nextData.faces.length
+      facesMatch(currentTopology.data.faces, nextData.faces)
     ) {
       currentTopology.data = nextData;
       syncGeometryPositions(mesh.geometry, nextData.vertices, currentTopology);
+      refreshMeshMirrorSymmetry(mesh);
       return;
     }
     const prevGeo = mesh.geometry;
-    attachGeometryFromRecord(mesh, kind, nextData);
+    attachEditableGeometry(mesh, kind, nextData);
     if (prevGeo && activeGeometries.has(prevGeo)) {
       prevGeo.dispose();
       activeGeometries.delete(prevGeo);
@@ -217,19 +262,10 @@ export function createPrimitiveMeshPool(
     mesh.userData.texLoadToken = (Number(mesh.userData.texLoadToken) || 0) + 1;
     const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
     disposeMaterialTexture(mat);
-    if (mat) {
-      mat.roughnessMap = null;
-      mat.normalMap = null;
-    }
-    if (mat && activeMaterials.has(mat)) {
-      mat.dispose();
-      activeMaterials.delete(mat);
-    }
+    if (mat) { mat.roughnessMap = null; mat.normalMap = null; }
+    if (mat && activeMaterials.has(mat)) { mat.dispose(); activeMaterials.delete(mat); }
     const geo = mesh.geometry;
-    if (geo && activeGeometries.has(geo)) {
-      geo.dispose();
-      activeGeometries.delete(geo);
-    }
+    if (geo && activeGeometries.has(geo)) { geo.dispose(); activeGeometries.delete(geo); }
   };
 
   const dispose = () => {
@@ -242,9 +278,7 @@ export function createPrimitiveMeshPool(
     activeGeometries.clear();
     activeMaterials.forEach((mat) => mat.dispose());
     activeMaterials.clear();
-    baseSolidMaterial.dispose();
-    baseFlatMaterial.dispose();
-    basePlaneMaterial.dispose();
+    baseSolidMaterial.dispose(); baseFlatMaterial.dispose(); basePlaneMaterial.dispose();
   };
 
   return {

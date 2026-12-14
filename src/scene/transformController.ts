@@ -157,7 +157,12 @@ export function createTransformController(params: {
     if (!dragging) {
       scaleDragAnchor = null;
       lastDragEndTime = performance.now();
-      if (activeMesh && activeTool !== 'select' && !activeMesh.userData.isCutPlane) {
+      if (
+        activeMesh &&
+        activeTool !== 'select' &&
+        !activeMesh.userData.isCutPlane &&
+        !activeMesh.userData.isMirrorPlane
+      ) {
         if (activeMesh.userData.isSubPivot) {
           onSubDragEnd?.(activeTool);
         } else {
@@ -170,7 +175,7 @@ export function createTransformController(params: {
 
   const handleObjectChange = () => {
     if (!activeMesh) return;
-    if (activeMesh.userData.isCutPlane) {
+    if (activeMesh.userData.isCutPlane || activeMesh.userData.isMirrorPlane) {
       onRequestRender();
       return;
     }

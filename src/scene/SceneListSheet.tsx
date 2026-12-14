@@ -9,6 +9,7 @@ import {
 import {DEFAULT_SCENE_PANEL_SIZE} from '../storage/editorSettingsStore';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
+import {isTextKind} from './textCatalog';
 import {MoveTargetNode, SceneOutlinerMoveSheet} from './SceneOutlinerMoveSheet';
 import {SceneOutlinerToolbar} from './SceneOutlinerToolbar';
 import {buildOutlinerRows} from './sceneOutlinerTree';
@@ -82,7 +83,8 @@ export function SceneListSheet(props: SceneListSheetProps) {
 
   const lightCount = objects.filter((item) => isLightKind(item.kind)).length;
   const delkaCount = objects.filter((item) => isDelkaKind(item.kind)).length;
-  const meshCount = objects.length - lightCount - delkaCount;
+  const textCount = objects.filter((item) => isTextKind(item.kind)).length;
+  const meshCount = objects.length - lightCount - delkaCount - textCount;
   const panelSize = editorSettings.scenePanelSize ?? DEFAULT_SCENE_PANEL_SIZE;
   const desktopWidth = Math.round(296 + (panelSize - 36) * 4);
 
@@ -135,6 +137,7 @@ export function SceneListSheet(props: SceneListSheetProps) {
                   </h2>
                   <p className="text-xs font-mono-tabular text-[#9CA3AF] truncate">
                     {objects.length} {objects.length === 1 ? 'objeto' : 'objetos'} · {meshCount} mallas · {lightCount} luces
+                    {textCount > 0 ? ` · ${textCount} ${textCount === 1 ? 'texto' : 'textos'}` : ''}
                     {delkaCount > 0 ? ` · ${delkaCount} ${delkaCount === 1 ? 'Delka' : 'Delkas'}` : ''}
                     {groups.length > 0 ? ` · ${groups.length} grupos` : ''}
                   </p>

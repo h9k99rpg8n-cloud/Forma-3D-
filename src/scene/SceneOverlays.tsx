@@ -33,6 +33,8 @@ import {SceneListSheet} from './SceneListSheet';
 import {SceneLoadingOverlay} from './SceneLoadingOverlay';
 import {LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {SkyPopover} from './SkyPopover';
+import {TextPropsPatch} from './textCatalog';
+import {TextPanelMode, TextPropsPopover} from './TextPropsPopover';
 import {TexturePopover} from './TexturePopover';
 
 interface SceneOverlaysProps {
@@ -104,6 +106,8 @@ interface SceneOverlaysProps {
   onClearTextureError: () => void;
   onPreviewSurfaceProps: (objectId: string, patch: MaterialSurfacePatch) => void;
   onCommitSurfaceProps: (objectId: string, patch: MaterialSurfacePatch) => void;
+  onPreviewTextProps: (objectId: string, patch: TextPropsPatch) => void;
+  onCommitTextProps: (objectId: string, patch: TextPropsPatch) => void;
   onExportModel: (format: ModelExportFormat) => Promise<ModelExportResult | null>;
   sky: SkySettings;
   skyBusy: boolean;
@@ -135,13 +139,17 @@ export function SceneOverlays(props: SceneOverlaysProps) {
     onPreviewColor, onCommitColor, onPreviewColorTemp, onCommitColorTemp,
     onPreviewLightProps, onCommitLightProps, textureBusy, textureError,
     onToggleMaterialPreset, onImportTexture, onClearTexture, onClearTextureError,
-    onPreviewSurfaceProps, onCommitSurfaceProps, onExportModel,
+    onPreviewSurfaceProps, onCommitSurfaceProps, onPreviewTextProps, onCommitTextProps, onExportModel,
     sky, skyBusy, skyError, onSelectSkyPreset, onPreviewSky, onCommitSky,
     onImportCustomSky, onClearSkyError, onChangeSettings, onSaveNow,
     onJumpToHistory, onBackFromError, onBackFromContextLost,
   } = props;
   const lightMode =
     activePanel === 'light_intensity' || activePanel === 'light_shadows'
+      ? activePanel
+      : null;
+  const textMode: TextPanelMode =
+    activePanel === 'text_edit' || activePanel === 'text_size' || activePanel === 'text_angle'
       ? activePanel
       : null;
   const visibleMeshCount = objects.filter(
@@ -213,6 +221,7 @@ export function SceneOverlays(props: SceneOverlaysProps) {
       <MaterialSurfacePopover open={activePanel === 'material_surface'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewSurfaceProps={onPreviewSurfaceProps} onCommitSurfaceProps={onCommitSurfaceProps} />
       <ExportModelSheet open={activePanel === 'export'} projectName={projectName} visibleMeshCount={visibleMeshCount} onClose={onClosePanel} onExportModel={onExportModel} />
       <LightPropsPopover mode={lightMode} selectedObject={selectedObject} onClose={onClosePanel} onPreviewLightProps={onPreviewLightProps} onCommitLightProps={onCommitLightProps} />
+      <TextPropsPopover mode={textMode} selectedObject={selectedObject} onClose={onClosePanel} onPreviewTextProps={onPreviewTextProps} onCommitTextProps={onCommitTextProps} />
       <EditorSettingsFullscreen open={activePanel === 'settings'} settings={editorSettings} saveStatus={saveStatus} graphicsInfo={graphicsInfo} onChangeSettings={onChangeSettings} onSaveNow={onSaveNow} onClose={onClosePanel} />
       <HistorySheet open={activePanel === 'history'} entries={historyEntries} cursor={historyCursor} onClose={onClosePanel} onSelectIndex={onJumpToHistory} />
       <SceneDeleteConfirmModal

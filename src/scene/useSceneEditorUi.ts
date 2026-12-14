@@ -10,6 +10,21 @@ import {
 import {ContextualPanelId} from './BottomContextualBar';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
+import {isTextKind} from './textCatalog';
+
+const SELECTION_SCOPED_PANELS = new Set<ContextualPanelId>([
+  'material',
+  'material_presets',
+  'material_texture',
+  'material_surface',
+  'delka_filters',
+  'text_edit',
+  'text_size',
+  'text_angle',
+  'light_intensity',
+  'light_temp',
+  'light_shadows',
+]);
 
 export function useSceneEditorUi(params: {
   selectedObject: SceneObjectRecord | null;
@@ -18,6 +33,7 @@ export function useSceneEditorUi(params: {
   multiSelectMode: boolean;
   addPrimitive: (kind: PrimitiveKind) => void;
   addLight: (kind: LightKind) => void;
+  addText3d: () => void;
   deselectObject: () => void;
   clearSubUi: () => void;
   clearModelingSessions?: () => void;
@@ -29,6 +45,7 @@ export function useSceneEditorUi(params: {
     multiSelectMode,
     addPrimitive,
     addLight,
+    addText3d,
     deselectObject,
     clearSubUi,
     clearModelingSessions,
@@ -55,18 +72,7 @@ export function useSceneEditorUi(params: {
       setNumericStripOpen(false);
       clearSubUi();
       clearModelingSessions?.();
-      setActivePanel((prev) =>
-        prev === 'material' ||
-        prev === 'material_presets' ||
-        prev === 'material_texture' ||
-        prev === 'material_surface' ||
-        prev === 'delka_filters' ||
-        prev === 'light_intensity' ||
-        prev === 'light_temp' ||
-        prev === 'light_shadows'
-          ? null
-          : prev
-      );
+      setActivePanel((prev) => (SELECTION_SCOPED_PANELS.has(prev) ? null : prev));
       return;
     }
 
@@ -76,27 +82,22 @@ export function useSceneEditorUi(params: {
       setNumericStripOpen(false);
       clearSubUi();
       clearModelingSessions?.();
-      setActivePanel((prev) =>
-        prev === 'material' ||
-        prev === 'material_presets' ||
-        prev === 'material_texture' ||
-        prev === 'material_surface' ||
-        prev === 'delka_filters' ||
-        prev === 'light_intensity' ||
-        prev === 'light_temp' ||
-        prev === 'light_shadows'
-          ? null
-          : prev
-      );
+      setActivePanel((prev) => (SELECTION_SCOPED_PANELS.has(prev) ? null : prev));
     } else if (
       selectedGroup ||
-      (selectedObject && (isLightKind(selectedObject.kind) || isDelkaKind(selectedObject.kind)))
+      (selectedObject &&
+        (isLightKind(selectedObject.kind) ||
+          isDelkaKind(selectedObject.kind) ||
+          isTextKind(selectedObject.kind)))
     ) {
       if (subMode !== 'object') {
         setSubMode('object');
         clearSubUi();
       }
-      if (materialDockOpen) {
+      if (materialDockOpen && selectedObject && !isTextKind(selectedObject.kind)) {
+        setMaterialDockOpen(false);
+      }
+      if (materialDockOpen && selectedGroup) {
         setMaterialDockOpen(false);
       }
     }
@@ -188,6 +189,11 @@ export function useSceneEditorUi(params: {
     [activeTool, multiSelectMode, selectedLocked, subMode]
   );
 
+  const resetTool = useCallback(() => {
+    setActiveTool('select');
+    setNumericStripOpen(false);
+  }, []);
+
   const handleSelectPrimitive = useCallback(
     (kind: PrimitiveKind) => {
       addPrimitive(kind);
@@ -215,6 +221,17 @@ export function useSceneEditorUi(params: {
     },
     [addLight, clearModelingSessions, clearSubUi]
   );
+
+  const handleAddText3d = useCallback(() => {
+    addText3d();
+    setActivePanel(null);
+    setMaterialDockOpen(false);
+    setActiveTool('select');
+    setSubMode('object');
+    setNumericStripOpen(false);
+    clearSubUi();
+    clearModelingSessions?.();
+  }, [addText3d, clearModelingSessions, clearSubUi]);
 
   const handleDeselect = useCallback(() => {
     setActivePanel(null);
@@ -247,8 +264,10 @@ export function useSceneEditorUi(params: {
     handleEnterMaterialMode,
     handleExitMaterialMode,
     handleSelectTransformGroup,
+    resetTool,
     handleSelectPrimitive,
     handleSelectLight,
+    handleAddText3d,
     handleDeselect,
     togglePanel,
   };

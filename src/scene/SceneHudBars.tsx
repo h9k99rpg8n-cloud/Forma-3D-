@@ -11,6 +11,7 @@ import {BottomContextualBar, ContextualPanelId} from './BottomContextualBar';
 import {HistoryControls} from './HistoryControls';
 import {InlineTransformStrip, TransformStripTarget} from './InlineTransformStrip';
 import {VertexMergePositionMode} from './meshVertexMerge';
+import {MirrorDockControls} from './MirrorDockItems';
 import {ModelingActionStrip} from './ModelingActionStrip';
 import {CutModeSession, ExtrudeSession, VertexMergeSession} from './useSceneModelingActions';
 import {SubStripValues} from './useSubElementState';
@@ -39,12 +40,14 @@ export function SceneBottomHud(props: {
   extrudeSession: ExtrudeSession | null;
   mergeSession: VertexMergeSession | null;
   cutSession: CutModeSession | null;
+  mirror: MirrorDockControls;
   modelingNotice: string | null;
   onUndo: () => void;
   onRedo: () => void;
   onOpenHistory: () => void;
   onOpenAdd: () => void;
   onOpenMedios: () => void;
+  onAddText3d: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
   onCancelMultiSelect: () => void;
@@ -85,6 +88,7 @@ export function SceneBottomHud(props: {
   onOpenDelkaFilters: () => void;
   onToggleDelkaPlaying: (objectId: string) => void;
   onToggleDelkaMuted: (objectId: string) => void;
+  onOpenTextPanel: (panel: 'text_edit' | 'text_size' | 'text_angle') => void;
   onOpenSceneList: () => void;
   onPreviewTransform: (id: string, pos: [number, number, number], rot: [number, number, number], scale: [number, number, number]) => void;
   onCommitNumericTransform: (id: string, mode: 'move' | 'rotate' | 'scale', nextValues: [number, number, number]) => void;
@@ -95,60 +99,33 @@ export function SceneBottomHud(props: {
 }) {
   const {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
-    multiSelectMode, multiSelectedCount, openedGroup,
-    activePanel, activeTool, subMode, materialDockOpen,
-    subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
-    skyPreset, extrudeSession, mergeSession, cutSession, modelingNotice,
-    onUndo, onRedo, onOpenHistory, onOpenAdd, onOpenMedios,
-    onEnterMultiSelect, onCreateGroupFromMulti, onCancelMultiSelect, onCloseOpenedGroup,
-    onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
-    onDeselect, onUnlockNode, onDuplicateNode, onRequestDeleteNode, onOpenGroup,
-    onSelectSubMode, onSelectTransformGroup, onStartExtrude, onChangeExtrudeDistance,
-    onCommitExtrude, onCancelExtrude, onStartMerge, onChangeMergeMode,
-    onMergeNearest, onCancelMerge, onSubdivide, onStartCut, onSetCutTool, onApplyCut,
-    onCancelCut, onOpenMaterial, onExitMaterial, onOpenMaterialPresets,
-    onOpenMaterialColor, onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity,
-    onOpenLightTemp, onOpenLightShadows, onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted,
-    onOpenSceneList, onPreviewTransform, onCommitNumericTransform, onResetTransformGroup,
-    onPreviewSubTransform, onCommitNumericSubTransform, onResetSubGroup,
+    multiSelectMode, multiSelectedCount, openedGroup, activePanel, activeTool, subMode,
+    materialDockOpen, subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
+    skyPreset, extrudeSession, mergeSession, cutSession, mirror, modelingNotice,
   } = props;
 
   const transformTarget: TransformStripTarget | null = selectedObject ?? selectedGroup;
-  const targetVisible = selectedObject
-    ? selectedObject.visible !== false
-    : selectedGroup
-      ? selectedGroup.visible !== false
-      : false;
-
+  const targetVisible = selectedObject ? selectedObject.visible !== false : selectedGroup ? selectedGroup.visible !== false : false;
   const stripMode = activeTool === 'select' ? null : activeTool;
 
   const canShowStrip =
     Boolean(transformTarget && targetVisible) &&
-    !selectedLocked &&
-    !multiSelectMode &&
-    stripMode !== null &&
-    numericStripOpen &&
-    activePanel === null &&
-    !extrudeSession &&
-    !mergeSession &&
-    !cutSession &&
+    !selectedLocked && !multiSelectMode && stripMode !== null && numericStripOpen &&
+    activePanel === null && !extrudeSession && !mergeSession && !cutSession && !mirror.session &&
     (subMode === 'object' || (subTarget !== null && subValues !== null));
 
   const subHint =
-    selectedObject &&
-    targetVisible &&
-    !selectedLocked &&
-    subMode !== 'object' &&
-    !subTarget &&
-    !extrudeSession &&
-    !mergeSession &&
-    !cutSession &&
-    activePanel === null
-      ? subMode === 'face'
-        ? `Toca una cara de ${selectedObject.name}`
-        : subMode === 'edge'
-          ? `Toca una arista de ${selectedObject.name}`
+    selectedObject && targetVisible && !selectedLocked && subMode !== 'object' &&
+    !subTarget && !extrudeSession && !mergeSession && !cutSession && !mirror.session && activePanel === null
+      ? subMode === 'face' ? `Toca una cara de ${selectedObject.name}`
+        : subMode === 'edge' ? `Toca una arista de ${selectedObject.name}`
           : `Toca un vértice de ${selectedObject.name}`
+      : null;
+
+  const activeMirrorName =
+    selectedObject && targetVisible && !selectedLocked && !multiSelectMode &&
+    activePanel === null && !materialDockOpen && selectedObject.mirrorEnabled
+      ? selectedObject.name
       : null;
 
   return (
@@ -163,40 +140,30 @@ export function SceneBottomHud(props: {
       {canShowStrip && stripMode && transformTarget && (
         <div className="w-full flex justify-center">
           <InlineTransformStrip
-            mode={stripMode}
-            subMode={subMode}
-            subTarget={subTarget}
-            subValues={subValues}
+            mode={stripMode} subMode={subMode} subTarget={subTarget} subValues={subValues}
             selectedObject={transformTarget}
-            onPreviewTransform={onPreviewTransform}
-            onCommitNumericTransform={onCommitNumericTransform}
-            onResetGroup={onResetTransformGroup}
-            onPreviewSubTransform={onPreviewSubTransform}
-            onCommitNumericSubTransform={onCommitNumericSubTransform}
-            onResetSubGroup={onResetSubGroup}
-            onOpenSceneList={onOpenSceneList}
+            onPreviewTransform={props.onPreviewTransform} onCommitNumericTransform={props.onCommitNumericTransform}
+            onResetGroup={props.onResetTransformGroup} onPreviewSubTransform={props.onPreviewSubTransform}
+            onCommitNumericSubTransform={props.onCommitNumericSubTransform} onResetSubGroup={props.onResetSubGroup}
+            onOpenSceneList={props.onOpenSceneList}
           />
         </div>
       )}
 
       <ModelingActionStrip
-        extrudeSession={extrudeSession}
-        mergeSession={mergeSession}
-        cutSession={cutSession}
+        extrudeSession={extrudeSession} mergeSession={mergeSession} cutSession={cutSession}
+        mirrorSession={mirror.session} activeMirrorName={activeMirrorName}
+        onDisableActiveMirror={() => selectedObject && mirror.onDisable(selectedObject.id)}
         modelingNotice={modelingNotice}
-        onChangeExtrudeDistance={onChangeExtrudeDistance}
-        onCommitExtrude={onCommitExtrude}
-        onCancelExtrude={onCancelExtrude}
-        onChangeMergeMode={onChangeMergeMode}
-        onMergeNearest={onMergeNearest}
-        onCancelMerge={onCancelMerge}
+        onChangeExtrudeDistance={props.onChangeExtrudeDistance} onCommitExtrude={props.onCommitExtrude}
+        onCancelExtrude={props.onCancelExtrude} onChangeMergeMode={props.onChangeMergeMode}
+        onMergeNearest={props.onMergeNearest} onCancelMerge={props.onCancelMerge}
       />
 
       {openedGroup && activePanel === null && !multiSelectMode && (
         <div className="w-full flex justify-center">
           <button
-            type="button"
-            onClick={onCloseOpenedGroup}
+            type="button" onClick={props.onCloseOpenedGroup}
             className="pointer-events-auto px-3 py-1.5 rounded-full bg-[#141821]/88 border border-sky-400/45 text-[11px] font-semibold text-sky-200 shadow-lg inline-flex items-center gap-1.5 hover:bg-[#1B2231] cursor-pointer"
           >
             <Boxes className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />
@@ -225,68 +192,35 @@ export function SceneBottomHud(props: {
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-1.5">
         <div className="self-start md:shrink-0">
           <HistoryControls
-            canUndo={canUndo}
-            canRedo={canRedo}
-            historyStepsCount={historyStepsCount}
-            onUndo={onUndo}
-            onRedo={onRedo}
-            onOpenHistory={onOpenHistory}
+            canUndo={canUndo} canRedo={canRedo} historyStepsCount={historyStepsCount}
+            onUndo={props.onUndo} onRedo={props.onRedo} onOpenHistory={props.onOpenHistory}
           />
         </div>
 
         <div className="w-full md:flex-1 flex justify-center min-w-0">
           <BottomContextualBar
-            selectedObject={selectedObject}
-            selectedGroup={selectedGroup}
-            selectedGroupChildCount={selectedGroupChildCount}
-            selectedLocked={selectedLocked}
-            multiSelectMode={multiSelectMode}
-            multiSelectedCount={multiSelectedCount}
-            activePanel={activePanel}
-            activeTool={activeTool}
-            subMode={subMode}
-            subTarget={subTarget}
-            materialDockOpen={materialDockOpen}
-            extrudeActive={Boolean(extrudeSession)}
-            mergeActive={Boolean(mergeSession)}
-            cutSession={cutSession}
-            skyPreset={skyPreset}
-            onOpenAdd={onOpenAdd}
-            onOpenMedios={onOpenMedios}
-            onEnterMultiSelect={onEnterMultiSelect}
-            onCreateGroupFromMulti={onCreateGroupFromMulti}
-            onCancelMultiSelect={onCancelMultiSelect}
-            onOpenSky={onOpenSky}
-            onOpenAddLight={onOpenAddLight}
-            onOpenExport={onOpenExport}
-            onOpenSettings={onOpenSettings}
-            onDeselect={onDeselect}
-            onUnlockNode={onUnlockNode}
-            onDuplicateNode={onDuplicateNode}
-            onRequestDeleteNode={onRequestDeleteNode}
-            onOpenGroup={onOpenGroup}
-            onSelectSubMode={onSelectSubMode}
-            onSelectTransformGroup={onSelectTransformGroup}
-            onStartExtrude={onStartExtrude}
-            onStartMerge={onStartMerge}
-            onSubdivide={onSubdivide}
-            onStartCut={onStartCut}
-            onSetCutTool={onSetCutTool}
-            onApplyCut={onApplyCut}
-            onCancelCut={onCancelCut}
-            onOpenMaterial={onOpenMaterial}
-            onExitMaterial={onExitMaterial}
-            onOpenMaterialPresets={onOpenMaterialPresets}
-            onOpenMaterialColor={onOpenMaterialColor}
-            onOpenMaterialTexture={onOpenMaterialTexture}
-            onOpenMaterialSurface={onOpenMaterialSurface}
-            onOpenLightIntensity={onOpenLightIntensity}
-            onOpenLightTemp={onOpenLightTemp}
-            onOpenLightShadows={onOpenLightShadows}
-            onOpenDelkaFilters={onOpenDelkaFilters}
-            onToggleDelkaPlaying={onToggleDelkaPlaying}
-            onToggleDelkaMuted={onToggleDelkaMuted}
-            onOpenSceneList={onOpenSceneList}
+            selectedObject={selectedObject} selectedGroup={selectedGroup}
+            selectedGroupChildCount={selectedGroupChildCount} selectedLocked={selectedLocked}
+            multiSelectMode={multiSelectMode} multiSelectedCount={multiSelectedCount}
+            activePanel={activePanel} activeTool={activeTool} subMode={subMode} subTarget={subTarget}
+            materialDockOpen={materialDockOpen} extrudeActive={Boolean(extrudeSession)}
+            mergeActive={Boolean(mergeSession)} cutSession={cutSession} mirror={mirror} skyPreset={skyPreset}
+            onOpenAdd={props.onOpenAdd} onOpenMedios={props.onOpenMedios} onAddText3d={props.onAddText3d}
+            onEnterMultiSelect={props.onEnterMultiSelect} onCreateGroupFromMulti={props.onCreateGroupFromMulti}
+            onCancelMultiSelect={props.onCancelMultiSelect} onOpenSky={props.onOpenSky}
+            onOpenAddLight={props.onOpenAddLight} onOpenExport={props.onOpenExport} onOpenSettings={props.onOpenSettings}
+            onDeselect={props.onDeselect} onUnlockNode={props.onUnlockNode} onDuplicateNode={props.onDuplicateNode}
+            onRequestDeleteNode={props.onRequestDeleteNode} onOpenGroup={props.onOpenGroup}
+            onSelectSubMode={props.onSelectSubMode} onSelectTransformGroup={props.onSelectTransformGroup}
+            onStartExtrude={props.onStartExtrude} onStartMerge={props.onStartMerge} onSubdivide={props.onSubdivide}
+            onStartCut={props.onStartCut} onSetCutTool={props.onSetCutTool} onApplyCut={props.onApplyCut}
+            onCancelCut={props.onCancelCut} onOpenMaterial={props.onOpenMaterial} onExitMaterial={props.onExitMaterial}
+            onOpenMaterialPresets={props.onOpenMaterialPresets} onOpenMaterialColor={props.onOpenMaterialColor}
+            onOpenMaterialTexture={props.onOpenMaterialTexture} onOpenMaterialSurface={props.onOpenMaterialSurface}
+            onOpenLightIntensity={props.onOpenLightIntensity} onOpenLightTemp={props.onOpenLightTemp}
+            onOpenLightShadows={props.onOpenLightShadows} onOpenDelkaFilters={props.onOpenDelkaFilters}
+            onToggleDelkaPlaying={props.onToggleDelkaPlaying} onToggleDelkaMuted={props.onToggleDelkaMuted}
+            onOpenTextPanel={props.onOpenTextPanel} onOpenSceneList={props.onOpenSceneList}
           />
         </div>
 

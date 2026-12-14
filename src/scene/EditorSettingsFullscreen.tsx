@@ -5,6 +5,7 @@ import {probeOpfsWorkspace} from '../storage/opfsStorage';
 import {EditorSettings, SaveStatus} from '../types/forma';
 import {CutPlaneCustomizeSection} from './CutPlaneCustomizeSection';
 import {GraphicsCapabilities} from './graphicsProbe';
+import {MirrorLineCustomizeSection} from './MirrorLineCustomizeSection';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 interface EditorSettingsFullscreenProps {
@@ -203,6 +204,11 @@ export function EditorSettingsFullscreen({
             />
 
             <CutPlaneCustomizeSection
+              settings={settings}
+              onChangeSettings={onChangeSettings}
+            />
+
+            <MirrorLineCustomizeSection
               settings={settings}
               onChangeSettings={onChangeSettings}
             />

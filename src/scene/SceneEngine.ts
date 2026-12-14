@@ -6,14 +6,16 @@ import {createCutPlaneController} from './cutPlaneController';
 import {createDelkaMeshPool} from './delkaFactory';
 import {probeGraphicsCapabilities} from './graphicsProbe';
 import {createLightRigPool} from './lightsFactory';
+import {createMirrorController} from './mirrorController';
 import {createPrimitiveMeshPool} from './primitivesFactory';
 import {createSceneControllerActions} from './sceneControllerActions';
 import type {MountSceneEngineParams, SceneEngineController, SceneProgressUpdate} from './sceneEngineTypes';
-import {bindSceneViewportEvents, createNoopSceneController, createSceneRenderer, populateInitialMeshes} from './sceneMeshSync';
+import {bindSceneViewportEvents, createNoopSceneController, createSceneRenderer, getEditableSubMesh, populateInitialMeshes} from './sceneMeshSync';
 import {createSelectionController} from './selectionController';
 import {createSkyController} from './skyController';
 import {createSubElementController, SubElementController} from './subElementController';
 import {createSunAngleController} from './sunAngleController';
+import {preloadTextGeometryTools} from './textFontLoader';
 import {createTransformController} from './transformController';
 
 export type {SceneEngineController, SceneProgressUpdate};
@@ -25,7 +27,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     container, initialObjects, initialFolders = [], initialGroups = [],
     initialSelectedObjectId, initialSky,
     initialGridVisible = true, initialCameraSensitivity = 1, initialScaleMode = 'both',
-    initialCutPlaneColor = '#EF4444', initialCutPlaneOpacity = 0.34,
+    initialCutPlaneColor = '#EF4444', initialCutPlaneOpacity = 0.34, initialMirrorStyle,
     onProgress, onCameraQuaternion, onSelectObject, onTransformLive, onTransformCommit,
     onSubSelectChange, onSubTransformLive, onSubTransformCommit,
     onLightPropsLive, onLightPropsCommit, onSkyAssetMissing, onContextLost, isCancelled,
@@ -36,6 +38,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     import('three'),
     import('three/addons/controls/OrbitControls.js'),
     import('three/addons/controls/TransformControls.js'),
+    preloadTextGeometryTools(),
   ]);
   if (isCancelled()) return createNoopSceneController();
 
@@ -81,12 +84,9 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   const camera = createSceneCamera(three, width, height);
   const skyController = createSkyController({
     three, scene, renderer,
-    defaultBackground: envHandle.defaultBackground,
-    defaultFog: envHandle.defaultFog,
-    onSkyIblActive: envHandle.setSkyIblActive,
-    onRequestRender: requestRender,
-    onAssetMissing: onSkyAssetMissing,
-    isDisposed: () => disposed,
+    defaultBackground: envHandle.defaultBackground, defaultFog: envHandle.defaultFog,
+    onSkyIblActive: envHandle.setSkyIblActive, onRequestRender: requestRender,
+    onAssetMissing: onSkyAssetMissing, isDisposed: () => disposed,
   });
   if (initialSky && initialSky.preset !== 'none') await skyController.applySky(initialSky);
 
@@ -95,7 +95,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
       Math.abs(q[2] - lastEmittedQuat[2]) + Math.abs(q[3] - lastEmittedQuat[3]);
     if (hasEmittedQuat && d <= 0.0008) return;
     hasEmittedQuat = true;
-    lastEmittedQuat[0] = q[0]; lastEmittedQuat[1] = q[1]; lastEmittedQuat[2] = q[2]; lastEmittedQuat[3] = q[3];
+    lastEmittedQuat.splice(0, 4, q[0], q[1], q[2], q[3]);
     onCameraQuaternion([q[0], q[1], q[2], q[3]]);
   };
 
@@ -117,17 +117,13 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
 
   let subElementController!: SubElementController;
   const transformController = createTransformController({
-    three,
-    TransformControlsCtor: transformMod.TransformControls,
+    three, TransformControlsCtor: transformMod.TransformControls,
     scene, camera, domElement: renderer.domElement, initialScaleMode,
-    onDraggingChanged: (dragging) => {
-      gizmoDragging = dragging;
-      syncOrbitInteraction();
-    },
+    onDraggingChanged: (dragging) => { gizmoDragging = dragging; syncOrbitInteraction(); },
     onObjectChanged: (mesh) => {
-      if (mesh.userData.isLight && typeof mesh.userData.objectId === 'string') {
-        lightPool.updateRigScaleVisuals(mesh.userData.objectId);
-      }
+      if (mesh.userData.isLight && typeof mesh.userData.objectId === 'string') lightPool.updateRigScaleVisuals(mesh.userData.objectId);
+      if (mesh.userData.isGroup) mirrorController.syncAllVisualPoses(meshMap);
+      else mirrorController.syncVisualPoseForMesh(mesh);
       selectionController.syncOutline();
     },
     onTransformLive, onTransformCommit,
@@ -139,15 +135,22 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
 
   const cutPlaneController = createCutPlaneController({three, scene, onRequestRender: requestRender});
   cutPlaneController.setStyle(initialCutPlaneColor, initialCutPlaneOpacity);
+  const mirrorController = createMirrorController({three, scene, onRequestRender: requestRender});
+  if (initialMirrorStyle) mirrorController.setStyle(initialMirrorStyle);
+  mirrorController.syncActiveMirrors(initialObjects, meshMap);
 
   const syncTransformAttachment = () => {
     if (cutPlaneController.isActive()) {
-      const planeTool = activeTool === 'rotate' ? 'rotate' : 'move';
-      transformController.setModeAndTarget(planeTool, cutPlaneController.getPlaneObject());
+      transformController.setModeAndTarget(activeTool === 'rotate' ? 'rotate' : 'move', cutPlaneController.getPlaneObject());
       return;
     }
-    const inSubMode = subElementController.getSubMode() !== 'object';
-    const target = inSubMode ? subElementController.getGizmoPivot() : selectionController.getSelectedMesh();
+    if (mirrorController.isPlacementActive()) {
+      transformController.setModeAndTarget(activeTool === 'rotate' ? 'rotate' : 'move', mirrorController.getPlacementObject());
+      return;
+    }
+    const target = subElementController.getSubMode() !== 'object'
+      ? subElementController.getGizmoPivot()
+      : selectionController.getSelectedMesh();
     transformController.setModeAndTarget(activeTool, target);
   };
 
@@ -158,8 +161,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     isGizmoBusy: () => transformController.isInteracting() || sunAngleController.isDragging(),
     onHighlightLight: (id, selected) => lightPool.setRigSelected(id, selected),
     onSelectChange: (objectId) => {
-      const selected = selectionController.getSelectedMesh();
-      subElementController.setActiveMesh(selected && !selected.userData.isGroup ? (selected as THREE.Mesh) : null);
+      subElementController.setActiveMesh(getEditableSubMesh(selectionController.getSelectedMesh()));
       syncTransformAttachment();
       onSelectObject(objectId);
     },
@@ -201,8 +203,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
 
   if (initialSelectedObjectId && (meshMap.has(initialSelectedObjectId) || groupMap.has(initialSelectedObjectId))) {
     selectionController.selectById(initialSelectedObjectId);
-    const sel = selectionController.getSelectedMesh();
-    subElementController.setActiveMesh(sel && !sel.userData.isGroup ? (sel as THREE.Mesh) : null);
+    subElementController.setActiveMesh(getEditableSubMesh(selectionController.getSelectedMesh()));
     syncTransformAttachment();
     onSelectObject(selectionController.getSelectedId());
   }
@@ -230,8 +231,9 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     if (disposed) return;
     sceneInteractable = enabled;
     syncOrbitInteraction();
-    selectionController.setEnabled(enabled && !cutPlaneController.isActive());
-    subElementController.setEnabled(enabled && !cutPlaneController.isActive());
+    const allowPick = enabled && !cutPlaneController.isActive() && !mirrorController.isPlacementActive();
+    selectionController.setEnabled(allowPick);
+    subElementController.setEnabled(allowPick);
     sunAngleController.setEnabled(enabled);
     transformController.setEnabled(enabled);
   };
@@ -250,7 +252,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     primitivePool, lightPool, delkaPool, meshMap, meshList, groupMap,
     getHierarchyState: () => ({folders: currentFolders, groups: currentGroups}),
     setHierarchyState: (f, g) => { currentFolders = f; currentGroups = g; },
-    selectionController, subElementController, cutPlaneController,
+    selectionController, subElementController, cutPlaneController, mirrorController,
     setActiveToolAndSync: setToolMode, syncTransformAttachment,
     syncEnvironmentLighting, onSelectObject, onRequestRender: requestRender,
     isDisposed: () => disposed,
@@ -262,23 +264,14 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     if (rafId) window.cancelAnimationFrame(rafId);
     rafId = 0;
     unbindViewportEvents();
-    cutPlaneController.dispose();
-    sunAngleController.dispose();
-    subElementController.dispose();
-    selectionController.dispose();
-    transformController.dispose();
-    cameraRig.dispose();
-    skyController.dispose();
-    delkaPool.dispose();
-    lightPool.dispose();
-    primitivePool.dispose();
+    cutPlaneController.dispose(); mirrorController.dispose();
+    sunAngleController.dispose(); subElementController.dispose();
+    selectionController.dispose(); transformController.dispose();
+    cameraRig.dispose(); skyController.dispose();
+    delkaPool.dispose(); lightPool.dispose(); primitivePool.dispose();
     envHandle.disposables.forEach((res) => res.dispose());
-    scene.clear();
-    meshMap.clear();
-    groupMap.clear();
-    meshList.length = 0;
-    renderer.renderLists.dispose();
-    renderer.dispose();
+    scene.clear(); meshMap.clear(); groupMap.clear(); meshList.length = 0;
+    renderer.renderLists.dispose(); renderer.dispose();
     if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
   };
 
@@ -289,6 +282,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     setCameraSensitivity: (s) => { if (!disposed) cameraRig.setSensitivity(s); },
     setScaleMode: transformController.setScaleMode,
     setCutPlaneStyle: (colorHex, opacity) => !disposed && cutPlaneController.setStyle(colorHex, opacity),
+    setMirrorStyle: (style) => !disposed && mirrorController.setStyle(style),
     getGraphicsInfo: () => caps, setToolMode, setSubMode,
     setSubTarget: (t) => { if (!disposed) subElementController.setSelectedTarget(t); },
     previewSubTransform: subElementController.previewNumericSubTransform,

@@ -1,7 +1,16 @@
 import {isDelkaFilterId} from '../scene/delkaCatalog';
 import {sanitizeEditableMeshData} from '../scene/editableMeshData';
 import {isMaterialPresetId} from '../scene/materialPresets';
+import {isMirrorEligibleKind, normalizeMirrorPlane} from '../scene/mirrorCatalog';
 import {sanitizeSkySettings} from '../scene/skyDefaults';
+import {
+  MAX_TEXT_DEPTH,
+  MAX_TEXT_SIZE,
+  MIN_TEXT_DEPTH,
+  MIN_TEXT_SIZE,
+  normalizeTextAngleDeg,
+  sanitizeTextContent,
+} from '../scene/textCatalog';
 import {
   APP_VERSION,
   ProjectRecord,
@@ -25,6 +34,7 @@ const VALID_KINDS: SceneObjectKind[] = [
   'light_spot',
   'delka_2d',
   'delka_3d',
+  'text_3d',
 ];
 
 function parseTuple(
@@ -95,10 +105,25 @@ export function sanitizeSceneObjectRecord(
     delkaPlaying: typeof raw.delkaPlaying === 'boolean' ? raw.delkaPlaying : undefined,
     delkaMuted: typeof raw.delkaMuted === 'boolean' ? raw.delkaMuted : undefined,
     delkaFilter: isDelkaFilterId(raw.delkaFilter) ? raw.delkaFilter : undefined,
+    textContent: raw.kind === 'text_3d' ? sanitizeTextContent(raw.textContent) : undefined,
+    textSize: raw.kind === 'text_3d' ? numOrUndef(raw.textSize, MIN_TEXT_SIZE, MAX_TEXT_SIZE) : undefined,
+    textDepth: raw.kind === 'text_3d' ? numOrUndef(raw.textDepth, MIN_TEXT_DEPTH, MAX_TEXT_DEPTH) : undefined,
+    textAngleDeg:
+      raw.kind === 'text_3d' && typeof raw.textAngleDeg === 'number'
+        ? normalizeTextAngleDeg(raw.textAngleDeg)
+        : undefined,
     visible: typeof raw.visible === 'boolean' ? raw.visible : true,
     locked: typeof raw.locked === 'boolean' ? raw.locked : false,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
     meshData: sanitizeEditableMeshData(raw.meshData),
+    mirrorEnabled:
+      isMirrorEligibleKind(raw.kind as SceneObjectKind) && raw.mirrorEnabled === true
+        ? Boolean(normalizeMirrorPlane(raw.mirrorPlane))
+        : undefined,
+    mirrorPlane:
+      isMirrorEligibleKind(raw.kind as SceneObjectKind)
+        ? normalizeMirrorPlane(raw.mirrorPlane)
+        : undefined,
     intensity: numOrUndef(raw.intensity, 0, 200),
     castShadow: typeof raw.castShadow === 'boolean' ? raw.castShadow : undefined,
     lightRadius: numOrUndef(raw.lightRadius, 0.1, 6),

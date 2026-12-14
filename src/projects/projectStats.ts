@@ -4,6 +4,7 @@ import {
   extractMeshEdges,
 } from '../scene/editableMeshData';
 import {isLightKind} from '../scene/lightCatalog';
+import {isTextKind} from '../scene/textCatalog';
 import {PrimitiveKind, ProjectRecord} from '../types/forma';
 
 export interface ProjectRealStats {
@@ -35,6 +36,13 @@ export function computeProjectRealStats(
       vertices += 4;
       edges += 4;
       faces += 1;
+      continue;
+    }
+    if (isTextKind(obj.kind)) {
+      const glyphCount = Math.max(1, (obj.textContent ?? 'Texto').trim().length);
+      vertices += glyphCount * 16;
+      edges += glyphCount * 24;
+      faces += glyphCount * 12;
       continue;
     }
     const data = obj.meshData ?? createDefaultEditableMesh(obj.kind as PrimitiveKind);

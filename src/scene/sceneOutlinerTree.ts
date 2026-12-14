@@ -16,6 +16,7 @@ import {
 } from './hierarchyMath';
 import {getLightDefinition, isLightKind} from './lightCatalog';
 import {getPrimitiveDefinition} from './primitiveCatalog';
+import {isTextKind, TEXT_3D_DEFINITION} from './textCatalog';
 
 export interface OutlinerTreeItem {
   key: string;
@@ -41,8 +42,11 @@ function getObjectSubtitle(obj: SceneObjectRecord, effectiveVisible: boolean, ef
     ? getLightDefinition(obj.kind).label
     : isDelkaKind(obj.kind)
       ? getDelkaDefinition(obj.kind).label
-      : getPrimitiveDefinition(obj.kind as PrimitiveKind).label;
+      : isTextKind(obj.kind)
+        ? TEXT_3D_DEFINITION.label
+        : getPrimitiveDefinition(obj.kind as PrimitiveKind).label;
   const flags: string[] = [];
+  if (obj.mirrorEnabled) flags.push('Espejo');
   if (!effectiveVisible) flags.push('Oculto');
   if (effectiveLocked) flags.push('Bloqueado');
   return flags.length > 0 ? `${baseLabel} · ${flags.join(' · ')}` : baseLabel;

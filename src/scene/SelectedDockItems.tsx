@@ -1,26 +1,16 @@
-import {
-  ArrowLeft,
-  Copy,
-  Grid2x2Plus,
-  LockOpen,
-  Palette,
-  Scissors,
-  Trash2,
-} from 'lucide-react';
-import {
-  SceneObjectRecord,
-  SelectionSubMode,
-  SubElementTarget,
-  TransformToolMode,
-} from '../types/forma';
+import {ArrowLeft, Copy, FlipHorizontal2, Grid2x2Plus, LockOpen, Palette, Scissors, Trash2} from 'lucide-react';
+import {SceneObjectRecord, SelectionSubMode, SubElementTarget, TransformToolMode} from '../types/forma';
 import {CutDockItems} from './CutDockItems';
 import {isDelkaKind} from './delkaCatalog';
 import {DelkaDockItems} from './DelkaDockItems';
 import {getLightDefinition, isLightKind} from './lightCatalog';
 import {LightDockExtraItems} from './LightDockExtraItems';
 import {MaterialDockItems} from './MaterialDockItems';
+import {MirrorDockControls, MirrorDockItems} from './MirrorDockItems';
 import {PrimitiveIcon} from './PrimitiveIcon';
 import {SubModeDockItems} from './SubModeDockItems';
+import {isTextKind} from './textCatalog';
+import {TextDockItems} from './TextDockItems';
 import {TransformToolButtons} from './TransformToolButtons';
 import {CutModeSession} from './useSceneModelingActions';
 
@@ -35,6 +25,7 @@ export function SelectedDockItems(props: {
   extrudeActive: boolean;
   mergeActive: boolean;
   cutSession: CutModeSession | null;
+  mirror: MirrorDockControls;
   dockButtonBase: string;
   onDeselect: () => void;
   onUnlockObject: (objectId: string) => void;
@@ -61,50 +52,51 @@ export function SelectedDockItems(props: {
   onOpenDelkaFilters: () => void;
   onToggleDelkaPlaying: (objectId: string) => void;
   onToggleDelkaMuted: (objectId: string) => void;
+  onOpenTextPanel: (panel: 'text_edit' | 'text_size' | 'text_angle') => void;
   onOpenSceneList: () => void;
 }) {
   const {
     selectedObject, isLocked, activePanel, activeTool, subMode, subTarget,
-    materialDockOpen, extrudeActive, mergeActive, cutSession, dockButtonBase,
+    materialDockOpen, extrudeActive, mergeActive, cutSession, mirror, dockButtonBase,
     onDeselect, onUnlockObject, onDuplicateObject, onRequestDeleteObject,
-    onSelectSubMode, onSelectTransformGroup,
-    onStartExtrude, onStartMerge, onSubdivide, onStartCut, onSetCutTool, onApplyCut, onCancelCut,
+    onSelectSubMode, onSelectTransformGroup, onStartExtrude, onStartMerge, onSubdivide,
+    onStartCut, onSetCutTool, onApplyCut, onCancelCut,
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
-    onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp, onOpenLightShadows,
-    onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted, onOpenSceneList,
+    onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp,
+    onOpenLightShadows, onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted,
+    onOpenTextPanel, onOpenSceneList,
   } = props;
 
   if (isDelkaKind(selectedObject.kind)) {
     return (
       <DelkaDockItems
-        selectedObject={selectedObject}
-        isLocked={isLocked}
-        activePanel={activePanel}
-        activeTool={activeTool}
-        dockButtonBase={dockButtonBase}
-        onDeselect={onDeselect}
-        onUnlockObject={onUnlockObject}
-        onDuplicateObject={onDuplicateObject}
-        onRequestDeleteObject={onRequestDeleteObject}
-        onSelectTransformGroup={onSelectTransformGroup}
-        onOpenFilters={onOpenDelkaFilters}
-        onTogglePlaying={onToggleDelkaPlaying}
-        onToggleMuted={onToggleDelkaMuted}
-        onOpenSceneList={onOpenSceneList}
+        selectedObject={selectedObject} isLocked={isLocked} activePanel={activePanel} activeTool={activeTool}
+        dockButtonBase={dockButtonBase} onDeselect={onDeselect} onUnlockObject={onUnlockObject}
+        onDuplicateObject={onDuplicateObject} onRequestDeleteObject={onRequestDeleteObject}
+        onSelectTransformGroup={onSelectTransformGroup} onOpenFilters={onOpenDelkaFilters}
+        onTogglePlaying={onToggleDelkaPlaying} onToggleMuted={onToggleDelkaMuted} onOpenSceneList={onOpenSceneList}
       />
     );
   }
 
   const isLight = isLightKind(selectedObject.kind);
+  const isText = isTextKind(selectedObject.kind);
 
-  if (!isLocked && cutSession && !isLight && subMode === 'object') {
+  if (!isLocked && mirror.session && !isLight && !isText && subMode === 'object') {
+    return (
+      <MirrorDockItems
+        mirrorSession={mirror.session} dockButtonBase={dockButtonBase}
+        onCancelMirror={mirror.onCancel} onSetMirrorTool={mirror.onSetTool}
+        onAcceptMirror={mirror.onAccept} onDisableMirror={mirror.onDisable}
+      />
+    );
+  }
+
+  if (!isLocked && cutSession && !isLight && !isText && subMode === 'object') {
     return (
       <CutDockItems
-        cutSession={cutSession}
-        dockButtonBase={dockButtonBase}
-        onCancelCut={onCancelCut}
-        onSetCutTool={onSetCutTool}
-        onApplyCut={onApplyCut}
+        cutSession={cutSession} dockButtonBase={dockButtonBase}
+        onCancelCut={onCancelCut} onSetCutTool={onSetCutTool} onApplyCut={onApplyCut}
       />
     );
   }
@@ -112,15 +104,22 @@ export function SelectedDockItems(props: {
   if (!isLocked && materialDockOpen && !isLight && subMode === 'object') {
     return (
       <MaterialDockItems
-        selectedObject={selectedObject}
-        activePanel={activePanel}
-        dockButtonBase={dockButtonBase}
-        onExitMaterial={onExitMaterial}
-        onOpenMaterialPresets={onOpenMaterialPresets}
-        onOpenColor={onOpenMaterialColor}
-        onOpenTexture={onOpenMaterialTexture}
-        onOpenSurface={onOpenMaterialSurface}
-        onOpenSceneList={onOpenSceneList}
+        selectedObject={selectedObject} activePanel={activePanel} dockButtonBase={dockButtonBase}
+        onExitMaterial={onExitMaterial} onOpenMaterialPresets={onOpenMaterialPresets}
+        onOpenColor={onOpenMaterialColor} onOpenTexture={onOpenMaterialTexture}
+        onOpenSurface={onOpenMaterialSurface} onOpenSceneList={onOpenSceneList}
+      />
+    );
+  }
+
+  if (isText) {
+    return (
+      <TextDockItems
+        selectedObject={selectedObject} isLocked={isLocked} activePanel={activePanel} activeTool={activeTool}
+        dockButtonBase={dockButtonBase} onDeselect={onDeselect} onUnlockObject={onUnlockObject}
+        onDuplicateObject={onDuplicateObject} onRequestDeleteObject={onRequestDeleteObject}
+        onSelectTransformGroup={onSelectTransformGroup} onOpenTextPanel={onOpenTextPanel}
+        onOpenMaterial={onOpenMaterial} onOpenSceneList={onOpenSceneList}
       />
     );
   }
@@ -128,16 +127,10 @@ export function SelectedDockItems(props: {
   if (!isLocked && subMode !== 'object') {
     return (
       <SubModeDockItems
-        subMode={subMode}
-        activeTool={activeTool}
-        subTarget={subTarget}
-        extrudeActive={extrudeActive}
-        mergeActive={mergeActive}
-        dockButtonBase={dockButtonBase}
-        onSelectSubMode={onSelectSubMode}
-        onSelectTransformGroup={onSelectTransformGroup}
-        onStartExtrude={onStartExtrude}
-        onStartMerge={onStartMerge}
+        subMode={subMode} activeTool={activeTool} subTarget={subTarget}
+        extrudeActive={extrudeActive} mergeActive={mergeActive} dockButtonBase={dockButtonBase}
+        onSelectSubMode={onSelectSubMode} onSelectTransformGroup={onSelectTransformGroup}
+        onStartExtrude={onStartExtrude} onStartMerge={onStartMerge}
       />
     );
   }
@@ -146,124 +139,82 @@ export function SelectedDockItems(props: {
     ? getLightDefinition(selectedObject.kind).supportsRadiusScale
     : true;
   const lockedCls = isLocked ? 'opacity-35 cursor-not-allowed' : '';
+  const mirrorOn = Boolean(selectedObject.mirrorEnabled);
 
   return (
     <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">
-      <button
-        type="button"
-        onClick={onDeselect}
-        aria-label="Volver y quitar selección"
-        className={`${dockButtonBase} text-white hover:bg-white/8 active:scale-[0.95]`}
-      >
+      <button type="button" onClick={onDeselect} aria-label="Volver y quitar selección" className={`${dockButtonBase} text-white hover:bg-white/8 active:scale-[0.95]`}>
         <ArrowLeft className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
         <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Volver</span>
       </button>
 
       {isLocked && (
-        <button
-          type="button"
-          onClick={() => onUnlockObject(selectedObject.id)}
-          aria-label={`Desbloquear ${selectedObject.name}`}
-          className={`${dockButtonBase} bg-amber-500/15 text-amber-300 hover:bg-amber-500/25`}
-        >
+        <button type="button" onClick={() => onUnlockObject(selectedObject.id)} aria-label={`Desbloquear ${selectedObject.name}`} className={`${dockButtonBase} bg-amber-500/15 text-amber-300 hover:bg-amber-500/25`}>
           <LockOpen className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
           <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">Desbloquear</span>
         </button>
       )}
 
       <TransformToolButtons
-        activeTool={activeTool}
-        disabled={isLocked}
-        dockButtonBase={dockButtonBase}
-        isLight={isLight}
-        lightSupportsRadius={lightSupportsRadius}
-        onSelectTransformGroup={onSelectTransformGroup}
+        activeTool={activeTool} disabled={isLocked} dockButtonBase={dockButtonBase}
+        isLight={isLight} lightSupportsRadius={lightSupportsRadius} onSelectTransformGroup={onSelectTransformGroup}
       />
 
       {!isLight && (
         <>
-          <button
-            type="button"
-            disabled={isLocked}
-            onClick={onSubdivide}
-            aria-label="Subdividir malla"
-            className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}
-          >
+          <button type="button" disabled={isLocked} onClick={onSubdivide} aria-label="Subdividir malla" className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}>
             <Grid2x2Plus className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Subdividir</span>
+          </button>
+
+          <button type="button" disabled={isLocked} onClick={onStartCut} aria-label="Cortar pieza" className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}>
+            <Scissors className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Cortar</span>
           </button>
 
           <button
             type="button"
             disabled={isLocked}
-            onClick={onStartCut}
-            aria-label="Cortar pieza"
-            className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}
+            onClick={mirror.onStart}
+            aria-label={mirrorOn ? 'Ajustar o desactivar espejo' : 'Activar espejo'}
+            aria-pressed={mirrorOn}
+            className={`${dockButtonBase} ${lockedCls} ${mirrorOn ? 'bg-sky-500/20 text-sky-300' : 'text-white hover:bg-white/8'}`}
           >
-            <Scissors className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
-            <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Cortar</span>
+            <FlipHorizontal2 className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Espejo</span>
           </button>
         </>
       )}
 
       <button
-        type="button"
-        disabled={isLocked}
-        onClick={onOpenMaterial}
-        aria-label={isLight ? 'Color de luz' : 'Material'}
+        type="button" disabled={isLocked} onClick={onOpenMaterial} aria-label={isLight ? 'Color de luz' : 'Material'}
         aria-pressed={activePanel === 'material'}
-        className={`${dockButtonBase} ${lockedCls} ${
-          activePanel === 'material' ? 'bg-white/12 text-blue-300' : 'text-white hover:bg-white/8 active:scale-[0.95]'
-        }`}
+        className={`${dockButtonBase} ${lockedCls} ${activePanel === 'material' ? 'bg-white/12 text-blue-300' : 'text-white hover:bg-white/8 active:scale-[0.95]'}`}
       >
         <Palette className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
-        <span className="text-[10px] font-medium leading-tight whitespace-nowrap">
-          {isLight ? 'Color' : 'Material'}
-        </span>
+        <span className="text-[10px] font-medium leading-tight whitespace-nowrap">{isLight ? 'Color' : 'Material'}</span>
       </button>
 
       {isLight && (
         <LightDockExtraItems
-          activePanel={activePanel}
-          disabled={isLocked}
-          dockButtonBase={dockButtonBase}
-          onOpenLightTemp={onOpenLightTemp}
-          onOpenLightIntensity={onOpenLightIntensity}
-          onOpenLightShadows={onOpenLightShadows}
+          activePanel={activePanel} disabled={isLocked} dockButtonBase={dockButtonBase}
+          onOpenLightTemp={onOpenLightTemp} onOpenLightIntensity={onOpenLightIntensity} onOpenLightShadows={onOpenLightShadows}
         />
       )}
 
-      <button
-        type="button"
-        onClick={() => onDuplicateObject(selectedObject.id)}
-        aria-label={`Duplicar ${selectedObject.name}`}
-        className={`${dockButtonBase} text-white hover:bg-white/8 active:scale-[0.95]`}
-      >
+      <button type="button" onClick={() => onDuplicateObject(selectedObject.id)} aria-label={`Duplicar ${selectedObject.name}`} className={`${dockButtonBase} text-white hover:bg-white/8 active:scale-[0.95]`}>
         <Copy className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
         <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Duplicar</span>
       </button>
 
-      <button
-        type="button"
-        disabled={isLocked}
-        onClick={() => onRequestDeleteObject(selectedObject.id)}
-        aria-label={`Eliminar ${selectedObject.name}`}
-        className={`${dockButtonBase} ${lockedCls} text-rose-300 hover:bg-rose-500/15 active:scale-[0.95]`}
-      >
+      <button type="button" disabled={isLocked} onClick={() => onRequestDeleteObject(selectedObject.id)} aria-label={`Eliminar ${selectedObject.name}`} className={`${dockButtonBase} ${lockedCls} text-rose-300 hover:bg-rose-500/15 active:scale-[0.95]`}>
         <Trash2 className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
         <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Eliminar</span>
       </button>
 
-      <button
-        type="button"
-        onClick={onOpenSceneList}
-        aria-label={`Objeto seleccionado: ${selectedObject.name}`}
-        className={`${dockButtonBase} max-w-[96px] border-l border-white/12 pl-2.5 ml-0.5 text-white hover:bg-white/8 active:scale-[0.95]`}
-      >
+      <button type="button" onClick={onOpenSceneList} aria-label={`Objeto seleccionado: ${selectedObject.name}`} className={`${dockButtonBase} max-w-[96px] border-l border-white/12 pl-2.5 ml-0.5 text-white hover:bg-white/8 active:scale-[0.95]`}>
         <PrimitiveIcon kind={selectedObject.kind} className="w-[20px] h-[20px] text-white" />
-        <span className="text-[10px] font-semibold leading-tight truncate max-w-[78px]">
-          {selectedObject.name}
-        </span>
+        <span className="text-[10px] font-semibold leading-tight truncate max-w-[78px]">{selectedObject.name}</span>
       </button>
     </div>
   );
