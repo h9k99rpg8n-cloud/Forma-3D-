@@ -17,6 +17,8 @@ body {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  overflow-x: hidden;
   touch-action: manipulation;
 }
 

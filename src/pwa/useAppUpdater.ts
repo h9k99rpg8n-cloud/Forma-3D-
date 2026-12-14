@@ -2,12 +2,16 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {registerSW} from 'virtual:pwa-register';
 import {APP_VERSION, UpdateReleaseInfo} from '../types/forma';
 import {
+  buildReleaseInfo,
+  buildSimulatedReleaseInfo,
   clearAppliedVersionMarkIfCurrent,
+  consumeJustUpdatedRelease,
   fetchServerReleaseMeta,
   isStrictlyNewerVersion,
   markVersionApplied,
   queryWorkerVersion,
-  ServerReleaseMeta,
+  savePendingJustUpdatedRelease,
+  waitForInstalledWorker,
   wasVersionAlreadyApplied,
 } from './versionCompare';
 
@@ -15,32 +19,16 @@ export interface AppUpdaterState {
   swSupported: boolean;
   swReady: boolean;
   pendingRelease: UpdateReleaseInfo | null;
+  justUpdatedRelease: UpdateReleaseInfo | null;
   updateModalOpen: boolean;
   lastCheckMessage: string | null;
   openUpdateModal: () => void;
   closeUpdateModal: () => void;
+  dismissJustUpdated: () => void;
   applyPendingUpdate: () => Promise<void>;
   dismissUpdateLater: () => void;
   checkForUpdates: () => Promise<void>;
   simulateNewVersion: () => void;
-}
-
-function buildReleaseInfo(
-  version: string,
-  meta?: ServerReleaseMeta | null
-): UpdateReleaseInfo {
-  return {
-    version,
-    summary: meta?.summary ?? `La versión ${version} está lista para aplicarse.`,
-    highlights:
-      meta?.highlights && meta.highlights.length > 0
-        ? meta.highlights
-        : [
-            'Tus proyectos locales en IndexedDB permanecen intactos.',
-            'La caché sin conexión se renovará al reiniciar.',
-          ],
-    isSimulated: false,
-  };
 }
 
 export function useAppUpdater(options?: {
@@ -49,6 +37,8 @@ export function useAppUpdater(options?: {
   const swSupported = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
   const [swReady, setSwReady] = useState(false);
   const [pendingRelease, setPendingRelease] = useState<UpdateReleaseInfo | null>(null);
+  const [justUpdatedRelease, setJustUpdatedRelease] =
+    useState<UpdateReleaseInfo | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [lastCheckMessage, setLastCheckMessage] = useState<string | null>(null);
 
@@ -62,7 +52,12 @@ export function useAppUpdater(options?: {
 
   const inspectWaitingWorker = useCallback(
     async (reg: ServiceWorkerRegistration | null | undefined): Promise<string | null> => {
-      const waiting = reg?.waiting;
+      if (!reg) {
+        setPendingRelease((prev) => (prev?.isSimulated ? prev : null));
+        return null;
+      }
+
+      const waiting = reg.waiting ?? (await waitForInstalledWorker(reg, 8000));
       if (!waiting) {
         setPendingRelease((prev) => (prev?.isSimulated ? prev : null));
         return null;
@@ -79,7 +74,6 @@ export function useAppUpdater(options?: {
         !isStrictlyNewerVersion(resolvedVersion, APP_VERSION) ||
         wasVersionAlreadyApplied(resolvedVersion)
       ) {
-        // Active page already matches or is ahead of waiting worker: never show update prompt.
         setPendingRelease((prev) => (prev?.isSimulated ? prev : null));
         setUpdateModalOpen(false);
         return null;
@@ -95,6 +89,20 @@ export function useAppUpdater(options?: {
 
   useEffect(() => {
     clearAppliedVersionMarkIfCurrent(APP_VERSION);
+    const updatedNotice = consumeJustUpdatedRelease(APP_VERSION);
+    if (updatedNotice) {
+      setJustUpdatedRelease(updatedNotice);
+      if (updatedNotice.highlights.length === 0) {
+        void fetchServerReleaseMeta().then((meta) => {
+          if (meta && meta.version === APP_VERSION) {
+            setJustUpdatedRelease(buildReleaseInfo(APP_VERSION, meta));
+          }
+        });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     if (!swSupported || initializedRef.current) return;
     initializedRef.current = true;
 
@@ -120,65 +128,46 @@ export function useAppUpdater(options?: {
     const checkRegInBackground = () => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       const now = Date.now();
-      if (now - lastBackgroundCheckAt < 60_000) return;
+      if (now - lastBackgroundCheckAt < 45_000) return;
       lastBackgroundCheckAt = now;
       const reg = registrationRef.current;
       if (!reg) return;
-      void reg
-        .update()
-        .then(() => inspectWaitingWorker(reg))
-        .catch(() => {});
+      void reg.update().then(() => inspectWaitingWorker(reg)).catch(() => {});
     };
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        checkRegInBackground();
-      }
+      if (document.visibilityState === 'visible') checkRegInBackground();
     };
 
     window.addEventListener('online', checkRegInBackground);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     registerSW({
-      immediate: false,
+      immediate: true,
       onNeedRefresh() {
         const reg = registrationRef.current;
-        if (reg) {
-          void inspectWaitingWorker(reg);
-        } else {
+        if (reg) void inspectWaitingWorker(reg);
+        else {
           void navigator.serviceWorker.getRegistration().then((r) => {
             registrationRef.current = r ?? null;
             return inspectWaitingWorker(r);
           });
         }
       },
-      onOfflineReady() {
-        setSwReady(true);
-      },
+      onOfflineReady() { setSwReady(true); },
       onRegisteredSW(_swUrl, registration) {
         if (registration) {
           registrationRef.current = registration;
           setSwReady(true);
-          if (registration.waiting) {
+          if (registration.waiting || registration.installing) {
             void inspectWaitingWorker(registration);
           }
           registration.addEventListener('updatefound', () => {
-            const installing = registration.installing;
-            if (!installing) return;
-            installing.addEventListener('statechange', () => {
-              if (
-                installing.state === 'installed' &&
-                navigator.serviceWorker.controller
-              ) {
-                void inspectWaitingWorker(registration);
-              }
-            });
+            void inspectWaitingWorker(registration);
           });
         }
       },
-      onRegisterError() {
-        setSwReady(false);
-      },
+      onRegisterError() { setSwReady(false); },
     });
 
     return () => {
@@ -205,29 +194,21 @@ export function useAppUpdater(options?: {
         return;
       }
       registrationRef.current = reg;
+      setLastCheckMessage('Buscando actualizaciones…');
       await reg.update();
       const foundVersion = await inspectWaitingWorker(reg);
-      if (foundVersion) {
-        setLastCheckMessage(`Se encontró la versión ${foundVersion} lista para aplicar.`);
-      } else {
-        setLastCheckMessage(`Ya estás usando la versión actual (${APP_VERSION}).`);
-      }
+      setLastCheckMessage(
+        foundVersion
+          ? `Se encontró la versión ${foundVersion} lista para aplicar.`
+          : `Ya estás usando la versión actual (${APP_VERSION}).`
+      );
     } catch {
       setLastCheckMessage('No se pudo comprobar en este momento (modo sin conexión).');
     }
   }, [swSupported, inspectWaitingWorker]);
 
   const simulateNewVersion = useCallback(() => {
-    setPendingRelease({
-      version: '0.4.8 (simulación)',
-      summary: 'Simulación de descarga completa en segundo plano sin recarga automática.',
-      highlights: [
-        'Comprueba que la app esperó tu confirmación antes de actualizar.',
-        'Todos tus proyectos locales siguen intactos.',
-        'Al confirmar, se cierra el aviso sin borrar datos.',
-      ],
-      isSimulated: true,
-    });
+    setPendingRelease(buildSimulatedReleaseInfo());
     setLastCheckMessage('Se activó el aviso de prueba en el gestor.');
   }, []);
 
@@ -243,13 +224,19 @@ export function useAppUpdater(options?: {
     applyingRef.current = true;
     try {
       await beforeApplyRef.current?.();
+      savePendingJustUpdatedRelease(pendingRelease);
       markVersionApplied(pendingRelease.version);
       setPendingRelease(null);
       setUpdateModalOpen(false);
 
       const reg =
         registrationRef.current ?? (await navigator.serviceWorker.getRegistration());
-      const waiting = reg?.waiting;
+      let waiting = reg?.waiting ?? null;
+      if (!waiting && reg) {
+        await reg.update().catch(() => {});
+        waiting = reg.waiting ?? (await waitForInstalledWorker(reg, 4000));
+      }
+
       if (waiting) {
         allowReloadRef.current = true;
         waiting.postMessage({type: 'SKIP_WAITING'});
@@ -258,7 +245,7 @@ export function useAppUpdater(options?: {
             reloadedRef.current = true;
             window.location.reload();
           }
-        }, 1200);
+        }, 2500);
       } else {
         reloadedRef.current = true;
         window.location.reload();
@@ -268,21 +255,15 @@ export function useAppUpdater(options?: {
     }
   }, [pendingRelease]);
 
-  const dismissUpdateLater = useCallback(() => {
-    setUpdateModalOpen(false);
-  }, []);
+  const dismissUpdateLater = useCallback(() => setUpdateModalOpen(false), []);
+  const dismissJustUpdated = useCallback(() => setJustUpdatedRelease(null), []);
 
   return {
-    swSupported,
-    swReady,
-    pendingRelease,
-    updateModalOpen,
-    lastCheckMessage,
+    swSupported, swReady, pendingRelease, justUpdatedRelease,
+    updateModalOpen, lastCheckMessage,
     openUpdateModal: () => setUpdateModalOpen(true),
     closeUpdateModal: () => setUpdateModalOpen(false),
-    applyPendingUpdate,
-    dismissUpdateLater,
-    checkForUpdates,
-    simulateNewVersion,
+    dismissJustUpdated, applyPendingUpdate, dismissUpdateLater,
+    checkForUpdates, simulateNewVersion,
   };
 }

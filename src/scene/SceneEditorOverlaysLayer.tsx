@@ -59,6 +59,7 @@ export function SceneEditorOverlaysLayer({
           activeTool={ui.activeTool}
           subMode={ui.subMode}
           materialDockOpen={ui.materialDockOpen}
+          segmentsStripOpen={ui.segmentsStripOpen}
           subTarget={state.subTarget}
           subValues={state.subValues}
           numericStripOpen={ui.numericStripOpen}
@@ -108,6 +109,10 @@ export function SceneEditorOverlaysLayer({
           onMergeNearest={state.mergeWithNearestVertex}
           onCancelMerge={state.cancelVertexMerge}
           onSubdivide={state.subdivideSelectedObject}
+          onToggleSegments={ui.toggleSegmentsStrip}
+          onPreviewSegments={state.previewObjectSegments}
+          onCommitSegments={state.commitObjectSegments}
+          onCloseSegments={() => ui.setSegmentsStripOpen(false)}
           onStartCut={() => { ui.resetTool(); state.startCutMode(); }}
           onSetCutTool={state.setCutPlaneTool}
           onApplyCut={() => { ui.resetTool(); state.applyCutPlane(); }}

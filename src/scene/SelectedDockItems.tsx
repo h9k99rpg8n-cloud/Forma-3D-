@@ -1,4 +1,4 @@
-import {ArrowLeft, Copy, FlipHorizontal2, Grid2x2Plus, LockOpen, Palette, Scissors, Trash2} from 'lucide-react';
+import {ArrowLeft, CircleDashed, Copy, FlipHorizontal2, Grid2x2Plus, LockOpen, Palette, Scissors, Trash2} from 'lucide-react';
 import {SceneObjectRecord, SelectionSubMode, SubElementTarget, TransformToolMode} from '../types/forma';
 import {CutDockItems} from './CutDockItems';
 import {isDelkaKind} from './delkaCatalog';
@@ -8,6 +8,7 @@ import {LightDockExtraItems} from './LightDockExtraItems';
 import {MaterialDockItems} from './MaterialDockItems';
 import {MirrorDockControls, MirrorDockItems} from './MirrorDockItems';
 import {PrimitiveIcon} from './PrimitiveIcon';
+import {isSegmentablePrimitiveKind} from './primitiveSegments';
 import {SubModeDockItems} from './SubModeDockItems';
 import {isTextKind} from './textCatalog';
 import {TextDockItems} from './TextDockItems';
@@ -22,6 +23,7 @@ export function SelectedDockItems(props: {
   subMode: SelectionSubMode;
   subTarget: SubElementTarget | null;
   materialDockOpen: boolean;
+  segmentsStripOpen: boolean;
   extrudeActive: boolean;
   mergeActive: boolean;
   cutSession: CutModeSession | null;
@@ -36,6 +38,7 @@ export function SelectedDockItems(props: {
   onStartExtrude: () => void;
   onStartMerge: () => void;
   onSubdivide: () => void;
+  onToggleSegments: () => void;
   onStartCut: () => void;
   onSetCutTool: (tool: 'move' | 'rotate') => void;
   onApplyCut: () => void;
@@ -57,9 +60,9 @@ export function SelectedDockItems(props: {
 }) {
   const {
     selectedObject, isLocked, activePanel, activeTool, subMode, subTarget,
-    materialDockOpen, extrudeActive, mergeActive, cutSession, mirror, dockButtonBase,
+    materialDockOpen, segmentsStripOpen, extrudeActive, mergeActive, cutSession, mirror, dockButtonBase,
     onDeselect, onUnlockObject, onDuplicateObject, onRequestDeleteObject,
-    onSelectSubMode, onSelectTransformGroup, onStartExtrude, onStartMerge, onSubdivide,
+    onSelectSubMode, onSelectTransformGroup, onStartExtrude, onStartMerge, onSubdivide, onToggleSegments,
     onStartCut, onSetCutTool, onApplyCut, onCancelCut,
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
     onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp,
@@ -140,6 +143,7 @@ export function SelectedDockItems(props: {
     : true;
   const lockedCls = isLocked ? 'opacity-35 cursor-not-allowed' : '';
   const mirrorOn = Boolean(selectedObject.mirrorEnabled);
+  const canEditSegments = !isLight && isSegmentablePrimitiveKind(selectedObject.kind);
 
   return (
     <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">
@@ -162,6 +166,20 @@ export function SelectedDockItems(props: {
 
       {!isLight && (
         <>
+          {canEditSegments && (
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={onToggleSegments}
+              aria-label="Segmentos"
+              aria-pressed={segmentsStripOpen}
+              className={`${dockButtonBase} ${lockedCls} ${segmentsStripOpen ? 'bg-teal-500/20 text-teal-300' : 'text-white hover:bg-white/8'}`}
+            >
+              <CircleDashed className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+              <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Segmentos</span>
+            </button>
+          )}
+
           <button type="button" disabled={isLocked} onClick={onSubdivide} aria-label="Subdividir malla" className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}>
             <Grid2x2Plus className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Subdividir</span>

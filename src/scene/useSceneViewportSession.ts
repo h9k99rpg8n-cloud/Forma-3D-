@@ -136,8 +136,8 @@ export function useSceneViewportSession(params: {
     document.body.style.overscrollBehavior = 'none';
 
     const preventGestureZoom = (e: Event) => e.preventDefault();
-    document.addEventListener('gesturestart', preventGestureZoom);
-    document.addEventListener('gesturechange', preventGestureZoom);
+    document.addEventListener('gesturestart', preventGestureZoom, {passive: false});
+    document.addEventListener('gesturechange', preventGestureZoom, {passive: false});
 
     return () => {
       document.removeEventListener('gesturestart', preventGestureZoom);

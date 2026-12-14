@@ -21,6 +21,7 @@ export type HistoryActionType =
   | 'sub_extrude'
   | 'sub_merge'
   | 'subdivide'
+  | 'segments'
   | 'cut'
   | 'mirror_on'
   | 'mirror_line'
@@ -139,6 +140,7 @@ export function buildHistoryLabel(
     case 'sub_extrude': return `Extruir ${objectName}`;
     case 'sub_merge': return `Fusionar ${objectName}`;
     case 'subdivide': return `Subdividir ${objectName}`;
+    case 'segments': return `Segmentos de ${objectName}`;
     case 'cut': return `Cortar ${objectName}`;
     case 'mirror_on': return `Activar espejo en ${objectName}`;
     case 'mirror_line': return `Mover línea de espejo en ${objectName}`;

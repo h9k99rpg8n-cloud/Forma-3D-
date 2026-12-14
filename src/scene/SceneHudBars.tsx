@@ -13,6 +13,8 @@ import {InlineTransformStrip, TransformStripTarget} from './InlineTransformStrip
 import {VertexMergePositionMode} from './meshVertexMerge';
 import {MirrorDockControls} from './MirrorDockItems';
 import {ModelingActionStrip} from './ModelingActionStrip';
+import {isSegmentablePrimitiveKind} from './primitiveSegments';
+import {SegmentsStripControl} from './SegmentsStripControl';
 import {CutModeSession, ExtrudeSession, VertexMergeSession} from './useSceneModelingActions';
 import {SubStripValues} from './useSubElementState';
 
@@ -30,6 +32,7 @@ export function SceneBottomHud(props: {
   activeTool: TransformToolMode;
   subMode: SelectionSubMode;
   materialDockOpen: boolean;
+  segmentsStripOpen: boolean;
   subTarget: SubElementTarget | null;
   subValues: SubStripValues | null;
   numericStripOpen: boolean;
@@ -72,6 +75,10 @@ export function SceneBottomHud(props: {
   onMergeNearest: () => void;
   onCancelMerge: () => void;
   onSubdivide: () => void;
+  onToggleSegments: () => void;
+  onPreviewSegments: (objectId: string, segments: number) => void;
+  onCommitSegments: (objectId: string, segments: number) => void;
+  onCloseSegments: () => void;
   onStartCut: () => void;
   onSetCutTool: (tool: 'move' | 'rotate') => void;
   onApplyCut: () => void;
@@ -100,7 +107,7 @@ export function SceneBottomHud(props: {
   const {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount, openedGroup, activePanel, activeTool, subMode,
-    materialDockOpen, subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
+    materialDockOpen, segmentsStripOpen, subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
     skyPreset, extrudeSession, mergeSession, cutSession, mirror, modelingNotice,
   } = props;
 
@@ -113,6 +120,12 @@ export function SceneBottomHud(props: {
     !selectedLocked && !multiSelectMode && stripMode !== null && numericStripOpen &&
     activePanel === null && !extrudeSession && !mergeSession && !cutSession && !mirror.session &&
     (subMode === 'object' || (subTarget !== null && subValues !== null));
+
+  const canShowSegmentsStrip =
+    Boolean(selectedObject && targetVisible && isSegmentablePrimitiveKind(selectedObject.kind)) &&
+    !selectedLocked && !multiSelectMode && segmentsStripOpen &&
+    activePanel === null && subMode === 'object' && !materialDockOpen &&
+    !extrudeSession && !mergeSession && !cutSession && !mirror.session;
 
   const subHint =
     selectedObject && targetVisible && !selectedLocked && subMode !== 'object' &&
@@ -150,6 +163,17 @@ export function SceneBottomHud(props: {
         </div>
       )}
 
+      {canShowSegmentsStrip && selectedObject && (
+        <div className="w-full flex justify-center">
+          <SegmentsStripControl
+            selectedObject={selectedObject}
+            onPreviewSegments={props.onPreviewSegments}
+            onCommitSegments={props.onCommitSegments}
+            onClose={props.onCloseSegments}
+          />
+        </div>
+      )}
+
       <ModelingActionStrip
         extrudeSession={extrudeSession} mergeSession={mergeSession} cutSession={cutSession}
         mirrorSession={mirror.session} activeMirrorName={activeMirrorName}
@@ -181,7 +205,7 @@ export function SceneBottomHud(props: {
         </div>
       )}
 
-      {!canShowStrip && subHint && !modelingNotice && (
+      {!canShowStrip && !canShowSegmentsStrip && subHint && !modelingNotice && (
         <div className="w-full flex justify-center">
           <div className="px-3 py-1 rounded-full bg-[#141821]/82 border border-amber-400/35 text-[11px] font-medium text-amber-200 shadow-lg animate-forma-fade">
             {subHint}
@@ -203,7 +227,8 @@ export function SceneBottomHud(props: {
             selectedGroupChildCount={selectedGroupChildCount} selectedLocked={selectedLocked}
             multiSelectMode={multiSelectMode} multiSelectedCount={multiSelectedCount}
             activePanel={activePanel} activeTool={activeTool} subMode={subMode} subTarget={subTarget}
-            materialDockOpen={materialDockOpen} extrudeActive={Boolean(extrudeSession)}
+            materialDockOpen={materialDockOpen} segmentsStripOpen={segmentsStripOpen}
+            extrudeActive={Boolean(extrudeSession)}
             mergeActive={Boolean(mergeSession)} cutSession={cutSession} mirror={mirror} skyPreset={skyPreset}
             onOpenAdd={props.onOpenAdd} onOpenMedios={props.onOpenMedios} onAddText3d={props.onAddText3d}
             onEnterMultiSelect={props.onEnterMultiSelect} onCreateGroupFromMulti={props.onCreateGroupFromMulti}
@@ -213,6 +238,7 @@ export function SceneBottomHud(props: {
             onRequestDeleteNode={props.onRequestDeleteNode} onOpenGroup={props.onOpenGroup}
             onSelectSubMode={props.onSelectSubMode} onSelectTransformGroup={props.onSelectTransformGroup}
             onStartExtrude={props.onStartExtrude} onStartMerge={props.onStartMerge} onSubdivide={props.onSubdivide}
+            onToggleSegments={props.onToggleSegments}
             onStartCut={props.onStartCut} onSetCutTool={props.onSetCutTool} onApplyCut={props.onApplyCut}
             onCancelCut={props.onCancelCut} onOpenMaterial={props.onOpenMaterial} onExitMaterial={props.onExitMaterial}
             onOpenMaterialPresets={props.onOpenMaterialPresets} onOpenMaterialColor={props.onOpenMaterialColor}

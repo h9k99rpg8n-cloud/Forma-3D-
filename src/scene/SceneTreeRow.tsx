@@ -1,23 +1,9 @@
 import {
-  Boxes,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Eye,
-  EyeOff,
-  Folder,
-  FolderInput,
-  FolderOpen,
-  FolderPlus,
-  Lock,
-  LockOpen,
-  MoreVertical,
-  Pencil,
-  Trash2,
-  X,
+  Boxes, Check, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Folder,
+  FolderInput, FolderOpen, FolderPlus, GripVertical, Lock, LockOpen,
+  MoreVertical, Pencil, Trash2, X,
 } from 'lucide-react';
-import {FormEvent, useEffect, useRef, useState} from 'react';
+import {FormEvent, PointerEvent as ReactPointerEvent, useEffect, useRef, useState} from 'react';
 import {SceneObjectKind} from '../types/forma';
 import {PrimitiveIcon} from './PrimitiveIcon';
 
@@ -31,6 +17,8 @@ interface SceneTreeRowProps {
   swatchHex?: string;
   selected: boolean;
   isOpenedGroup?: boolean;
+  isDropTarget?: boolean;
+  isBeingDragged?: boolean;
   effectiveVisible: boolean;
   effectiveLocked: boolean;
   ownVisible: boolean;
@@ -46,6 +34,7 @@ interface SceneTreeRowProps {
   onToggleCollapse?: () => void;
   onOpenGroup?: () => void;
   onCreateSubfolder?: () => void;
+  onStartObjectDrag?: (e: ReactPointerEvent<HTMLElement>) => void;
   onStartEdit: () => void;
   onCommitRename: (nextName: string) => void;
   onCancelEdit: () => void;
@@ -59,11 +48,11 @@ interface SceneTreeRowProps {
 
 export function SceneTreeRow(props: SceneTreeRowProps) {
   const {
-    nodeType, name, subtitle, depth, kind, swatchHex, selected, isOpenedGroup,
-    effectiveVisible, effectiveLocked, ownVisible, ownLocked, collapsed, hasChildren,
-    editing, menuOpen, multiSelectMode, multiChecked,
+    nodeType, nodeId, name, subtitle, depth, kind, swatchHex, selected, isOpenedGroup,
+    isDropTarget, isBeingDragged, effectiveVisible, effectiveLocked, ownVisible, ownLocked,
+    collapsed, hasChildren, editing, menuOpen, multiSelectMode, multiChecked,
     onToggleMultiCheck, onSelect, onToggleCollapse, onOpenGroup, onCreateSubfolder,
-    onStartEdit, onCommitRename, onCancelEdit, onToggleMenu,
+    onStartObjectDrag, onStartEdit, onCommitRename, onCancelEdit, onToggleMenu,
     onDuplicate, onRequestMove, onRequestDelete, onToggleVisibility, onToggleLock,
   } = props;
 
@@ -87,21 +76,30 @@ export function SceneTreeRow(props: SceneTreeRowProps) {
     onCommitRename(cleaned);
   };
 
-  const containerState =
-    selected && effectiveVisible
-      ? 'bg-[#1D273B] border-orange-400/80 shadow-md'
-      : !effectiveVisible
-        ? 'bg-[#12161F] border-white/8 opacity-55'
-        : nodeType === 'folder'
-          ? 'bg-[#161C28] border-amber-400/20 hover:border-amber-400/40'
-          : nodeType === 'group'
-            ? 'bg-[#161F2D] border-sky-400/25 hover:border-sky-400/45'
-            : 'bg-[#181E2B] border-white/10 hover:border-white/20';
+  const containerState = isDropTarget
+    ? 'bg-amber-500/20 border-amber-400 ring-2 ring-amber-400/70'
+    : isBeingDragged
+      ? 'bg-[#1D273B]/60 border-dashed border-amber-400/60 opacity-50'
+      : selected && effectiveVisible
+        ? 'bg-[#1D273B] border-orange-400/80 shadow-md'
+        : !effectiveVisible
+          ? 'bg-[#12161F] border-white/8 opacity-55'
+          : nodeType === 'folder'
+            ? 'bg-[#161C28] border-amber-400/20 hover:border-amber-400/40'
+            : nodeType === 'group'
+              ? 'bg-[#161F2D] border-sky-400/25 hover:border-sky-400/45'
+              : 'bg-[#181E2B] border-white/10 hover:border-white/20';
 
   const padLeft = Math.min(4, depth) * 14;
+  const showDragHandle = selected && nodeType === 'object' && !editing && !multiSelectMode && !menuOpen;
 
   return (
-    <div style={{marginLeft: `${padLeft}px`}} className={`rounded-2xl border p-2 transition-colors ${containerState}`}>
+    <div
+      data-folder-drop-id={nodeType === 'folder' ? nodeId : undefined}
+      data-folder-drop-name={nodeType === 'folder' ? name : undefined}
+      style={{marginLeft: `${padLeft}px`}}
+      className={`rounded-2xl border p-2 transition-colors ${containerState}`}
+    >
       {editing ? (
         <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
           <input
@@ -159,7 +157,7 @@ export function SceneTreeRow(props: SceneTreeRowProps) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <p className="text-sm font-semibold text-[#F3F4F6] truncate">{name}</p>
+                  <p className="text-base font-semibold text-[#F3F4F6] truncate leading-tight">{name}</p>
                   {effectiveLocked && (
                     <span className="shrink-0 inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
                       <Lock className="w-2.5 h-2.5" aria-hidden="true" />
@@ -175,7 +173,7 @@ export function SceneTreeRow(props: SceneTreeRowProps) {
                   {swatchHex && (
                     <span className="w-2 h-2 rounded-full border border-white/30 shrink-0" style={{backgroundColor: swatchHex}} />
                   )}
-                  <span className="truncate">{subtitle}</span>
+                  <span className="truncate">{isDropTarget ? 'Soltar aquí dentro' : subtitle}</span>
                 </p>
               </div>
             </button>
@@ -217,11 +215,29 @@ export function SceneTreeRow(props: SceneTreeRowProps) {
             </button>
           </div>
 
+          {showDragHandle && onStartObjectDrag && (
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={`Arrastrar ${name} con el dedo a una carpeta`}
+              onPointerDown={onStartObjectDrag}
+              className="mt-2 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 text-amber-200 flex items-center justify-between gap-2 touch-none select-none cursor-grab active:cursor-grabbing"
+            >
+              <span className="flex items-center gap-2 text-base font-medium leading-tight">
+                <FolderInput className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>Arrastrar a una carpeta</span>
+              </span>
+              <GripVertical className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+            </div>
+          )}
+
           {menuOpen && (
             <div className="mt-2 pt-2 border-t border-white/10 flex flex-wrap gap-1.5">
               <ActionChip icon={Pencil} label="Renombrar" onClick={onStartEdit} />
               <ActionChip icon={Copy} label="Duplicar" onClick={onDuplicate} />
-              <ActionChip icon={FolderInput} label="Mover a…" onClick={onRequestMove} />
+              {nodeType !== 'object' && (
+                <ActionChip icon={FolderInput} label="Mover a…" onClick={onRequestMove} />
+              )}
               {nodeType === 'folder' && onCreateSubfolder && (
                 <ActionChip icon={FolderPlus} label="Subcarpeta" onClick={onCreateSubfolder} />
               )}
@@ -238,27 +254,21 @@ export function SceneTreeRow(props: SceneTreeRowProps) {
 }
 
 function ActionChip({
-  icon: Icon,
-  label,
-  danger = false,
-  onClick,
+  icon: Icon, label, danger = false, onClick,
 }: {
-  icon: typeof Pencil;
-  label: string;
-  danger?: boolean;
-  onClick: () => void;
+  icon: typeof Pencil; label: string; danger?: boolean; onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer ${
+      className={`min-h-[38px] px-3 rounded-lg border text-base font-medium flex items-center gap-1.5 cursor-pointer ${
         danger
           ? 'bg-rose-500/12 border-rose-400/30 text-rose-300 hover:bg-rose-500/20'
           : 'bg-[#0F131D] border-white/10 text-[#E5E7EB] hover:bg-white/10'
       }`}
     >
-      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+      <Icon className="w-4 h-4" aria-hidden="true" />
       <span>{label}</span>
     </button>
   );

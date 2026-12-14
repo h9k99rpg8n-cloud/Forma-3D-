@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.4.7';
+const APP_VERSION = packageJson.version?.trim() || '0.5';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: cierre de la era Herramientas útiles con Espejo en tiempo real y mantenimiento integral.`,
+      summary: `Forma-3D ${version}: primera entrega de la era Content Update con Segmentos, Jerarquía por arrastre y web app pulida.`,
       highlights: [
-        'Nueva herramienta Espejo en modelado: coloca y orienta la línea del espejo en la escena, confirma con Aceptar y refleja al instante cada cambio de Mover, Rotar, Escalar, Cara, Arista, Vértice, Extruir y Fusionar.',
-        'Personalización avanzada de la línea del espejo en Ajustes > Accesibilidad > Personalización (color, opacidad, estilo continuo o discontinuo, grosor y plano guía).',
-        'Mantenimiento general de cierre de era: corrección de rotación en Safari iOS 27, optimización de mallas e historial Deshacer/Rehacer y guardado completo del estado de Espejo en cada proyecto.',
+        'Segmentos en Esfera, Cilindro, Cono y Toroide (de 3 a 64): ajusta la suavidad en vivo, duplica, guarda y deshaz cada cambio.',
+        'Jerarquía mejorada en Escena: toca un objeto y arrástralo directo con el dedo hacia cualquier carpeta para organizarlo.',
+        'Web app real para iPhone 11 y Safari 27: menús estables a 16 px sin zoom accidental, mejor teclado y actualización fiable sin bucles.',
       ],
     },
     null,
@@ -128,6 +128,7 @@ export default defineConfig(() => {
           importScripts: ['/sw-version.js', '/sw-static-routing.js'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
+          clientsClaim: true,
           navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/, /^\/sw-version\.js/],
           runtimeCaching: [
             {

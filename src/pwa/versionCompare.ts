@@ -1,4 +1,8 @@
+import {UpdateReleaseInfo} from '../types/forma';
+
 const APPLIED_VERSION_KEY = 'forma3d_applied_update_version';
+const PENDING_JUST_UPDATED_KEY = 'forma3d_pending_just_updated_v1';
+const LAST_RUNNING_VERSION_KEY = 'forma3d_last_running_version_v1';
 
 function parseVersionParts(raw: string): number[] {
   const cleaned = raw.trim().replace(/^v/i, '').split(/[+-]/)[0] ?? '';
@@ -59,6 +63,76 @@ export function clearAppliedVersionMarkIfCurrent(currentVersion: string): void {
   }
 }
 
+export function savePendingJustUpdatedRelease(release: UpdateReleaseInfo): void {
+  if (release.isSimulated) return;
+  try {
+    window.localStorage.setItem(PENDING_JUST_UPDATED_KEY, JSON.stringify(release));
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+export function consumeJustUpdatedRelease(
+  currentVersion: string
+): UpdateReleaseInfo | null {
+  try {
+    const lastRunning = window.localStorage.getItem(LAST_RUNNING_VERSION_KEY);
+    const rawPending = window.localStorage.getItem(PENDING_JUST_UPDATED_KEY);
+    window.localStorage.setItem(LAST_RUNNING_VERSION_KEY, currentVersion);
+
+    if (rawPending) {
+      const parsed = JSON.parse(rawPending) as Partial<UpdateReleaseInfo>;
+      if (
+        typeof parsed?.version === 'string' &&
+        compareVersions(currentVersion, parsed.version) >= 0
+      ) {
+        window.localStorage.removeItem(PENDING_JUST_UPDATED_KEY);
+        if (lastRunning === currentVersion) {
+          return null;
+        }
+        return {
+          version: currentVersion,
+          summary:
+            typeof parsed.summary === 'string' && parsed.summary.trim()
+              ? parsed.summary.trim()
+              : `Forma-3D se actualizó correctamente a la versión ${currentVersion}.`,
+          highlights: Array.isArray(parsed.highlights)
+            ? parsed.highlights.filter(
+                (item): item is string =>
+                  typeof item === 'string' && item.trim().length > 0
+              )
+            : [],
+          isSimulated: false,
+        };
+      }
+      if (
+        typeof parsed?.version === 'string' &&
+        compareVersions(currentVersion, parsed.version) < 0
+      ) {
+        // Pending release belongs to an upcoming reload; leave intact if needed
+        return null;
+      }
+      window.localStorage.removeItem(PENDING_JUST_UPDATED_KEY);
+    }
+
+    if (lastRunning && isStrictlyNewerVersion(currentVersion, lastRunning)) {
+      return {
+        version: currentVersion,
+        summary: `Forma-3D se actualizó correctamente a la versión ${currentVersion}.`,
+        highlights: [
+          'Tus proyectos locales en IndexedDB permanecen intactos.',
+          'La caché sin conexión ya trabaja con esta versión.',
+        ],
+        isSimulated: false,
+      };
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function queryWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {
     let settled = false;
@@ -67,7 +141,7 @@ export function queryWorkerVersion(worker: ServiceWorker): Promise<string | null
         settled = true;
         resolve(null);
       }
-    }, 650);
+    }, 1200);
 
     try {
       const channel = new MessageChannel();
@@ -86,6 +160,41 @@ export function queryWorkerVersion(worker: ServiceWorker): Promise<string | null
         resolve(null);
       }
     }
+  });
+}
+
+export function waitForInstalledWorker(
+  reg: ServiceWorkerRegistration,
+  timeoutMs = 10000
+): Promise<ServiceWorker | null> {
+  if (reg.waiting) return Promise.resolve(reg.waiting);
+  const installing = reg.installing;
+  if (!installing) return Promise.resolve(null);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (worker: ServiceWorker | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      installing.removeEventListener('statechange', onStateChange);
+      resolve(worker);
+    };
+
+    const onStateChange = () => {
+      if (installing.state === 'installed') {
+        finish(reg.waiting ?? installing);
+      } else if (installing.state === 'redundant' || installing.state === 'activated') {
+        finish(reg.waiting ?? null);
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      finish(reg.waiting ?? null);
+    }, timeoutMs);
+
+    installing.addEventListener('statechange', onStateChange);
+    onStateChange();
   });
 }
 
@@ -132,4 +241,35 @@ export async function fetchServerReleaseMeta(): Promise<ServerReleaseMeta | null
 export async function fetchServerVersion(): Promise<string | null> {
   const meta = await fetchServerReleaseMeta();
   return meta?.version ?? null;
+}
+
+export function buildReleaseInfo(
+  version: string,
+  meta?: ServerReleaseMeta | null
+): UpdateReleaseInfo {
+  return {
+    version,
+    summary: meta?.summary ?? `La versión ${version} está lista para aplicarse.`,
+    highlights:
+      meta?.highlights && meta.highlights.length > 0
+        ? meta.highlights
+        : [
+            'Tus proyectos locales en IndexedDB permanecen intactos.',
+            'La caché sin conexión se renovará al reiniciar.',
+          ],
+    isSimulated: false,
+  };
+}
+
+export function buildSimulatedReleaseInfo(): UpdateReleaseInfo {
+  return {
+    version: '0.5.1 (simulación)',
+    summary: 'Simulación de descarga completa en segundo plano sin recarga automática.',
+    highlights: [
+      'Comprueba que la app esperó tu confirmación antes de actualizar.',
+      'Todos tus proyectos locales siguen intactos.',
+      'Al confirmar, se cierra el aviso sin borrar datos.',
+    ],
+    isSimulated: true,
+  };
 }

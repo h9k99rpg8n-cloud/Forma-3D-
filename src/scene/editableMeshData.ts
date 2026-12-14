@@ -1,4 +1,9 @@
 import {EditableMeshData, PrimitiveKind, SubElementTarget} from '../types/forma';
+import {
+  clampPrimitiveSegments,
+  computeSphereHeightSegments,
+  computeTorusMinorSegments,
+} from './primitiveSegments';
 
 function createCubeMeshData(): EditableMeshData {
   const h = 0.7;
@@ -161,22 +166,26 @@ function createTorusMeshData(
   return {vertices, faces};
 }
 
-export function createDefaultEditableMesh(kind: PrimitiveKind): EditableMeshData {
+export function createDefaultEditableMesh(
+  kind: PrimitiveKind,
+  segments?: number
+): EditableMeshData {
+  const seg = clampPrimitiveSegments(segments, kind);
   switch (kind) {
     case 'cube':
       return createCubeMeshData();
     case 'plane':
       return createPlaneMeshData();
     case 'cylinder':
-      return createCylinderMeshData();
+      return createCylinderMeshData(seg);
     case 'uv_sphere':
-      return createUvSphereMeshData();
+      return createUvSphereMeshData(0.75, seg, computeSphereHeightSegments(seg));
     case 'capsule':
       return createCapsuleMeshData();
     case 'cone':
-      return createConeMeshData();
+      return createConeMeshData(seg);
     case 'torus':
-      return createTorusMeshData();
+      return createTorusMeshData(0.62, 0.24, seg, computeTorusMinorSegments(seg));
   }
 }
 

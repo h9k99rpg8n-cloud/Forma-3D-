@@ -9,7 +9,7 @@ interface LearnScreenProps {
 const GUIDE_ITEMS = [
   {
     title: 'Escena, Carpetas y Grupos',
-    detail: 'Ajusta el tamaño de Escena, organiza en carpetas anidadas, agrupa varios objetos con Multiselección y bloquea, duplica o elimina cualquier elemento.',
+    detail: 'Organiza en carpetas anidadas (arrastra un objeto seleccionado con el dedo hacia una carpeta), agrupa varios objetos con Multiselección y bloquea, duplica o elimina cualquier elemento.',
   },
   {
     title: 'Medios: Delka 2D y Delka 3D',
@@ -24,8 +24,8 @@ const GUIDE_ITEMS = [
     detail: 'Arrastra con 1 dedo para orbitar, pellizca para acercar/alejar y usa 2 dedos para desplazar la vista.',
   },
   {
-    title: 'Modelado, Subdivisión y Espejo',
-    detail: 'Al seleccionar una malla puedes subdividir, cortar con el plano personalizable, activar Espejo para reflejar en vivo todo lo que modeles, o editar vértices, aristas y caras (extruir y fusionar).',
+    title: 'Modelado, Segmentos y Espejo',
+    detail: 'Ajusta Segmentos (3 a 64) en esfera, cilindro, cono o toroide, subdivide, corta con el plano personalizable, activa Espejo o edita vértices, aristas y caras (extruir y fusionar).',
   },
   {
     title: 'Luces y Materiales',

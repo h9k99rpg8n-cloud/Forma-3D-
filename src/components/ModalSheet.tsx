@@ -1,5 +1,5 @@
 import {X} from 'lucide-react';
-import {ReactNode, useEffect} from 'react';
+import {ReactNode, useEffect, useState} from 'react';
 
 interface ModalSheetProps {
   open: boolean;
@@ -16,6 +16,8 @@ export function ModalSheet({
   onClose,
   children,
 }: ModalSheetProps) {
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+
   useEffect(() => {
     if (!open) return;
 
@@ -38,13 +40,20 @@ export function ModalSheet({
     document.body.style.width = '100%';
     document.body.style.overflow = 'hidden';
 
+    const syncViewport = () => {
+      setViewportHeight(window.visualViewport?.height ?? window.innerHeight);
+    };
+    syncViewport();
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
+    window.visualViewport?.addEventListener('resize', syncViewport);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
       document.documentElement.style.overflow = prevStyles.htmlOverflow;
       document.body.style.position = prevStyles.position;
       document.body.style.top = prevStyles.top;
@@ -57,6 +66,10 @@ export function ModalSheet({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const sheetMaxHeight = viewportHeight
+    ? `calc(${Math.round(viewportHeight)}px - env(safe-area-inset-top, 0px) - 0.75rem)`
+    : 'calc(100dvh - env(safe-area-inset-top, 0px) - 0.75rem)';
 
   return (
     <div
@@ -72,8 +85,11 @@ export function ModalSheet({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#141925] border border-white/12 p-5 sm:p-6 shadow-2xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] overflow-y-auto overscroll-contain touch-pan-y animate-forma-sheet"
-        style={{paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))'}}
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#141925] border border-white/12 p-5 sm:p-6 shadow-2xl overflow-y-auto overscroll-contain touch-pan-y animate-forma-sheet"
+        style={{
+          maxHeight: sheetMaxHeight,
+          paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-4 sm:hidden" />

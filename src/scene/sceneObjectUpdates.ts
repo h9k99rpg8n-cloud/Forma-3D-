@@ -15,6 +15,7 @@ import {
   getDefaultSpawnRotation,
   getDefaultSpawnScale,
 } from './primitiveCatalog';
+import {getDefaultPrimitiveSegments, isSegmentablePrimitiveKind} from './primitiveSegments';
 import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
 import {
@@ -51,6 +52,9 @@ export function buildNewPrimitiveRecord(
     color: DEFAULT_OBJECT_COLOR,
     visible: true,
     createdAt: Date.now(),
+    segments: isSegmentablePrimitiveKind(kind)
+      ? getDefaultPrimitiveSegments(kind)
+      : undefined,
   };
 }
 
@@ -176,7 +180,8 @@ export function mergeLiveObjectState(
   liveColor: {id: string; color: string} | null,
   liveLightProps: {id: string; patch: LightPropsPatch} | null = null,
   liveSurfaceProps: {id: string; patch: MaterialSurfacePatch} | null = null,
-  liveTextProps: {id: string; patch: TextPropsPatch} | null = null
+  liveTextProps: {id: string; patch: TextPropsPatch} | null = null,
+  liveSegments: {id: string; segments: number} | null = null
 ): SceneObjectRecord | null {
   if (!selectedObjectId) return null;
   const base = objects.find((item) => item.id === selectedObjectId) ?? null;
@@ -202,6 +207,9 @@ export function mergeLiveObjectState(
   }
   if (liveTextProps && liveTextProps.id === base.id) {
     merged = {...merged, ...liveTextProps.patch};
+  }
+  if (liveSegments && liveSegments.id === base.id) {
+    merged = {...merged, segments: liveSegments.segments};
   }
   return merged;
 }

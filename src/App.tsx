@@ -68,6 +68,16 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
+    const preventGestureZoom = (e: Event) => e.preventDefault();
+    document.addEventListener('gesturestart', preventGestureZoom, {passive: false});
+    document.addEventListener('gesturechange', preventGestureZoom, {passive: false});
+    return () => {
+      document.removeEventListener('gesturestart', preventGestureZoom);
+      document.removeEventListener('gesturechange', preventGestureZoom);
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     loadAllProjects()
       .then((list) => { if (active) setProjects(list); })
@@ -266,6 +276,7 @@ export default function App() {
       <RenameProjectModal project={renameTarget} onClose={() => setRenameTarget(null)} onConfirm={handleRenameConfirm} />
       <DeleteConfirmModal project={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirmDelete={handleConfirmDelete} />
       <UpdateDetailsModal release={updater.pendingRelease} open={updater.updateModalOpen} onUpdateNow={() => void updater.applyPendingUpdate()} onLater={updater.dismissUpdateLater} />
+      <UpdateDetailsModal release={updater.justUpdatedRelease} open={!updater.updateModalOpen && Boolean(updater.justUpdatedRelease)} mode="installed" onUpdateNow={updater.dismissJustUpdated} onLater={updater.dismissJustUpdated} />
     </div>
   );
 }

@@ -150,8 +150,15 @@ export function createPrimitiveMeshPool(
     }
   };
 
-  const attachEditableGeometry = (mesh: THREE.Mesh, kind: PrimitiveKind, meshData?: EditableMeshData) => {
-    const data = meshData ? cloneEditableMeshData(meshData) : createDefaultEditableMesh(kind);
+  const attachEditableGeometry = (
+    mesh: THREE.Mesh,
+    kind: PrimitiveKind,
+    meshData?: EditableMeshData,
+    segments?: number
+  ) => {
+    const data = meshData
+      ? cloneEditableMeshData(meshData)
+      : createDefaultEditableMesh(kind, segments);
     const {geometry, topology} = buildEditableBufferGeometry(three, data);
     activeGeometries.add(geometry);
     mesh.geometry = geometry;
@@ -198,7 +205,7 @@ export function createPrimitiveMeshPool(
     if (isText) attachTextGeometry(mesh, record);
     else {
       mesh.userData.mirrorPlane = record.mirrorEnabled && record.mirrorPlane ? cloneMirrorPlane(record.mirrorPlane) : undefined;
-      attachEditableGeometry(mesh, record.kind as PrimitiveKind, record.meshData);
+      attachEditableGeometry(mesh, record.kind as PrimitiveKind, record.meshData, record.segments);
     }
 
     mesh.castShadow = true;
@@ -238,7 +245,7 @@ export function createPrimitiveMeshPool(
     const kind = record.kind as PrimitiveKind;
     const nextData = record.meshData
       ? cloneEditableMeshData(record.meshData)
-      : createDefaultEditableMesh(kind);
+      : createDefaultEditableMesh(kind, record.segments);
     const currentTopology = mesh.userData.topology as EditableMeshTopology | undefined;
     if (
       currentTopology &&
@@ -251,7 +258,7 @@ export function createPrimitiveMeshPool(
       return;
     }
     const prevGeo = mesh.geometry;
-    attachEditableGeometry(mesh, kind, nextData);
+    attachEditableGeometry(mesh, kind, nextData, record.segments);
     if (prevGeo && activeGeometries.has(prevGeo)) {
       prevGeo.dispose();
       activeGeometries.delete(prevGeo);

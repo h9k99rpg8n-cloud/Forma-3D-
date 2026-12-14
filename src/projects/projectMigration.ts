@@ -2,6 +2,7 @@ import {isDelkaFilterId} from '../scene/delkaCatalog';
 import {sanitizeEditableMeshData} from '../scene/editableMeshData';
 import {isMaterialPresetId} from '../scene/materialPresets';
 import {isMirrorEligibleKind, normalizeMirrorPlane} from '../scene/mirrorCatalog';
+import {sanitizeObjectSegments} from '../scene/primitiveSegments';
 import {sanitizeSkySettings} from '../scene/skyDefaults';
 import {
   MAX_TEXT_DEPTH,
@@ -115,6 +116,7 @@ export function sanitizeSceneObjectRecord(
     visible: typeof raw.visible === 'boolean' ? raw.visible : true,
     locked: typeof raw.locked === 'boolean' ? raw.locked : false,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+    segments: sanitizeObjectSegments(raw.segments, raw.kind as SceneObjectKind),
     meshData: sanitizeEditableMeshData(raw.meshData),
     mirrorEnabled:
       isMirrorEligibleKind(raw.kind as SceneObjectKind) && raw.mirrorEnabled === true
