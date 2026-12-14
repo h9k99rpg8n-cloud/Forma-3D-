@@ -58,7 +58,23 @@ export async function loadDelkaPhotoTexture(params: {
     return null;
   }
 
-  const texture = new three.Texture(img);
+  const natW = img.naturalWidth || img.width || 512;
+  const natH = img.naturalHeight || img.height || 512;
+  const maxDim = 1280;
+  let source: HTMLCanvasElement | HTMLImageElement = img;
+  if (natW > maxDim || natH > maxDim) {
+    const scale = maxDim / Math.max(natW, natH);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(2, Math.round(natW * scale));
+    canvas.height = Math.max(2, Math.round(natH * scale));
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      source = canvas;
+    }
+  }
+
+  const texture = new three.Texture(source);
   texture.colorSpace = three.SRGBColorSpace;
   texture.anisotropy = Math.max(1, Math.min(4, Math.floor(maxAnisotropy)));
   texture.minFilter = three.LinearMipmapLinearFilter;
@@ -67,8 +83,8 @@ export async function loadDelkaPhotoTexture(params: {
   URL.revokeObjectURL(url);
   return {
     texture,
-    width: img.naturalWidth || img.width || 512,
-    height: img.naturalHeight || img.height || 512,
+    width: natW,
+    height: natH,
   };
 }
 

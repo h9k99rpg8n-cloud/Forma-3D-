@@ -9,6 +9,7 @@ import {
   TextPropsPatch,
 } from './textCatalog';
 import {TextSizeFields} from './TextSizeFields';
+import {TextStyleSpacingSection} from './TextStyleSpacingSection';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 export type TextPanelMode = 'text_edit' | 'text_size' | 'text_angle' | null;
@@ -91,8 +92,7 @@ export function TextPropsPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] animate-forma-sheet"
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -102,7 +102,7 @@ export function TextPropsPopover({
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
                   {headerTitle} · {selectedObject.name}
                 </p>
-                <p className="text-sm text-[#9CA3AF] truncate leading-snug">
+                <p className="text-base text-[#9CA3AF] truncate leading-snug">
                   {mode === 'text_edit'
                     ? 'Escribe y mira el cambio al momento'
                     : mode === 'text_size'
@@ -122,9 +122,10 @@ export function TextPropsPopover({
           </div>
 
           {mode === 'text_edit' && (
+            <>
             <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3 space-y-2.5">
               <label className="block space-y-1.5">
-                <span className="text-sm font-medium text-[#D1D5DB]">Contenido</span>
+                <span className="text-base font-medium text-[#D1D5DB]">Contenido</span>
                 <input
                   type="text"
                   enterKeyHint="done"
@@ -157,13 +158,21 @@ export function TextPropsPopover({
                   className="w-full min-h-[46px] px-3 rounded-xl bg-[#0F131D] border border-white/15 text-base font-semibold text-[#F3F4F6] placeholder-[#6B7280] focus:outline-none focus:border-sky-400"
                 />
               </label>
-              <div className="flex items-center justify-between text-xs text-[#9CA3AF]">
+              <div className="flex items-center justify-between text-base text-[#9CA3AF]">
                 <span>Actualización instantánea en escena</span>
                 <span className="font-mono-tabular">
                   {textDraft.length}/{MAX_TEXT_CONTENT_LENGTH}
                 </span>
               </div>
             </div>
+            <TextStyleSpacingSection
+              objectId={objectId}
+              textFontWeight={resolved.textFontWeight}
+              textLetterSpacing={resolved.textLetterSpacing}
+              onPreviewTextProps={onPreviewTextProps}
+              onCommitTextProps={onCommitTextProps}
+            />
+          </>
           )}
 
           {mode === 'text_size' && (

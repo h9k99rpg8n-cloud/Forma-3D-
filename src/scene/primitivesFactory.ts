@@ -1,20 +1,24 @@
 import type * as THREE from 'three';
 import {loadObjectTextureBlob} from '../storage/textureAssetStore';
-import {EditableMeshData, MaterialPresetId, PrimitiveKind, SceneObjectRecord} from '../types/forma';
+import {MaterialPresetId, PrimitiveKind, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
-import {buildEditableBufferGeometry, EditableMeshTopology, syncGeometryPositions} from './editableMeshGeometry';
+import {EditableMeshTopology, syncGeometryPositions} from './editableMeshGeometry';
 import {isMaterialPresetId} from './materialPresets';
-import {createProceduralTexturesForPreset, ProceduralMaterialTextures} from './materialProceduralTextures';
+import {
+  clearProceduralPixelCache,
+  createProceduralTexturesForPreset,
+  ProceduralMaterialTextures,
+} from './materialProceduralTextures';
 import {
   applyPresetToMeshMaterial,
   applySurfacePropsToMeshMaterial,
-  loadTextureImageFromBlob,
+  loadDownscaledTextureSource,
   MeshSurfacePropsPatch,
 } from './primitiveMaterialHelpers';
+import {attachEditableGeometryToMesh, attachTextGeometryToMesh} from './primitiveTextAttach';
 import {cloneMirrorPlane} from './mirrorCatalog';
 import {refreshMeshMirrorSymmetry} from './mirrorGeometry';
-import {isTextKind, resolveTextProps} from './textCatalog';
-import {buildText3dGeometry} from './textGeometryBuilder';
+import {isTextKind} from './textCatalog';
 import {normalizeHexColor} from './transformMath';
 
 export interface PrimitiveMeshPool {
@@ -24,6 +28,7 @@ export interface PrimitiveMeshPool {
   setMeshMaterialPreset: (mesh: THREE.Mesh, presetId: MaterialPresetId | undefined) => void;
   setMeshTexture: (mesh: THREE.Mesh, textureAssetId: string | undefined) => Promise<void>;
   updateMeshGeometry: (mesh: THREE.Mesh, record: SceneObjectRecord) => void;
+  pruneUnusedPresets: () => void;
   disposeMesh: (mesh: THREE.Mesh) => void;
   dispose: () => void;
 }
@@ -56,6 +61,21 @@ export function createPrimitiveMeshPool(
     return cached;
   };
 
+  const pruneUnusedPresets = () => {
+    if (presetTexturesCache.size === 0) return;
+    const used = new Set<MaterialPresetId>();
+    activeMaterials.forEach((mat) => {
+      const id = mat.userData?.materialPreset as MaterialPresetId | undefined;
+      if (id && isMaterialPresetId(id)) used.add(id);
+    });
+    for (const [id, pack] of presetTexturesCache.entries()) {
+      if (!used.has(id)) {
+        pack.dispose();
+        presetTexturesCache.delete(id);
+      }
+    }
+  };
+
   const disposeMaterialTexture = (mat: THREE.MeshPhysicalMaterial | undefined) => {
     if (!mat || !mat.map) return;
     const prev = mat.map;
@@ -86,6 +106,7 @@ export function createPrimitiveMeshPool(
     const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
     if (!mat || poolDisposed) return;
     applyPresetToMeshMaterial({mesh, mat, presetId, activeTextures, getPresetTextures});
+    pruneUnusedPresets();
     onRequestRender?.();
   };
 
@@ -127,9 +148,9 @@ export function createPrimitiveMeshPool(
     }
 
     try {
-      const image = await loadTextureImageFromBlob(loaded.blob);
+      const source = await loadDownscaledTextureSource(loaded.blob, 1024);
       if (poolDisposed || mesh.userData.texLoadToken !== nextToken) return;
-      const tex = new three.Texture(image);
+      const tex = new three.Texture(source);
       tex.colorSpace = three.SRGBColorSpace;
       tex.wrapS = three.ClampToEdgeWrapping;
       tex.wrapT = three.ClampToEdgeWrapping;
@@ -150,43 +171,6 @@ export function createPrimitiveMeshPool(
     }
   };
 
-  const attachEditableGeometry = (
-    mesh: THREE.Mesh,
-    kind: PrimitiveKind,
-    meshData?: EditableMeshData,
-    segments?: number
-  ) => {
-    const data = meshData
-      ? cloneEditableMeshData(meshData)
-      : createDefaultEditableMesh(kind, segments);
-    const {geometry, topology} = buildEditableBufferGeometry(three, data);
-    activeGeometries.add(geometry);
-    mesh.geometry = geometry;
-    mesh.userData.topology = topology;
-    refreshMeshMirrorSymmetry(mesh);
-  };
-
-  const attachTextGeometry = (mesh: THREE.Mesh, record: Partial<SceneObjectRecord>) => {
-    const resolved = resolveTextProps(record);
-    const prevKey = mesh.userData.textGeoKey as string | undefined;
-    const nextKey = `${resolved.textContent}\0${resolved.textSize}\0${resolved.textDepth}\0${resolved.textAngleDeg}`;
-    if (prevKey === nextKey && mesh.geometry) return;
-
-    const prevGeo = mesh.geometry;
-    const geometry = buildText3dGeometry(three, resolved);
-    activeGeometries.add(geometry);
-    mesh.geometry = geometry;
-    mesh.userData.isText = true;
-    mesh.userData.topology = undefined;
-    mesh.userData.textProps = resolved;
-    mesh.userData.textGeoKey = nextKey;
-
-    if (prevGeo && activeGeometries.has(prevGeo)) {
-      prevGeo.dispose();
-      activeGeometries.delete(prevGeo);
-    }
-  };
-
   const createMesh = (record: SceneObjectRecord): THREE.Mesh => {
     const isText = isTextKind(record.kind);
     const baseMat = !isText && record.kind === 'plane'
@@ -202,10 +186,13 @@ export function createPrimitiveMeshPool(
     mesh.name = record.name;
     mesh.userData.objectId = record.id;
     mesh.userData.kind = record.kind;
-    if (isText) attachTextGeometry(mesh, record);
+    if (isText) attachTextGeometryToMesh({three, mesh, record, activeGeometries});
     else {
       mesh.userData.mirrorPlane = record.mirrorEnabled && record.mirrorPlane ? cloneMirrorPlane(record.mirrorPlane) : undefined;
-      attachEditableGeometry(mesh, record.kind as PrimitiveKind, record.meshData, record.segments);
+      attachEditableGeometryToMesh({
+        three, mesh, kind: record.kind as PrimitiveKind, activeGeometries,
+        meshData: record.meshData, segments: record.segments,
+      });
     }
 
     mesh.castShadow = true;
@@ -239,7 +226,7 @@ export function createPrimitiveMeshPool(
 
   const updateMeshGeometry = (mesh: THREE.Mesh, record: SceneObjectRecord) => {
     if (isTextKind(record.kind) || mesh.userData.isText) {
-      attachTextGeometry(mesh, record);
+      attachTextGeometryToMesh({three, mesh, record, activeGeometries});
       return;
     }
     const kind = record.kind as PrimitiveKind;
@@ -258,7 +245,9 @@ export function createPrimitiveMeshPool(
       return;
     }
     const prevGeo = mesh.geometry;
-    attachEditableGeometry(mesh, kind, nextData, record.segments);
+    attachEditableGeometryToMesh({
+      three, mesh, kind, activeGeometries, meshData: nextData, segments: record.segments,
+    });
     if (prevGeo && activeGeometries.has(prevGeo)) {
       prevGeo.dispose();
       activeGeometries.delete(prevGeo);
@@ -279,6 +268,7 @@ export function createPrimitiveMeshPool(
     poolDisposed = true;
     presetTexturesCache.forEach((pack) => pack.dispose());
     presetTexturesCache.clear();
+    clearProceduralPixelCache();
     activeTextures.forEach((tex) => tex.dispose());
     activeTextures.clear();
     activeGeometries.forEach((geo) => geo.dispose());
@@ -290,6 +280,6 @@ export function createPrimitiveMeshPool(
 
   return {
     createMesh, setMeshColor, setMeshSurfaceProps, setMeshMaterialPreset,
-    setMeshTexture, updateMeshGeometry, disposeMesh, dispose,
+    setMeshTexture, updateMeshGeometry, pruneUnusedPresets, disposeMesh, dispose,
   };
 }

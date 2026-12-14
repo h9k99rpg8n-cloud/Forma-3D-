@@ -79,8 +79,11 @@ export function HistoryNoticeToast({message}: {message: string | null}) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none px-3.5 py-1.5 rounded-xl bg-[#141821]/95 border border-white/15 text-xs font-medium text-[#E5E7EB] shadow-lg max-w-[82vw] truncate"
-      style={{top: 'calc(4.15rem + env(safe-area-inset-top, 0px))'}}
+      className="fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none px-3.5 py-1.5 rounded-xl bg-[#141821]/95 border border-white/15 text-base font-medium text-[#E5E7EB] shadow-lg truncate"
+      style={{
+        top: 'calc(4.15rem + env(safe-area-inset-top, 0px))',
+        maxWidth: 'calc(100vw - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))',
+      }}
     >
       {message}
     </div>

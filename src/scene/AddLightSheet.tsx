@@ -73,7 +73,7 @@ export function AddLightSheet({open, onClose, onSelect}: AddLightSheetProps) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-semibold leading-tight">{item.label}</span>
-                <span className="block text-sm text-[#9CA3AF] truncate">
+                <span className="block text-base text-[#9CA3AF] truncate">
                   {item.shortDesc}
                 </span>
               </span>

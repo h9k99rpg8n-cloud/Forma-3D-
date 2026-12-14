@@ -74,8 +74,7 @@ export function SeparateOptionsPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] animate-forma-sheet"
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -105,7 +104,7 @@ export function SeparateOptionsPopover({
                 </span>
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-[#F3F4F6] leading-snug">{label}</p>
-                  <p className="text-xs text-[#9CA3AF] leading-snug">{desc}</p>
+                  <p className="text-base text-[#9CA3AF] leading-snug">{desc}</p>
                 </div>
               </button>
             ))}

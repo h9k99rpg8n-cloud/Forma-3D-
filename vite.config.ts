@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.5';
+const APP_VERSION = packageJson.version?.trim() || '0.5.3';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: primera entrega de la era Content Update con Segmentos, Jerarquía por arrastre y web app pulida.`,
+      summary: `Forma-3D ${version}: Optimización total de memoria y motor 3D, ajuste seguro para pantalla completa en iPhone y estilos Negritas y Espaciado en Texto 3D.`,
       highlights: [
-        'Segmentos en Esfera, Cilindro, Cono y Toroide (de 3 a 64): ajusta la suavidad en vivo, duplica, guarda y deshaz cada cambio.',
-        'Jerarquía mejorada en Escena: toca un objeto y arrástralo directo con el dedo hacia cualquier carpeta para organizarlo.',
-        'Web app real para iPhone 11 y Safari 27: menús estables a 16 px sin zoom accidental, mejor teclado y actualización fiable sin bucles.',
+        'Optimización total: menor consumo de RAM y VRAM en iPhone, pausa automática al ocultar la app y limpieza activa de recursos 3D.',
+        'Web app iOS blindada: márgenes seguros en vertical y horizontal sin desplazamientos inesperados ni menús recortados.',
+        'Texto 3D mejorado: selector Normal / Negritas y control de espaciado entre letras con actualización instantánea.',
       ],
     },
     null,

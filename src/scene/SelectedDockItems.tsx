@@ -26,6 +26,7 @@ export function SelectedDockItems(props: {
   segmentsStripOpen: boolean;
   extrudeActive: boolean;
   mergeActive: boolean;
+  bevelActive: boolean;
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
   dockButtonBase: string;
@@ -37,6 +38,7 @@ export function SelectedDockItems(props: {
   onSelectTransformGroup: (mode: Exclude<TransformToolMode, 'select'>) => void;
   onStartExtrude: () => void;
   onStartMerge: () => void;
+  onStartBevel: () => void;
   onSubdivide: () => void;
   onToggleSegments: () => void;
   onStartCut: () => void;
@@ -60,9 +62,9 @@ export function SelectedDockItems(props: {
 }) {
   const {
     selectedObject, isLocked, activePanel, activeTool, subMode, subTarget,
-    materialDockOpen, segmentsStripOpen, extrudeActive, mergeActive, cutSession, mirror, dockButtonBase,
+    materialDockOpen, segmentsStripOpen, extrudeActive, mergeActive, bevelActive, cutSession, mirror, dockButtonBase,
     onDeselect, onUnlockObject, onDuplicateObject, onRequestDeleteObject,
-    onSelectSubMode, onSelectTransformGroup, onStartExtrude, onStartMerge, onSubdivide, onToggleSegments,
+    onSelectSubMode, onSelectTransformGroup, onStartExtrude, onStartMerge, onStartBevel, onSubdivide, onToggleSegments,
     onStartCut, onSetCutTool, onApplyCut, onCancelCut,
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
     onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp,
@@ -131,9 +133,9 @@ export function SelectedDockItems(props: {
     return (
       <SubModeDockItems
         subMode={subMode} activeTool={activeTool} subTarget={subTarget}
-        extrudeActive={extrudeActive} mergeActive={mergeActive} dockButtonBase={dockButtonBase}
+        extrudeActive={extrudeActive} mergeActive={mergeActive} bevelActive={bevelActive} dockButtonBase={dockButtonBase}
         onSelectSubMode={onSelectSubMode} onSelectTransformGroup={onSelectTransformGroup}
-        onStartExtrude={onStartExtrude} onStartMerge={onStartMerge}
+        onStartExtrude={onStartExtrude} onStartMerge={onStartMerge} onStartBevel={onStartBevel}
       />
     );
   }

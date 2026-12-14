@@ -3,11 +3,92 @@ import {SceneObjectRecord} from '../types/forma';
 import {resolveTextProps} from './textCatalog';
 import {getLoadedTextTools, sanitizeTextForFont} from './textFontLoader';
 
+interface FontGlyphData {
+  ha: number;
+  o?: string;
+  _cachedOutline?: string[];
+}
+
+interface FontJsonData {
+  resolution: number;
+  underlineThickness?: number;
+  boundingBox: {yMin: number; yMax: number};
+  glyphs: Record<string, FontGlyphData>;
+}
+
+function buildSpacedTextShapes(
+  three: typeof THREE,
+  text: string,
+  size: number,
+  fontData: FontJsonData,
+  letterSpacing: number,
+  isBold: boolean
+): THREE.Shape[] {
+  const chars = Array.from(text);
+  const scale = size / fontData.resolution;
+  const lineHeight =
+    (fontData.boundingBox.yMax - fontData.boundingBox.yMin + (fontData.underlineThickness ?? 0)) *
+    scale;
+  const boldGap = isBold ? size * 0.05 : 0;
+  const extraAdvance = letterSpacing * size + boldGap;
+  const shapes: THREE.Shape[] = [];
+  let offsetX = 0;
+  let offsetY = 0;
+
+  for (const ch of chars) {
+    if (ch === '\n') {
+      offsetX = 0;
+      offsetY -= lineHeight;
+      continue;
+    }
+    const glyph = fontData.glyphs[ch] ?? fontData.glyphs['?'];
+    if (!glyph) continue;
+    const path = new three.ShapePath();
+    if (glyph.o) {
+      const outline = glyph._cachedOutline ?? (glyph._cachedOutline = glyph.o.split(' '));
+      let i = 0;
+      while (i < outline.length) {
+        const cmd = outline[i++];
+        if (cmd === 'm') {
+          path.moveTo(Number(outline[i++]) * scale + offsetX, Number(outline[i++]) * scale + offsetY);
+        } else if (cmd === 'l') {
+          path.lineTo(Number(outline[i++]) * scale + offsetX, Number(outline[i++]) * scale + offsetY);
+        } else if (cmd === 'q') {
+          const x = Number(outline[i++]) * scale + offsetX;
+          const y = Number(outline[i++]) * scale + offsetY;
+          const cpx = Number(outline[i++]) * scale + offsetX;
+          const cpy = Number(outline[i++]) * scale + offsetY;
+          path.quadraticCurveTo(cpx, cpy, x, y);
+        } else if (cmd === 'b') {
+          const x = Number(outline[i++]) * scale + offsetX;
+          const y = Number(outline[i++]) * scale + offsetY;
+          const cp1x = Number(outline[i++]) * scale + offsetX;
+          const cp1y = Number(outline[i++]) * scale + offsetY;
+          const cp2x = Number(outline[i++]) * scale + offsetX;
+          const cp2y = Number(outline[i++]) * scale + offsetY;
+          path.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y);
+        }
+      }
+    }
+    shapes.push(...path.toShapes());
+    offsetX += glyph.ha * scale + extraAdvance;
+  }
+
+  return shapes;
+}
+
 export function buildText3dGeometry(
   three: typeof THREE,
   record: Partial<SceneObjectRecord>
 ): THREE.BufferGeometry {
-  const {textContent, textSize, textDepth, textAngleDeg} = resolveTextProps(record);
+  const {
+    textContent,
+    textSize,
+    textDepth,
+    textAngleDeg,
+    textFontWeight,
+    textLetterSpacing,
+  } = resolveTextProps(record);
   const tools = getLoadedTextTools();
 
   if (!tools || textContent.trim().length === 0) {
@@ -29,22 +110,35 @@ export function buildText3dGeometry(
   const safeText = sanitizeTextForFont(textContent, tools.font);
   const charCount = safeText.replace(/\s+/g, '').length;
   const curveSegments = charCount > 24 ? 3 : 4;
-  const bevelEnabled = textDepth >= 0.04;
+  const isBold = textFontWeight === 'bold';
+  const sizeRatio = textSize / 0.75;
+  const bevelEnabled = isBold || textDepth >= 0.04;
   const bevelThickness = bevelEnabled
-    ? Math.min(0.016 * (textSize / 0.75), textDepth * 0.2)
+    ? Math.min(0.016 * sizeRatio, textDepth * (isBold ? 0.25 : 0.2))
     : 0;
   const bevelSize = bevelEnabled
-    ? Math.min(0.012 * (textSize / 0.75), textSize * 0.035)
+    ? isBold
+      ? Math.min(0.022 * sizeRatio, textSize * 0.065)
+      : Math.min(0.007 * sizeRatio, textSize * 0.03)
     : 0;
+  const bevelOffset = isBold ? Math.min(0.014 * sizeRatio, textSize * 0.04) : 0;
 
-  const geometry = new tools.TextGeometryCtor(safeText, {
-    font: tools.font,
-    size: textSize,
+  const shapes = buildSpacedTextShapes(
+    three,
+    safeText,
+    textSize,
+    tools.font.data as unknown as FontJsonData,
+    textLetterSpacing,
+    isBold
+  );
+
+  const geometry = new three.ExtrudeGeometry(shapes, {
     depth: textDepth,
     curveSegments,
     bevelEnabled,
     bevelThickness,
     bevelSize,
+    bevelOffset,
     bevelSegments: bevelEnabled ? 1 : 0,
   });
 

@@ -39,7 +39,7 @@ export function CutPlaneCustomizeSection({
             <h3 className="font-display text-base font-bold text-[#F3F4F6]">
               Personalización
             </h3>
-            <p className="text-sm text-[#9CA3AF] mt-0.5 leading-snug">
+            <p className="text-base text-[#9CA3AF] mt-0.5 leading-snug">
               Adapta el color y la visibilidad del plano de corte a tu preferencia visual.
             </p>
           </div>
@@ -54,7 +54,7 @@ export function CutPlaneCustomizeSection({
                 cutPlaneOpacity: DEFAULT_CUT_PLANE_OPACITY,
               })
             }
-            className="min-h-[38px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 text-xs font-semibold text-[#D1D5DB] hover:text-white flex items-center gap-1.5 shrink-0 cursor-pointer forma-press"
+            className="min-h-[38px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 text-base font-semibold text-[#D1D5DB] hover:text-white flex items-center gap-1.5 shrink-0 cursor-pointer forma-press"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Por defecto</span>
@@ -63,7 +63,7 @@ export function CutPlaneCustomizeSection({
       </div>
 
       <div className="space-y-2">
-        <span className="block text-sm font-semibold text-[#D1D5DB]">
+        <span className="block text-base font-semibold text-[#D1D5DB]">
           Color del plano de corte
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -78,7 +78,7 @@ export function CutPlaneCustomizeSection({
                 onClick={() =>
                   onChangeSettings({...settings, cutPlaneColor: preset.hex})
                 }
-                className={`min-h-[40px] px-2.5 rounded-xl border flex items-center gap-2 text-xs font-semibold cursor-pointer forma-press ${
+                className={`min-h-[40px] px-2.5 rounded-xl border flex items-center gap-2 text-base font-semibold cursor-pointer forma-press ${
                   selected
                     ? 'bg-white/12 border-white text-white'
                     : 'bg-[#0F131D] border-white/10 text-[#D1D5DB] hover:border-white/25'
@@ -93,7 +93,7 @@ export function CutPlaneCustomizeSection({
               </button>
             );
           })}
-          <label className="min-h-[40px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 flex items-center gap-2 text-xs font-semibold text-[#D1D5DB] cursor-pointer">
+          <label className="min-h-[40px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 flex items-center gap-2 text-base font-semibold text-[#D1D5DB] cursor-pointer">
             <span>Otro</span>
             <input
               type="color"
@@ -112,7 +112,7 @@ export function CutPlaneCustomizeSection({
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 text-sm">
+        <div className="flex items-center justify-between gap-2 text-base">
           <label htmlFor="cut-plane-opacity" className="font-semibold text-[#D1D5DB]">
             Opacidad del plano de corte
           </label>

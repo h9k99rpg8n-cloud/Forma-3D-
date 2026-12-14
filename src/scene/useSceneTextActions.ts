@@ -86,16 +86,22 @@ export function useSceneTextActions(params: {
         prevResolved.textContent !== nextResolved.textContent ||
         Math.abs(prevResolved.textSize - nextResolved.textSize) > 1e-4 ||
         Math.abs(prevResolved.textDepth - nextResolved.textDepth) > 1e-4 ||
-        Math.abs(prevResolved.textAngleDeg - nextResolved.textAngleDeg) > 1e-3;
+        Math.abs(prevResolved.textAngleDeg - nextResolved.textAngleDeg) > 1e-3 ||
+        prevResolved.textFontWeight !== nextResolved.textFontWeight ||
+        Math.abs(prevResolved.textLetterSpacing - nextResolved.textLetterSpacing) > 1e-4;
       if (!changed) return;
 
       commitObjects(nextObjects, selectedIdRef.current);
       const label =
         'textContent' in cleanPatch
           ? `Texto de ${target.name}`
-          : 'textAngleDeg' in cleanPatch
-            ? `Ángulo de ${target.name}`
-            : `Medidas de ${target.name}`;
+          : 'textFontWeight' in cleanPatch
+            ? `Estilo de ${target.name}`
+            : 'textLetterSpacing' in cleanPatch
+              ? `Espaciado de ${target.name}`
+              : 'textAngleDeg' in cleanPatch
+                ? `Ángulo de ${target.name}`
+                : `Medidas de ${target.name}`;
       recordStep({
         actionType: 'text_props',
         objectName: label,

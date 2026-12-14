@@ -106,12 +106,14 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     interactionEnabled: ui.activePanel === null && !state.separatePickerOpen && deleteTarget === null,
     activeTool: ui.activeTool,
     subMode: ui.subMode,
+    bevelActive: Boolean(state.bevelSession) && ui.activePanel === null,
     onSelectObject: state.handleViewportSelect,
     onTransformLive: state.previewTransformLive,
     onTransformCommit: state.commitTransform,
     onSubSelectChange: state.handleSubSelectChange,
     onSubTransformLive: state.previewSubTransformLive,
     onSubTransformCommit: state.commitSubTransform,
+    onBevelDragDelta: state.adjustBevelByDelta,
     onLightPropsLive: state.previewLightProps,
     onLightPropsCommit: state.commitLightProps,
     onSkyAssetMissing: state.handleSkyAssetMissing,
@@ -145,6 +147,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
   const handleSelectTransformGroup = useCallback(
     (mode: Exclude<TransformToolMode, 'select'>) => {
       if (state.extrudeSession) state.commitExtrude();
+      if (state.bevelSession) state.commitBevel();
       if (state.mergeSession) state.cancelVertexMerge();
       ui.handleSelectTransformGroup(mode);
     },

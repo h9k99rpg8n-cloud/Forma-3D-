@@ -115,10 +115,11 @@ export function HistorySheet({
     >
       <div
         ref={sheetRef}
-        className="w-full md:w-[348px] max-h-[48dvh] md:max-h-none md:h-full rounded-t-3xl md:rounded-l-3xl md:rounded-tr-none bg-[#141821] border-t md:border-t-0 md:border-l border-white/15 shadow-2xl flex flex-col transition-transform duration-200 touch-pan-y animate-forma-sheet"
+        className="w-full md:w-[min(348px,calc(100vw-env(safe-area-inset-left,0px)-0.75rem))] max-h-[54dvh] md:max-h-none md:h-full rounded-t-3xl md:rounded-l-3xl md:rounded-tr-none bg-[#141821] border-t md:border-t-0 md:border-l border-white/15 shadow-2xl flex flex-col transition-transform duration-200 touch-pan-y animate-forma-sheet"
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
           paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
           paddingRight: 'env(safe-area-inset-right, 0px)',
         }}
         onPointerDown={stopCanvasBleed}
@@ -140,7 +141,7 @@ export function HistorySheet({
                 <h2 className="font-display text-base font-bold text-[#F3F4F6] truncate">
                   Historial
                 </h2>
-                <p className="text-sm font-mono-tabular text-[#9CA3AF]">
+                <p className="text-base font-mono-tabular text-[#9CA3AF]">
                   {recordedCount}/{MAX_HISTORY_STEPS} pasos en esta sesión
                 </p>
               </div>
@@ -198,7 +199,7 @@ export function HistorySheet({
                     ) : isBase ? (
                       <Flag className="w-3.5 h-3.5" aria-hidden="true" />
                     ) : (
-                      <span className="text-xs font-mono-tabular">
+                      <span className="text-base font-mono-tabular">
                         {index}
                       </span>
                     )}
@@ -210,11 +211,11 @@ export function HistorySheet({
                 </div>
 
                 {isCurrent ? (
-                  <span className="text-sm font-semibold text-blue-300 shrink-0">
+                  <span className="text-base font-semibold text-blue-300 shrink-0">
                     Actual
                   </span>
                 ) : isFuture ? (
-                  <span className="text-sm text-[#9CA3AF] shrink-0">
+                  <span className="text-base text-[#9CA3AF] shrink-0">
                     Deshecho
                   </span>
                 ) : null}

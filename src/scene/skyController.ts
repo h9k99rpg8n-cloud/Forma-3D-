@@ -45,10 +45,26 @@ export function createSkyController(params: {
   const pmrem = new three.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
-  const builtinCache = new Map<BuiltinSkyPreset, CachedSkyPair>();
-  let customCache: {assetId: string; pair: CachedSkyPair} | null = null;
+  let activeSky: {key: string; pair: CachedSkyPair} | null = null;
   let studioEnvTarget: THREE.WebGLRenderTarget | null = null;
   let applySeq = 0;
+
+  const disposePair = (pair: CachedSkyPair) => {
+    pair.envTarget?.dispose();
+    pair.bgTex.dispose();
+  };
+
+  const clearActiveSky = () => {
+    if (!activeSky) return;
+    disposePair(activeSky.pair);
+    activeSky = null;
+  };
+
+  const clearStudioEnv = () => {
+    if (!studioEnvTarget) return;
+    studioEnvTarget.dispose();
+    studioEnvTarget = null;
+  };
 
   const getStudioEnvTex = (): THREE.Texture | null => {
     if (!studioEnvTarget) {
@@ -79,16 +95,12 @@ export function createSkyController(params: {
     }
   };
 
-  const disposePair = (pair: CachedSkyPair) => {
-    pair.envTarget?.dispose();
-    pair.bgTex.dispose();
-  };
-
   const getBuiltinPair = (preset: BuiltinSkyPreset): CachedSkyPair => {
-    const existing = builtinCache.get(preset);
-    if (existing) return existing;
+    const key = `builtin:${preset}`;
+    if (activeSky?.key === key) return activeSky.pair;
+    clearActiveSky();
     const pair = buildPair(createBuiltinSkyTexture(three, preset));
-    builtinCache.set(preset, pair);
+    activeSky = {key, pair};
     return pair;
   };
 
@@ -98,6 +110,7 @@ export function createSkyController(params: {
     scene.backgroundRotation.set(0, 0, 0);
     scene.fog = defaultFog;
     applyStudioEnvironmentFallback();
+    clearActiveSky();
     onSkyIblActive(false);
     onRequestRender();
   };
@@ -119,8 +132,9 @@ export function createSkyController(params: {
         applyNone();
         return;
       }
-      if (customCache?.assetId === assetId) {
-        pair = customCache.pair;
+      const key = `custom:${assetId}`;
+      if (activeSky?.key === key) {
+        pair = activeSky.pair;
       } else {
         const tex = await loadCustomSkyTexture(three, assetId).catch(() => null);
         if (isDisposed() || seq !== applySeq) {
@@ -132,12 +146,9 @@ export function createSkyController(params: {
           onAssetMissing?.(sky.customFileName);
           return;
         }
-        if (customCache) {
-          disposePair(customCache.pair);
-          customCache = null;
-        }
+        clearActiveSky();
         pair = buildPair(tex);
-        customCache = {assetId, pair};
+        activeSky = {key, pair};
       }
     } else {
       pair = getBuiltinPair(sky.preset);
@@ -155,6 +166,7 @@ export function createSkyController(params: {
       scene.environment = pair.envTex;
       scene.environmentIntensity = sky.strength;
       scene.environmentRotation.set(0, rotRad, 0);
+      clearStudioEnv();
       onSkyIblActive(true);
     } else {
       applyStudioEnvironmentFallback();
@@ -166,16 +178,8 @@ export function createSkyController(params: {
 
   const dispose = () => {
     applySeq += 1;
-    for (const pair of builtinCache.values()) {
-      disposePair(pair);
-    }
-    builtinCache.clear();
-    if (customCache) {
-      disposePair(customCache.pair);
-      customCache = null;
-    }
-    studioEnvTarget?.dispose();
-    studioEnvTarget = null;
+    clearActiveSky();
+    clearStudioEnv();
     pmrem.dispose();
   };
 

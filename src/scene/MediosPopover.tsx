@@ -1,5 +1,5 @@
 import {Film, Image as ImageIcon, Loader2, X} from 'lucide-react';
-import {ChangeEvent, useEffect, useRef} from 'react';
+import {ChangeEvent, CSSProperties, useEffect, useRef} from 'react';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 interface MediosPopoverProps {
@@ -71,16 +71,16 @@ export function MediosPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(92vw,340px)] animate-forma-sheet"
+        style={{'--popover-max': '340px'} as CSSProperties}
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
-        <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5">
+        <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="font-display text-base font-bold text-[#F3F4F6] leading-tight">
                 Medios
               </p>
-              <p className="text-xs text-[#9CA3AF] truncate">
+              <p className="text-base text-[#9CA3AF] truncate">
                 Pósters planos en tu escena
               </p>
             </div>
@@ -123,7 +123,7 @@ export function MediosPopover({
               <span className="w-9 h-9 rounded-lg bg-violet-500/15 border border-violet-400/30 flex items-center justify-center">
                 <ImageIcon className="w-4 h-4 text-violet-300" aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold leading-tight">Delka 2D</span>
+              <span className="text-base font-semibold leading-tight">Delka 2D</span>
             </button>
 
             <button
@@ -138,19 +138,19 @@ export function MediosPopover({
               <span className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
                 <Film className="w-4 h-4 text-sky-300" aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold leading-tight">Delka 3D</span>
+              <span className="text-base font-semibold leading-tight">Delka 3D</span>
             </button>
           </div>
 
           {busy && (
-            <div className="rounded-xl bg-[#0F131D] border border-white/10 px-3 py-2 flex items-center gap-2 text-xs text-sky-300">
+            <div className="rounded-xl bg-[#0F131D] border border-white/10 px-3 py-2 flex items-center gap-2 text-base text-sky-300">
               <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
               <span>Preparando Delka para la escena…</span>
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl bg-rose-500/12 border border-rose-400/35 px-3 py-2 text-xs text-rose-200 flex items-start justify-between gap-2">
+            <div className="rounded-xl bg-rose-500/12 border border-rose-400/35 px-3 py-2 text-base text-rose-200 flex items-start justify-between gap-2">
               <span>{error}</span>
               <button
                 type="button"

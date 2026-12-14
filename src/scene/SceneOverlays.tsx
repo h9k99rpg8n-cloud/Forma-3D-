@@ -246,9 +246,17 @@ export function SceneOverlays(props: SceneOverlaysProps) {
       />
 
       {contextLost && (
-        <div className="fixed inset-0 z-40 bg-[#0B0D12]/90 flex flex-col items-center justify-center px-6 text-center space-y-4">
+        <div
+          className="fixed inset-0 z-40 bg-[#0B0D12]/90 flex flex-col items-center justify-center px-6 text-center space-y-4"
+          style={{
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            paddingLeft: 'calc(1.5rem + env(safe-area-inset-left, 0px))',
+            paddingRight: 'calc(1.5rem + env(safe-area-inset-right, 0px))',
+          }}
+        >
           <p className="text-base font-semibold text-[#F3F4F6]">Se interrumpió el contexto gráfico 3D</p>
-          <button type="button" onClick={onBackFromContextLost} className="min-h-[48px] px-5 rounded-2xl bg-blue-600 text-white text-sm font-semibold cursor-pointer">
+          <button type="button" onClick={onBackFromContextLost} className="min-h-[48px] px-5 rounded-2xl bg-blue-600 text-white text-base font-semibold cursor-pointer">
             Volver al gestor
           </button>
         </div>

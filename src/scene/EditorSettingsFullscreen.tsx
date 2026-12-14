@@ -106,7 +106,7 @@ export function EditorSettingsFullscreen({
               <Layers className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
               <h3
                 id="settings-scene-heading"
-                className="font-display text-sm font-bold uppercase tracking-wider text-[#9CA3AF]"
+                className="font-display text-base font-bold uppercase tracking-wider text-[#9CA3AF]"
               >
                 Escena
               </h3>
@@ -125,13 +125,13 @@ export function EditorSettingsFullscreen({
                   <span className="block text-base font-semibold text-[#F3F4F6]">
                     Mostrar rejilla
                   </span>
-                  <span className="block text-xs text-[#9CA3AF]">
+                  <span className="block text-base text-[#9CA3AF]">
                     Guía de suelo en la escena 3D
                   </span>
                 </span>
               </span>
               <span
-                className={`px-3 py-1.5 rounded-xl text-sm font-semibold shrink-0 ${
+                className={`px-3 py-1.5 rounded-xl text-base font-semibold shrink-0 ${
                   settings.showGrid
                     ? 'bg-blue-600 text-white'
                     : 'bg-[#0F131D] text-[#9CA3AF] border border-white/10'
@@ -169,7 +169,7 @@ export function EditorSettingsFullscreen({
                   <Check className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
                   <span className="truncate">{saveLabel}</span>
                 </p>
-                <p className="text-sm text-[#9CA3AF] truncate">
+                <p className="text-base text-[#9CA3AF] truncate">
                   {gpuLabel} · {opfsReady ? 'OPFS listo' : 'IndexedDB local'}
                 </p>
               </div>
@@ -190,7 +190,7 @@ export function EditorSettingsFullscreen({
               <Accessibility className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
               <h3
                 id="settings-a11y-heading"
-                className="font-display text-sm font-bold uppercase tracking-wider text-[#9CA3AF]"
+                className="font-display text-base font-bold uppercase tracking-wider text-[#9CA3AF]"
               >
                 Accesibilidad
               </h3>

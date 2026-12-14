@@ -1,5 +1,5 @@
 import {generateProjectId} from '../projects/projectService';
-import {SceneObjectKind, SceneObjectRecord, TextKind} from '../types/forma';
+import {SceneObjectKind, SceneObjectRecord, TextFontWeight, TextKind} from '../types/forma';
 import {getDefaultSpawnRotation, getDefaultSpawnScale} from './primitiveCatalog';
 import {clampNumber, DEFAULT_OBJECT_COLOR} from './transformMath';
 
@@ -10,6 +10,8 @@ export interface Text3dDefinition {
   defaultSize: number;
   defaultDepth: number;
   defaultAngleDeg: number;
+  defaultFontWeight: TextFontWeight;
+  defaultLetterSpacing: number;
   defaultPosition: [number, number, number];
 }
 
@@ -17,6 +19,8 @@ export const MIN_TEXT_SIZE = 0.15;
 export const MAX_TEXT_SIZE = 4;
 export const MIN_TEXT_DEPTH = 0.02;
 export const MAX_TEXT_DEPTH = 2.5;
+export const MIN_TEXT_LETTER_SPACING = -0.05;
+export const MAX_TEXT_LETTER_SPACING = 0.6;
 export const MAX_TEXT_CONTENT_LENGTH = 80;
 
 export const TEXT_3D_DEFINITION: Text3dDefinition = {
@@ -26,11 +30,16 @@ export const TEXT_3D_DEFINITION: Text3dDefinition = {
   defaultSize: 0.75,
   defaultDepth: 0.24,
   defaultAngleDeg: 0,
+  defaultFontWeight: 'normal',
+  defaultLetterSpacing: 0,
   defaultPosition: [0, 0.55, 0],
 };
 
 export type TextPropsPatch = Partial<
-  Pick<SceneObjectRecord, 'textContent' | 'textSize' | 'textDepth' | 'textAngleDeg'>
+  Pick<
+    SceneObjectRecord,
+    'textContent' | 'textSize' | 'textDepth' | 'textAngleDeg' | 'textFontWeight' | 'textLetterSpacing'
+  >
 >;
 
 export function isTextKind(kind: SceneObjectKind): kind is TextKind {
@@ -63,17 +72,32 @@ export function sanitizeTextDepth(raw: number | undefined): number {
   return clampNumber(raw, MIN_TEXT_DEPTH, MAX_TEXT_DEPTH, 2);
 }
 
+export function sanitizeTextFontWeight(raw: unknown): TextFontWeight {
+  return raw === 'bold' ? 'bold' : 'normal';
+}
+
+export function sanitizeTextLetterSpacing(raw: number | undefined): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return TEXT_3D_DEFINITION.defaultLetterSpacing;
+  }
+  return clampNumber(raw, MIN_TEXT_LETTER_SPACING, MAX_TEXT_LETTER_SPACING, 2);
+}
+
 export function resolveTextProps(record: Partial<SceneObjectRecord>): {
   textContent: string;
   textSize: number;
   textDepth: number;
   textAngleDeg: number;
+  textFontWeight: TextFontWeight;
+  textLetterSpacing: number;
 } {
   return {
     textContent: sanitizeTextContent(record.textContent),
     textSize: sanitizeTextSize(record.textSize),
     textDepth: sanitizeTextDepth(record.textDepth),
     textAngleDeg: normalizeTextAngleDeg(record.textAngleDeg ?? TEXT_3D_DEFINITION.defaultAngleDeg),
+    textFontWeight: sanitizeTextFontWeight(record.textFontWeight),
+    textLetterSpacing: sanitizeTextLetterSpacing(record.textLetterSpacing),
   };
 }
 
@@ -90,6 +114,12 @@ export function sanitizeTextPropsPatch(patch: TextPropsPatch): TextPropsPatch {
   }
   if (typeof patch.textAngleDeg === 'number') {
     next.textAngleDeg = normalizeTextAngleDeg(patch.textAngleDeg);
+  }
+  if ('textFontWeight' in patch) {
+    next.textFontWeight = sanitizeTextFontWeight(patch.textFontWeight);
+  }
+  if (typeof patch.textLetterSpacing === 'number') {
+    next.textLetterSpacing = sanitizeTextLetterSpacing(patch.textLetterSpacing);
   }
   return next;
 }
@@ -120,6 +150,8 @@ export function buildNewTextRecord(existingObjects: SceneObjectRecord[]): SceneO
     textSize: TEXT_3D_DEFINITION.defaultSize,
     textDepth: TEXT_3D_DEFINITION.defaultDepth,
     textAngleDeg: TEXT_3D_DEFINITION.defaultAngleDeg,
+    textFontWeight: TEXT_3D_DEFINITION.defaultFontWeight,
+    textLetterSpacing: TEXT_3D_DEFINITION.defaultLetterSpacing,
     visible: true,
     createdAt: Date.now(),
   };

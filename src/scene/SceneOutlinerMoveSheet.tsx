@@ -53,7 +53,7 @@ export function SceneOutlinerMoveSheet({
             onMove(target.nodeType, target.nodeId, {folderId: null, groupId: null});
             onClose();
           }}
-          className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#181E2B] border border-white/10 hover:border-blue-400/50 text-left flex items-center gap-2.5 text-sm font-medium text-[#F3F4F6] cursor-pointer"
+          className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#181E2B] border border-white/10 hover:border-blue-400/50 text-left flex items-center gap-2.5 text-base font-medium text-[#F3F4F6] cursor-pointer"
         >
           <Home className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
           <span>Nivel raíz (Escena)</span>
@@ -61,7 +61,7 @@ export function SceneOutlinerMoveSheet({
 
         {validFolders.length > 0 && (
           <div className="pt-1 space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF] px-1">
+            <p className="text-base font-semibold uppercase tracking-wide text-[#9CA3AF] px-1">
               Carpetas
             </p>
             {validFolders.map((folder) => {
@@ -79,7 +79,7 @@ export function SceneOutlinerMoveSheet({
                     });
                     onClose();
                   }}
-                  className={`w-full min-h-[44px] px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 text-sm cursor-pointer ${
+                  className={`w-full min-h-[44px] px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 text-base cursor-pointer ${
                     isCurrent
                       ? 'bg-[#12161F] border-white/8 text-white/40 cursor-not-allowed'
                       : 'bg-[#181E2B] border-white/10 hover:border-blue-400/50 text-[#F3F4F6]'
@@ -89,7 +89,7 @@ export function SceneOutlinerMoveSheet({
                     <Folder className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                     <span className="truncate">{folder.name}</span>
                   </span>
-                  {isCurrent && <span className="text-[11px]">Actual</span>}
+                  {isCurrent && <span className="text-base">Actual</span>}
                 </button>
               );
             })}
@@ -98,7 +98,7 @@ export function SceneOutlinerMoveSheet({
 
         {target.nodeType === 'object' && groups.length > 0 && (
           <div className="pt-1 space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF] px-1">
+            <p className="text-base font-semibold uppercase tracking-wide text-[#9CA3AF] px-1">
               Grupos
             </p>
             {groups.map((grp) => {
@@ -112,7 +112,7 @@ export function SceneOutlinerMoveSheet({
                     onMove('object', target.nodeId, {groupId: grp.id});
                     onClose();
                   }}
-                  className={`w-full min-h-[44px] px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 text-sm cursor-pointer ${
+                  className={`w-full min-h-[44px] px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 text-base cursor-pointer ${
                     isCurrent
                       ? 'bg-[#12161F] border-white/8 text-white/40 cursor-not-allowed'
                       : 'bg-[#181E2B] border-white/10 hover:border-sky-400/50 text-[#F3F4F6]'
@@ -122,7 +122,7 @@ export function SceneOutlinerMoveSheet({
                     <Boxes className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
                     <span className="truncate">{grp.name}</span>
                   </span>
-                  {isCurrent && <span className="text-[11px]">Actual</span>}
+                  {isCurrent && <span className="text-base">Actual</span>}
                 </button>
               );
             })}

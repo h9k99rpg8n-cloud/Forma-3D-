@@ -1,5 +1,5 @@
 import {RotateCcw, Sparkle, X} from 'lucide-react';
-import {useEffect} from 'react';
+import {CSSProperties, useEffect} from 'react';
 import {PrimitiveKind, SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
@@ -76,8 +76,8 @@ export function MaterialSurfacePopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,430px)] animate-forma-sheet"
+        style={{'--popover-max': '430px'} as CSSProperties}
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -87,7 +87,7 @@ export function MaterialSurfacePopover({
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
                   Brillo y acabado · {selectedObject.name}
                 </p>
-                <p className="text-sm text-[#9CA3AF] truncate leading-snug">
+                <p className="text-base text-[#9CA3AF] truncate leading-snug">
                   Emisión propia, rugosidad y transparencia
                 </p>
               </div>
@@ -106,7 +106,7 @@ export function MaterialSurfacePopover({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-base font-semibold text-[#F3F4F6]">Brillo propio</p>
-                <p className="text-xs text-[#9CA3AF]">
+                <p className="text-base text-[#9CA3AF]">
                   El material emite luz propia sin depender de lámparas
                 </p>
               </div>
@@ -119,7 +119,7 @@ export function MaterialSurfacePopover({
                     emissiveIntensity: selfGlowOn ? 0 : 1.15,
                   })
                 }
-                className={`min-h-[40px] px-3.5 rounded-xl text-sm font-bold cursor-pointer forma-press shrink-0 ${
+                className={`min-h-[40px] px-3.5 rounded-xl text-base font-bold cursor-pointer forma-press shrink-0 ${
                   selfGlowOn
                     ? 'bg-amber-400 text-[#0B0D12]'
                     : 'bg-[#0F131D] text-[#9CA3AF] border border-white/15'
@@ -142,12 +142,12 @@ export function MaterialSurfacePopover({
             {selfGlowOn && (
               <div className="space-y-1.5 pt-1 border-t border-white/8">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-[#D1D5DB]">Color de brillo</span>
+                  <span className="text-base font-medium text-[#D1D5DB]">Color de brillo</span>
                   {selectedObject.emissiveColor && (
                     <button
                       type="button"
                       onClick={() => onCommitSurfaceProps(id, {emissiveColor: undefined})}
-                      className="text-xs font-medium text-blue-300 hover:text-blue-200 flex items-center gap-1 cursor-pointer"
+                      className="text-base font-medium text-blue-300 hover:text-blue-200 flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>Usar color base</span>

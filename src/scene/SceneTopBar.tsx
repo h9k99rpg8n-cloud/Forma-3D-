@@ -1,3 +1,4 @@
+import {memo} from 'react';
 import {ArrowLeft, Boxes, ChevronDown, Layers} from 'lucide-react';
 import {SaveStatus, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
 import {AxisDirection} from './cameraController';
@@ -5,7 +6,7 @@ import {NavigationGizmo} from './NavigationGizmo';
 import {PrimitiveIcon} from './PrimitiveIcon';
 import {stopSceneEventBleed} from './usePopoverHost';
 
-export function SceneTopBar(props: {
+export const SceneTopBar = memo(function SceneTopBar(props: {
   projectName: string;
   saveStatus: SaveStatus;
   exiting: boolean;
@@ -139,4 +140,4 @@ export function SceneTopBar(props: {
       </div>
     </div>
   );
-}
+});

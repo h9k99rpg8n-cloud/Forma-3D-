@@ -1,41 +1,47 @@
 import type * as THREE from 'three';
 import {MaterialPresetId, PrimitiveKind} from '../types/forma';
-import {getMaterialPreset, isMaterialPresetId} from './materialPresets';
+import {isMaterialPresetId} from './materialPresets';
 import {ProceduralMaterialTextures} from './materialProceduralTextures';
-import {clampNumber, DEFAULT_OBJECT_COLOR, normalizeHexColor} from './transformMath';
+import {
+  applyPresetConfigToPhysicalMaterial,
+  applySurfaceOverridesToPhysicalMaterial,
+  getDefaultRoughness,
+  MeshSurfacePropsPatch,
+} from './threeMaterialFactory';
 
-export interface MeshSurfacePropsPatch {
-  roughness?: number;
-  opacity?: number;
-  emissiveIntensity?: number;
-  emissiveColor?: string;
-}
+export type {MeshSurfacePropsPatch};
+export {getDefaultRoughness};
 
-export function loadTextureImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
+export async function loadDownscaledTextureSource(
+  blob: Blob,
+  maxDim = 1024
+): Promise<HTMLCanvasElement | HTMLImageElement> {
   const url = URL.createObjectURL(blob);
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => {
       URL.revokeObjectURL(url);
-      resolve(img);
+      resolve(el);
     };
-    img.onerror = () => {
+    el.onerror = () => {
       URL.revokeObjectURL(url);
       reject(new Error('No se pudo decodificar la textura guardada.'));
     };
-    img.src = url;
+    el.src = url;
   });
-}
 
-export function getDefaultRoughness(
-  kind: PrimitiveKind | undefined,
-  presetId: MaterialPresetId | undefined
-): number {
-  if (presetId && isMaterialPresetId(presetId)) {
-    const preset = getMaterialPreset(presetId);
-    if (preset) return preset.roughness;
-  }
-  return kind === 'plane' ? 0.68 : 0.62;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (w <= maxDim && h <= maxDim) return img;
+
+  const scale = maxDim / Math.max(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(2, Math.round(w * scale));
+  canvas.height = Math.max(2, Math.round(h * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return img;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 export function applySurfacePropsToMeshMaterial(params: {
@@ -49,43 +55,13 @@ export function applySurfacePropsToMeshMaterial(params: {
   const next: MeshSurfacePropsPatch = patch ? {...prev, ...patch} : {...prev};
   mesh.userData.surfaceProps = next;
 
-  const kind = mesh.userData.kind as PrimitiveKind | undefined;
-  const presetId = mesh.userData.materialPreset as MaterialPresetId | undefined;
-  const roughness =
-    typeof next.roughness === 'number'
-      ? clampNumber(next.roughness, 0, 1, 2)
-      : getDefaultRoughness(kind, presetId);
-  mat.roughness = roughness;
-
-  const opacity =
-    typeof next.opacity === 'number' ? clampNumber(next.opacity, 0.05, 1, 2) : 1;
-  const nextTransparent = opacity < 0.999;
-  const transparencyChanged = mat.transparent !== nextTransparent;
-  mat.transparent = nextTransparent;
-  mat.opacity = opacity;
-  mat.depthWrite = !nextTransparent;
-
-  const emissiveIntensity =
-    typeof next.emissiveIntensity === 'number'
-      ? clampNumber(next.emissiveIntensity, 0, 3, 2)
-      : 0;
-  if (emissiveIntensity > 0.001) {
-    const fallbackHex = baseColorHex
-      ? normalizeHexColor(baseColorHex)
-      : `#${mat.color.getHexString().toUpperCase()}`;
-    const glowHex = next.emissiveColor
-      ? normalizeHexColor(next.emissiveColor)
-      : fallbackHex || DEFAULT_OBJECT_COLOR;
-    mat.emissive.set(glowHex);
-    mat.emissiveIntensity = emissiveIntensity;
-  } else {
-    mat.emissive.set('#000000');
-    mat.emissiveIntensity = 0;
-  }
-
-  if (transparencyChanged) {
-    mat.needsUpdate = true;
-  }
+  applySurfaceOverridesToPhysicalMaterial({
+    mat,
+    surface: next,
+    kind: mesh.userData.kind as PrimitiveKind | undefined,
+    presetId: mesh.userData.materialPreset as MaterialPresetId | undefined,
+    baseColorHex,
+  });
 }
 
 export function applyPresetToMeshMaterial(params: {
@@ -98,49 +74,16 @@ export function applyPresetToMeshMaterial(params: {
   const {mesh, mat, presetId, activeTextures, getPresetTextures} = params;
   const cleanPresetId = isMaterialPresetId(presetId) ? presetId : undefined;
   mesh.userData.materialPreset = cleanPresetId;
-  const hasCustomMap = Boolean(mesh.userData.loadedTextureAssetId);
-  const kind = mesh.userData.kind as PrimitiveKind | undefined;
+  mat.userData.materialPreset = cleanPresetId;
 
-  if (!cleanPresetId) {
-    mat.metalness = kind === 'plane' ? 0.06 : 0.08;
-    mat.clearcoat = 0;
-    mat.clearcoatRoughness = 0;
-    mat.sheen = 0;
-    mat.sheenRoughness = 1;
-    mat.sheenColor.set('#000000');
-    mat.anisotropy = 0;
-    mat.ior = 1.5;
-    mat.specularIntensity = 1;
-    mat.roughnessMap = null;
-    mat.normalMap = null;
-    mat.normalScale.set(1, 1);
-    if (!hasCustomMap && mat.map && !activeTextures.has(mat.map)) {
-      mat.map = null;
-    }
-    applySurfacePropsToMeshMaterial({mesh, mat});
-    mat.needsUpdate = true;
-    return;
-  }
+  applyPresetConfigToPhysicalMaterial({
+    mat,
+    presetId: cleanPresetId,
+    kind: mesh.userData.kind as PrimitiveKind | undefined,
+    hasCustomMap: Boolean(mesh.userData.loadedTextureAssetId),
+    activeTextures,
+    getPresetTextures,
+  });
 
-  const preset = getMaterialPreset(cleanPresetId);
-  if (!preset) return;
-  const proc = getPresetTextures(cleanPresetId);
-
-  mat.metalness = preset.metalness;
-  mat.clearcoat = preset.clearcoat;
-  mat.clearcoatRoughness = preset.clearcoatRoughness;
-  mat.sheen = preset.sheen;
-  mat.sheenRoughness = preset.sheenRoughness;
-  mat.sheenColor.set(preset.sheenColor);
-  mat.anisotropy = preset.anisotropy;
-  mat.ior = preset.ior;
-  mat.specularIntensity = preset.specularIntensity;
-  mat.roughnessMap = proc.roughnessMap;
-  mat.normalMap = proc.normalMap;
-  mat.normalScale.set(preset.normalScale, preset.normalScale);
-  if (!hasCustomMap) {
-    mat.map = proc.map;
-  }
   applySurfacePropsToMeshMaterial({mesh, mat});
-  mat.needsUpdate = true;
 }

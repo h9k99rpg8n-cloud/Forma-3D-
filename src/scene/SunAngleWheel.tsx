@@ -68,12 +68,12 @@ export function SunAngleWheel({value, onPreview, onCommit}: SunAngleWheelProps) 
     <div className="rounded-xl bg-[#0F131D] border border-amber-400/30 p-2.5 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold text-amber-300">Ángulo del sol</p>
-          <p className="text-[11px] text-[#9CA3AF]">
-            Arrastra la ruedita amarilla (suaviza sombra)
+          <p className="text-base font-semibold text-amber-300">Ángulo del sol</p>
+          <p className="text-base text-[#9CA3AF] leading-snug">
+            Arrastra la ruedita amarilla
           </p>
         </div>
-        <span className="font-mono-tabular text-sm font-bold text-amber-300">
+        <span className="font-mono-tabular text-base font-bold text-amber-300">
           {value.toFixed(1)}°
         </span>
       </div>
@@ -119,7 +119,7 @@ export function SunAngleWheel({value, onPreview, onCommit}: SunAngleWheelProps) 
               key={preset}
               type="button"
               onClick={() => onCommit(preset)}
-              className={`min-h-[38px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[38px] rounded-xl border text-base font-semibold transition-colors cursor-pointer ${
                 Math.abs(value - preset) < 0.3
                   ? 'bg-amber-400/20 border-amber-400 text-amber-200'
                   : 'bg-[#181E2B] border-white/10 text-[#D1D5DB] hover:bg-[#1E2534]'

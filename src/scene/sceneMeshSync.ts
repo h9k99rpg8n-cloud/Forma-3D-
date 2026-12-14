@@ -37,54 +37,11 @@ export function getEditableSubMesh(node: THREE.Object3D | null): THREE.Mesh | nu
     : null;
 }
 
-export function bindSceneViewportEvents(params: {
-  container: HTMLElement;
-  canvas: HTMLCanvasElement;
-  onResize: () => void;
-  onContextLost: (lost: boolean) => void;
-  onRequestRender: () => void;
-}): () => void {
-  const {container, canvas, onResize, onContextLost, onRequestRender} = params;
-  const resizeTimers = new Set<number>();
-  const scheduleOrientationResize = () => {
-    onResize();
-    for (const delayMs of [120, 320]) {
-      const id = window.setTimeout(() => {
-        resizeTimers.delete(id);
-        onResize();
-      }, delayMs);
-      resizeTimers.add(id);
-    }
-  };
-  const resizeObserver =
-    typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
-  resizeObserver?.observe(container);
-  window.addEventListener('resize', onResize);
-  window.addEventListener('orientationchange', scheduleOrientationResize);
-  window.visualViewport?.addEventListener('resize', onResize);
-
-  const handleContextLost = (e: Event) => {
-    e.preventDefault();
-    onContextLost(true);
-  };
-  const handleContextRestored = () => {
-    onContextLost(false);
-    onRequestRender();
-  };
-  canvas.addEventListener('webglcontextlost', handleContextLost);
-  canvas.addEventListener('webglcontextrestored', handleContextRestored);
-
-  return () => {
-    resizeTimers.forEach((id) => window.clearTimeout(id));
-    resizeTimers.clear();
-    resizeObserver?.disconnect();
-    window.removeEventListener('resize', onResize);
-    window.removeEventListener('orientationchange', scheduleOrientationResize);
-    window.visualViewport?.removeEventListener('resize', onResize);
-    canvas.removeEventListener('webglcontextlost', handleContextLost);
-    canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-  };
-}
+export {
+  bindSceneViewportEvents,
+  createSceneRenderer,
+  getSafeScenePixelRatio,
+} from './sceneViewportSetup';
 
 export function applyMeshTransformValues(
   mesh: THREE.Object3D,
@@ -204,6 +161,7 @@ export function syncSceneMeshSnapshot(params: {
   subElementController?.setActiveMesh(getEditableSubMesh(selectionController.getSelectedMesh()));
   subElementController?.syncAfterMeshMutation();
   mirrorController?.syncActiveMirrors(records, meshMap);
+  primitivePool.pruneUnusedPresets?.();
   syncTransformAttachment();
   syncEnvironmentLighting();
   onSelectObject(resolvedSelectedId);
@@ -234,32 +192,4 @@ export function populateInitialMeshes(
     isLightKindFn: isLightKind,
     isDelkaKindFn: isDelkaKind,
   });
-}
-
-export function createSceneRenderer(
-  three: typeof import('three'),
-  container: HTMLElement,
-  width: number,
-  height: number,
-  isSoftwareGl: boolean
-): THREE.WebGLRenderer {
-  const renderer = new three.WebGLRenderer({
-    antialias: !isSoftwareGl,
-    powerPreference: 'high-performance',
-  });
-  renderer.outputColorSpace = three.SRGBColorSpace;
-  renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = three.PCFSoftShadowMap;
-  renderer.setPixelRatio(
-    isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
-  );
-  renderer.setSize(width, height, false);
-  Object.assign(renderer.domElement.style, {
-    width: '100%',
-    height: '100%',
-    display: 'block',
-    touchAction: 'none',
-  });
-  container.appendChild(renderer.domElement);
-  return renderer;
 }

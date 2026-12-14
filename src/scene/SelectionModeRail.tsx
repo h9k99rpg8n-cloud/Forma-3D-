@@ -49,8 +49,11 @@ export function SelectionModeRail({
       aria-label="Modo de selección"
       onPointerDown={stopSceneEventBleed}
       onTouchStart={stopSceneEventBleed}
-      style={{left: 'calc(0.6rem + env(safe-area-inset-left, 0px))'}}
-      className="fixed top-[45%] -translate-y-1/2 z-20 pointer-events-auto rounded-2xl bg-[#141821]/90 border border-white/15 shadow-xl p-1 flex flex-col gap-0.5 w-[60px] max-h-[calc(100dvh-160px)] overflow-y-auto no-scrollbar select-none animate-forma-fade"
+      style={{
+        left: 'calc(0.6rem + env(safe-area-inset-left, 0px))',
+        maxHeight: 'calc(100dvh - 9.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+      }}
+      className="fixed top-1/2 -translate-y-1/2 z-20 pointer-events-auto rounded-2xl bg-[#141821]/90 border border-white/15 shadow-xl p-1 flex flex-col gap-0.5 w-[60px] overflow-y-auto no-scrollbar select-none animate-forma-fade"
     >
       {MODES.map(({id, label, iconSrc}) => {
         const active = subMode === id;

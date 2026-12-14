@@ -92,7 +92,7 @@ export default function App() {
 
   const handleCreateProject = async (name: string, template: TemplateKind) => {
     const next = buildProjectFromTemplate(name, template);
-    const updatedList = await saveProjectRecord(next);
+    const updatedList = await saveProjectRecord(next, projectsRef.current);
     projectsRef.current = updatedList;
     setProjects(updatedList);
     setActiveTab('projects');
@@ -102,7 +102,7 @@ export default function App() {
 
   const handleRenameConfirm = async (project: ProjectRecord, nextName: string) => {
     const renamed = applyProjectRename(project, nextName);
-    const updatedList = await saveProjectRecord(renamed);
+    const updatedList = await saveProjectRecord(renamed, projectsRef.current);
     projectsRef.current = updatedList;
     setProjects(updatedList);
     showToast(`Renombrado a «${renamed.name}»`);
@@ -111,7 +111,7 @@ export default function App() {
   const handleDuplicate = async (project: ProjectRecord) => {
     try {
       const copy = await cloneProjectBinaryAssets(buildDuplicateProject(project));
-      const updatedList = await saveProjectRecord(copy);
+      const updatedList = await saveProjectRecord(copy, projectsRef.current);
       projectsRef.current = updatedList;
       setProjects(updatedList);
       showToast(`Duplicado como «${copy.name}»`);
@@ -132,7 +132,7 @@ export default function App() {
   const handleImportFile = async (file: File) => {
     try {
       const imported = await parseBackupFile(file);
-      const updatedList = await saveProjectRecord(imported);
+      const updatedList = await saveProjectRecord(imported, projectsRef.current);
       projectsRef.current = updatedList;
       setProjects(updatedList);
       showToast(`Proyecto «${imported.name}» importado`);
@@ -143,7 +143,7 @@ export default function App() {
 
   const handleConfirmDelete = async (project: ProjectRecord) => {
     try {
-      const updatedList = await removeProjectRecord(project.id);
+      const updatedList = await removeProjectRecord(project.id, projectsRef.current);
       projectsRef.current = updatedList;
       setProjects(updatedList);
       void cleanupOrphanedProjectAssets(project, updatedList);
@@ -174,7 +174,7 @@ export default function App() {
           const updated = applyProjectObjectsUpdate(
             current, objects, selectedObjectId, sky, thumbnailDataUrl, folders, groups
           );
-          const updatedList = await saveProjectRecord(updated);
+          const updatedList = await saveProjectRecord(updated, projectsRef.current);
           projectsRef.current = updatedList;
           setProjects(updatedList);
           setOpenedProject((prev) => (prev && prev.id === projectId ? updated : prev));
@@ -210,61 +210,66 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-[100dvh] app-shell">
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-safe-nav">
-        {activeTab === 'projects' && (
-          <LauncherScreen
-            projects={projects}
-            searchQuery={searchQuery}
-            loading={loading}
-            isOnline={platform.isOnline}
-            pendingRelease={updater.pendingRelease}
-            onSearchChange={setSearchQuery}
-            onNewProject={handleOpenCreateModal}
-            onImportFile={handleImportFile}
-            onOpenProject={(proj) => {
-              const touched = touchProjectLastUsed(proj);
-              setSaveStatus('saved');
-              setOpenedProject(touched);
-              saveQueueRef.current = saveQueueRef.current
-                .catch(() => {})
-                .then(async () => {
-                  const list = await saveProjectRecord(touched);
-                  projectsRef.current = list;
-                  setProjects(list);
-                });
-            }}
-            onRenameProject={setRenameTarget}
-            onDuplicateProject={handleDuplicate}
-            onExportProject={handleExport}
-            onDeleteProject={setDeleteTarget}
-            onViewUpdate={updater.openUpdateModal}
-          />
-        )}
+    <div className="h-[100dvh] app-shell flex flex-col overflow-hidden">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y w-full">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-safe-nav">
+          {activeTab === 'projects' && (
+            <LauncherScreen
+              projects={projects}
+              searchQuery={searchQuery}
+              loading={loading}
+              isOnline={platform.isOnline}
+              pendingRelease={updater.pendingRelease}
+              onSearchChange={setSearchQuery}
+              onNewProject={handleOpenCreateModal}
+              onImportFile={handleImportFile}
+              onOpenProject={(proj) => {
+                const touched = touchProjectLastUsed(proj);
+                setSaveStatus('saved');
+                setOpenedProject(touched);
+                saveQueueRef.current = saveQueueRef.current
+                  .catch(() => {})
+                  .then(async () => {
+                    const list = await saveProjectRecord(touched, projectsRef.current);
+                    projectsRef.current = list;
+                    setProjects(list);
+                  });
+              }}
+              onRenameProject={setRenameTarget}
+              onDuplicateProject={handleDuplicate}
+              onExportProject={handleExport}
+              onDeleteProject={setDeleteTarget}
+              onViewUpdate={updater.openUpdateModal}
+            />
+          )}
 
-        {activeTab === 'templates' && (
-          <TemplatesScreen onUseTemplate={handleOpenCreateModal} />
-        )}
+          {activeTab === 'templates' && (
+            <TemplatesScreen onUseTemplate={handleOpenCreateModal} />
+          )}
 
-        {activeTab === 'learn' && (
-          <LearnScreen isStandalone={platform.isStandalone} />
-        )}
+          {activeTab === 'learn' && (
+            <LearnScreen isStandalone={platform.isStandalone} />
+          )}
 
-        {activeTab === 'settings' && (
-          <SettingsScreen
-            projectCount={projects.length}
-            platform={platform}
-            updater={updater}
-          />
-        )}
+          {activeTab === 'settings' && (
+            <SettingsScreen
+              projectCount={projects.length}
+              platform={platform}
+              updater={updater}
+            />
+          )}
+        </div>
       </main>
 
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-xl bg-[#1E2536] border border-white/15 text-xs sm:text-sm font-medium text-white shadow-xl whitespace-nowrap max-w-[90vw] truncate"
-          style={{bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))'}}
+          className="fixed left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-xl bg-[#1E2536] border border-white/15 text-base font-medium text-white shadow-xl whitespace-nowrap truncate"
+          style={{
+            bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))',
+            maxWidth: 'calc(100vw - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))',
+          }}
         >
           {toast}
         </div>

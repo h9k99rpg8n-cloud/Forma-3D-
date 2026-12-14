@@ -55,7 +55,7 @@ export function MirrorLineCustomizeSection({
             <h3 className="font-display text-base font-bold text-[#F3F4F6]">
               Línea de espejo
             </h3>
-            <p className="text-sm text-[#9CA3AF] mt-0.5 leading-snug">
+            <p className="text-base text-[#9CA3AF] mt-0.5 leading-snug">
               Personaliza el color, trazo, grosor y visibilidad de la línea guía del espejo.
             </p>
           </div>
@@ -73,7 +73,7 @@ export function MirrorLineCustomizeSection({
                 mirrorShowPlaneTint: DEFAULT_MIRROR_SHOW_PLANE_TINT,
               })
             }
-            className="min-h-[38px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 text-xs font-semibold text-[#D1D5DB] hover:text-white flex items-center gap-1.5 shrink-0 cursor-pointer forma-press"
+            className="min-h-[38px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 text-base font-semibold text-[#D1D5DB] hover:text-white flex items-center gap-1.5 shrink-0 cursor-pointer forma-press"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Por defecto</span>
@@ -82,7 +82,7 @@ export function MirrorLineCustomizeSection({
       </div>
 
       <div className="space-y-2">
-        <span className="block text-sm font-semibold text-[#D1D5DB]">
+        <span className="block text-base font-semibold text-[#D1D5DB]">
           Color de la línea
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -95,7 +95,7 @@ export function MirrorLineCustomizeSection({
                 aria-label={preset.label}
                 aria-pressed={selected}
                 onClick={() => onChangeSettings({...settings, mirrorLineColor: preset.hex})}
-                className={`min-h-[40px] px-2.5 rounded-xl border flex items-center gap-2 text-xs font-semibold cursor-pointer forma-press ${
+                className={`min-h-[40px] px-2.5 rounded-xl border flex items-center gap-2 text-base font-semibold cursor-pointer forma-press ${
                   selected
                     ? 'bg-white/12 border-white text-white'
                     : 'bg-[#0F131D] border-white/10 text-[#D1D5DB] hover:border-white/25'
@@ -110,7 +110,7 @@ export function MirrorLineCustomizeSection({
               </button>
             );
           })}
-          <label className="min-h-[40px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 flex items-center gap-2 text-xs font-semibold text-[#D1D5DB] cursor-pointer">
+          <label className="min-h-[40px] px-2.5 rounded-xl bg-[#0F131D] border border-white/12 flex items-center gap-2 text-base font-semibold text-[#D1D5DB] cursor-pointer">
             <span>Otro</span>
             <input
               type="color"
@@ -130,7 +130,7 @@ export function MirrorLineCustomizeSection({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <span className="block text-sm font-semibold text-[#D1D5DB]">Estilo de trazo</span>
+          <span className="block text-base font-semibold text-[#D1D5DB]">Estilo de trazo</span>
           <div className="grid grid-cols-2 gap-2">
             {STYLE_OPTIONS.map((opt) => {
               const active = settings.mirrorLineStyle === opt.value;
@@ -140,7 +140,7 @@ export function MirrorLineCustomizeSection({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onChangeSettings({...settings, mirrorLineStyle: opt.value})}
-                  className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold cursor-pointer forma-press ${
+                  className={`min-h-[40px] px-3 rounded-xl border text-base font-semibold cursor-pointer forma-press ${
                     active
                       ? 'bg-sky-500/20 border-sky-400 text-sky-200'
                       : 'bg-[#0F131D] border-white/10 text-[#D1D5DB] hover:border-white/25'
@@ -154,7 +154,7 @@ export function MirrorLineCustomizeSection({
         </div>
 
         <div className="space-y-1.5">
-          <span className="block text-sm font-semibold text-[#D1D5DB]">Grosor</span>
+          <span className="block text-base font-semibold text-[#D1D5DB]">Grosor</span>
           <div className="grid grid-cols-3 gap-1.5">
             {THICKNESS_OPTIONS.map((opt) => {
               const active = settings.mirrorLineThickness === opt.value;
@@ -164,7 +164,7 @@ export function MirrorLineCustomizeSection({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onChangeSettings({...settings, mirrorLineThickness: opt.value})}
-                  className={`min-h-[40px] px-2 rounded-xl border text-xs font-semibold cursor-pointer forma-press ${
+                  className={`min-h-[40px] px-2 rounded-xl border text-base font-semibold cursor-pointer forma-press ${
                     active
                       ? 'bg-sky-500/20 border-sky-400 text-sky-200'
                       : 'bg-[#0F131D] border-white/10 text-[#D1D5DB] hover:border-white/25'
@@ -179,7 +179,7 @@ export function MirrorLineCustomizeSection({
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 text-sm">
+        <div className="flex items-center justify-between gap-2 text-base">
           <label htmlFor="mirror-line-opacity" className="font-semibold text-[#D1D5DB]">
             Opacidad de la guía
           </label>
@@ -211,11 +211,11 @@ export function MirrorLineCustomizeSection({
         }
         className="w-full min-h-[48px] rounded-xl bg-[#0F131D] border border-white/10 px-3.5 py-2 flex items-center justify-between gap-3 text-left hover:border-white/25 cursor-pointer forma-press"
       >
-        <span className="text-sm font-semibold text-[#D1D5DB]">
+        <span className="text-base font-semibold text-[#D1D5DB]">
           Mostrar plano translúcido del espejo
         </span>
         <span
-          className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 ${
+          className={`px-2.5 py-1 rounded-lg text-base font-semibold shrink-0 ${
             settings.mirrorShowPlaneTint
               ? 'bg-sky-600 text-white'
               : 'bg-[#141821] text-[#9CA3AF] border border-white/10'

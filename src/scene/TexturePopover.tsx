@@ -87,8 +87,7 @@ export function TexturePopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] animate-forma-sheet"
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -131,14 +130,14 @@ export function TexturePopover({
                   <p className="text-base font-semibold text-[#F3F4F6] truncate">
                     {selectedObject.textureFileName || 'Textura aplicada'}
                   </p>
-                  <p className="text-sm text-emerald-300/90">
+                  <p className="text-base text-emerald-300/90">
                     Guardada sin conexión para vista y GLB
                   </p>
                 </div>
               </div>
 
               {selectedObject.textureTooHeavy && (
-                <div className="rounded-xl bg-amber-500/12 border border-amber-400/30 px-2.5 py-2 flex items-start gap-2 text-sm text-amber-200">
+                <div className="rounded-xl bg-amber-500/12 border border-amber-400/30 px-2.5 py-2 flex items-start gap-2 text-base text-amber-200">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     La imagen era grande y se optimizó automáticamente (máx. 1024 px) para evitar fallos en iPhone.

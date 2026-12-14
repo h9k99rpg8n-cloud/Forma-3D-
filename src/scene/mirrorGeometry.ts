@@ -1,6 +1,7 @@
 import {EditableMeshData, ObjectMirrorPlane} from '../types/forma';
 import {computeVerticesCentroid} from './editableMeshData';
 import {compactMeshVertices} from './meshVertexMerge';
+export {findClosestEdgeByMidpoint, findClosestFaceByCentroid} from './mirrorSubHelpers';
 
 export interface MirrorSymmetryMap {
   plane: ObjectMirrorPlane;
@@ -132,26 +133,6 @@ export function detectEditedPlaneSide(
   const c = computeVerticesCentroid(mesh.vertices, vertexIndices);
   const d = (c[0] - plane.point[0]) * n[0] + (c[1] - plane.point[1]) * n[1] + (c[2] - plane.point[2]) * n[2];
   return d >= 0 ? 1 : -1;
-}
-
-export function findClosestFaceByCentroid(
-  mesh: EditableMeshData,
-  targetCentroid: [number, number, number]
-): number {
-  let bestIdx = 0;
-  let bestD2 = Infinity;
-  for (let i = 0; i < mesh.faces.length; i++) {
-    const c = computeVerticesCentroid(mesh.vertices, mesh.faces[i]);
-    const dx = c[0] - targetCentroid[0];
-    const dy = c[1] - targetCentroid[1];
-    const dz = c[2] - targetCentroid[2];
-    const d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      bestIdx = i;
-    }
-  }
-  return bestIdx;
 }
 
 export function buildMirroredEditableMesh(

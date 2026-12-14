@@ -61,19 +61,30 @@ export function createLightRigPool(
     toneMapped: false,
   });
 
+  const applyShadowSize = (e: LightRigEntry, size: number) => {
+    if (e.light.shadow.mapSize.x === size) return;
+    e.light.shadow.mapSize.set(size, size);
+    if (e.light.shadow.map) {
+      e.light.shadow.map.dispose();
+      e.light.shadow.map = null;
+    }
+  };
+
   const refreshShadowBudgets = () => {
-    const shadowPoints = Array.from(entries.values()).filter(
-      (e) => e.kind === 'light_point' && e.rootMesh.visible && e.light.castShadow
-    );
-    const pointMapSize = shadowPoints.length >= 2 ? 512 : 1024;
-    for (const e of shadowPoints) {
-      if (e.light.shadow.mapSize.x !== pointMapSize) {
-        e.light.shadow.mapSize.set(pointMapSize, pointMapSize);
-        if (e.light.shadow.map) {
-          e.light.shadow.map.dispose();
-          e.light.shadow.map = null;
-        }
-      }
+    const shadowPoints: LightRigEntry[] = [];
+    const shadowFocused: LightRigEntry[] = [];
+    entries.forEach((e) => {
+      if (!e.rootMesh.visible || !e.light.castShadow) return;
+      if (e.kind === 'light_point') shadowPoints.push(e);
+      else shadowFocused.push(e);
+    });
+    const pointMapSize = shadowPoints.length >= 2 ? 256 : 512;
+    for (const e of shadowPoints) applyShadowSize(e, pointMapSize);
+
+    const manyFocused = shadowFocused.length >= 2;
+    for (const e of shadowFocused) {
+      const targetSize = manyFocused ? 512 : e.kind === 'light_spot' ? 768 : 1024;
+      applyShadowSize(e, targetSize);
     }
   };
 

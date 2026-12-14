@@ -69,6 +69,7 @@ export function SceneEditorOverlaysLayer({
           skyPreset={state.sky.preset}
           extrudeSession={state.extrudeSession}
           mergeSession={state.mergeSession}
+          bevelSession={state.bevelSession}
           cutSession={state.cutSession}
           mirror={{
             session: state.mirrorSession,
@@ -117,6 +118,10 @@ export function SceneEditorOverlaysLayer({
           onChangeMergeMode={state.setMergeMode}
           onMergeNearest={state.mergeWithNearestVertex}
           onCancelMerge={state.cancelVertexMerge}
+          onStartBevel={() => state.startBevel(state.subTarget)}
+          onChangeBevel={state.updateBevel}
+          onCommitBevel={state.commitBevel}
+          onCancelBevel={state.cancelBevel}
           onSubdivide={state.subdivideSelectedObject}
           onToggleSegments={ui.toggleSegmentsStrip}
           onPreviewSegments={state.previewObjectSegments}

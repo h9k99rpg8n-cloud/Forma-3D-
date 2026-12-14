@@ -29,6 +29,14 @@ function sanitizeRows(rawRows: unknown): ProjectRecord[] {
   return sortNewestFirst(clean);
 }
 
+function clearLegacyFallback(): void {
+  try {
+    window.localStorage.removeItem(FALLBACK_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
 function readFallback(): ProjectRecord[] {
   try {
     const raw = window.localStorage.getItem(FALLBACK_KEY);
@@ -87,7 +95,7 @@ export async function loadAllProjects(): Promise<ProjectRecord[]> {
   try {
     const db = await openDatabase();
     activeBackend = 'indexeddb';
-    return await new Promise<ProjectRecord[]>((resolve, reject) => {
+    const list = await new Promise<ProjectRecord[]>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
@@ -105,13 +113,18 @@ export async function loadAllProjects(): Promise<ProjectRecord[]> {
         reject(tx.error ?? new Error('Lectura cancelada en IndexedDB'));
       };
     });
+    clearLegacyFallback();
+    return list;
   } catch {
     activeBackend = 'localstorage';
     return readFallback();
   }
 }
 
-export async function saveProjectRecord(project: ProjectRecord): Promise<ProjectRecord[]> {
+export async function saveProjectRecord(
+  project: ProjectRecord,
+  existingList?: ProjectRecord[]
+): Promise<ProjectRecord[]> {
   try {
     const db = await openDatabase();
     activeBackend = 'indexeddb';
@@ -132,9 +145,14 @@ export async function saveProjectRecord(project: ProjectRecord): Promise<Project
         reject(tx.error ?? new Error('Escritura cancelada en IndexedDB'));
       };
     });
-    const all = await loadAllProjects();
-    writeFallback(all);
-    return all;
+    clearLegacyFallback();
+    if (existingList) {
+      return sortNewestFirst([
+        project,
+        ...existingList.filter((item) => item.id !== project.id),
+      ]);
+    }
+    return await loadAllProjects();
   } catch (err) {
     if (isQuotaError(err)) {
       throw new Error(
@@ -147,7 +165,7 @@ export async function saveProjectRecord(project: ProjectRecord): Promise<Project
         : new Error('No se pudo guardar el proyecto en IndexedDB.');
     }
     activeBackend = 'localstorage';
-    const current = readFallback();
+    const current = existingList ?? readFallback();
     const filtered = current.filter((item) => item.id !== project.id);
     const next = sortNewestFirst([project, ...filtered]);
     writeFallback(next);
@@ -155,7 +173,10 @@ export async function saveProjectRecord(project: ProjectRecord): Promise<Project
   }
 }
 
-export async function removeProjectRecord(id: string): Promise<ProjectRecord[]> {
+export async function removeProjectRecord(
+  id: string,
+  existingList?: ProjectRecord[]
+): Promise<ProjectRecord[]> {
   try {
     const db = await openDatabase();
     activeBackend = 'indexeddb';
@@ -176,9 +197,11 @@ export async function removeProjectRecord(id: string): Promise<ProjectRecord[]> 
         reject(tx.error ?? new Error('Eliminación cancelada en IndexedDB'));
       };
     });
-    const all = await loadAllProjects();
-    writeFallback(all);
-    return all;
+    clearLegacyFallback();
+    if (existingList) {
+      return sortNewestFirst(existingList.filter((item) => item.id !== id));
+    }
+    return await loadAllProjects();
   } catch (err) {
     if (typeof window !== 'undefined' && 'indexedDB' in window) {
       throw err instanceof Error
@@ -186,7 +209,7 @@ export async function removeProjectRecord(id: string): Promise<ProjectRecord[]> 
         : new Error('No se pudo eliminar el proyecto de IndexedDB.');
     }
     activeBackend = 'localstorage';
-    const next = readFallback().filter((item) => item.id !== id);
+    const next = (existingList ?? readFallback()).filter((item) => item.id !== id);
     writeFallback(next);
     return next;
   }

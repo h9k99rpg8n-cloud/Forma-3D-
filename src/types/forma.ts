@@ -3,7 +3,7 @@ declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.5';
+    : '0.5.3';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -23,6 +23,8 @@ export type LightKind = 'light_directional' | 'light_point' | 'light_spot';
 export type DelkaKind = 'delka_2d' | 'delka_3d';
 
 export type TextKind = 'text_3d';
+
+export type TextFontWeight = 'normal' | 'bold';
 
 export type DelkaFilterId = 'none' | 'fog' | 'blur' | 'distort';
 
@@ -150,6 +152,8 @@ export interface SceneObjectRecord {
   textSize?: number;
   textDepth?: number;
   textAngleDeg?: number;
+  textFontWeight?: TextFontWeight;
+  textLetterSpacing?: number;
   visible?: boolean;
   locked?: boolean;
   createdAt: number;
@@ -167,6 +171,8 @@ export interface SceneObjectRecord {
   spotAngle?: number;
   penumbra?: number;
   colorTemperatureK?: number;
+  shadowRadius?: number;
+  sunElevationDeg?: number;
 }
 
 export interface ProjectRecord {

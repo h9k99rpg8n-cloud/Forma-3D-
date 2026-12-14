@@ -1,5 +1,5 @@
 import {Box, CheckCircle2, Download, FileBox, Loader2, Share2, X} from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {CSSProperties, useEffect, useState} from 'react';
 import {formatBytes} from '../storage/storageQuota';
 import {
   downloadExportedModelFile,
@@ -109,8 +109,8 @@ export function ExportModelSheet({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,440px)] animate-forma-sheet"
+        style={{'--popover-max': '440px'} as CSSProperties}
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -154,7 +154,7 @@ export function ExportModelSheet({
                 </div>
                 <div className="min-w-0">
                   <p className="text-base font-bold text-[#F3F4F6] leading-tight">OBJ (.obj)</p>
-                  <p className="text-sm text-[#9CA3AF]">Únicamente la malla</p>
+                  <p className="text-base text-[#9CA3AF]">Únicamente la malla</p>
                 </div>
               </button>
 
@@ -173,7 +173,7 @@ export function ExportModelSheet({
                 </div>
                 <div className="min-w-0">
                   <p className="text-base font-bold text-[#F3F4F6] leading-tight">GLB (.glb)</p>
-                  <p className="text-sm text-[#9CA3AF]">Color, material y textura</p>
+                  <p className="text-base text-[#9CA3AF]">Color, material y textura</p>
                 </div>
               </button>
             </div>
@@ -192,14 +192,14 @@ export function ExportModelSheet({
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">{result.fileName}</span>
                 </span>
-                <span className="font-mono-tabular text-sm text-[#9CA3AF] shrink-0">
+                <span className="font-mono-tabular text-base text-[#9CA3AF] shrink-0">
                   {formatBytes(result.sizeBytes)}
                 </span>
               </div>
 
               {result.captureDataUrl && (
                 <div className="space-y-1">
-                  <p className="text-sm text-[#9CA3AF]">
+                  <p className="text-base text-[#9CA3AF]">
                     Captura del modelo final para revisar errores:
                   </p>
                   <div className="rounded-xl overflow-hidden border border-white/12 bg-[#0F131D] aspect-video">
@@ -212,7 +212,7 @@ export function ExportModelSheet({
                 </div>
               )}
 
-              <p className="text-sm text-[#D1D5DB]">
+              <p className="text-base text-[#D1D5DB]">
                 {result.meshCount} {result.meshCount === 1 ? 'malla' : 'mallas'} ·{' '}
                 {result.vertexCount} vértices · {result.triangleCount} triángulos
                 {result.format === 'glb'
@@ -223,7 +223,7 @@ export function ExportModelSheet({
               </p>
 
               {statusMessage && (
-                <p className="text-sm text-blue-200">{statusMessage}</p>
+                <p className="text-base text-blue-200">{statusMessage}</p>
               )}
 
               <div className="flex gap-2">

@@ -9,11 +9,15 @@ import {
 import {
   clampNumber,
   MAX_LIGHT_RADIUS,
+  MAX_SHADOW_RADIUS,
   MAX_SPOT_ANGLE,
   MAX_SUN_ANGLE,
+  MAX_SUN_ELEVATION,
   MIN_LIGHT_RADIUS,
+  MIN_SHADOW_RADIUS,
   MIN_SPOT_ANGLE,
   MIN_SUN_ANGLE,
+  MIN_SUN_ELEVATION,
 } from './transformMath';
 
 export type LightPropsPatch = Partial<
@@ -23,6 +27,8 @@ export type LightPropsPatch = Partial<
     | 'castShadow'
     | 'lightRadius'
     | 'sunAngle'
+    | 'shadowRadius'
+    | 'sunElevationDeg'
     | 'distance'
     | 'decay'
     | 'spotAngle'
@@ -80,6 +86,12 @@ export function sanitizeLightPropsPatch(
   }
   if (typeof patch.sunAngle === 'number' && record.kind === 'light_directional') {
     next.sunAngle = clampNumber(patch.sunAngle, MIN_SUN_ANGLE, MAX_SUN_ANGLE, 1);
+  }
+  if (typeof patch.shadowRadius === 'number') {
+    next.shadowRadius = clampNumber(patch.shadowRadius, MIN_SHADOW_RADIUS, MAX_SHADOW_RADIUS, 1);
+  }
+  if (typeof patch.sunElevationDeg === 'number' && record.kind === 'light_directional') {
+    next.sunElevationDeg = clampNumber(patch.sunElevationDeg, MIN_SUN_ELEVATION, MAX_SUN_ELEVATION, 1);
   }
   if (typeof patch.distance === 'number' && record.kind !== 'light_directional') {
     next.distance = clampNumber(patch.distance, 0, 60, 1);

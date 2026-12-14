@@ -20,6 +20,8 @@ export function createNoopSceneController(): SceneEngineController {
     setToolMode: noop,
     setSubMode: noop,
     setSubTarget: noop,
+    setBevelDragActive: noop,
+    setExtraSelectedFaces: noop,
     previewObjectMeshData: noop,
     setCutPlaneMode: noop,
     getCutPlaneLocalData: () => null,

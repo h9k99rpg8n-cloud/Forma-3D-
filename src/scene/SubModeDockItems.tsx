@@ -5,6 +5,7 @@ import {
   Maximize2,
   Move,
   RotateCw,
+  Spline,
 } from 'lucide-react';
 import {
   SelectionSubMode,
@@ -18,11 +19,13 @@ export function SubModeDockItems(props: {
   subTarget: SubElementTarget | null;
   extrudeActive: boolean;
   mergeActive: boolean;
+  bevelActive: boolean;
   dockButtonBase: string;
   onSelectSubMode: (mode: SelectionSubMode) => void;
   onSelectTransformGroup: (mode: Exclude<TransformToolMode, 'select'>) => void;
   onStartExtrude: () => void;
   onStartMerge: () => void;
+  onStartBevel: () => void;
 }) {
   const {
     subMode,
@@ -30,15 +33,18 @@ export function SubModeDockItems(props: {
     subTarget,
     extrudeActive,
     mergeActive,
+    bevelActive,
     dockButtonBase,
     onSelectSubMode,
     onSelectTransformGroup,
     onStartExtrude,
     onStartMerge,
+    onStartBevel,
   } = props;
 
   const isVertex = subMode === 'vertex';
   const isFace = subMode === 'face';
+  const isEdge = subMode === 'edge';
 
   return (
     <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">
@@ -112,6 +118,26 @@ export function SubModeDockItems(props: {
         >
           <ArrowUpFromLine className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
           <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Extruir</span>
+        </button>
+      )}
+
+      {isEdge && (
+        <button
+          type="button"
+          onClick={onStartBevel}
+          disabled={subTarget?.type !== 'edge'}
+          aria-label="Biselar arista"
+          aria-pressed={bevelActive}
+          className={`${dockButtonBase} ${
+            subTarget?.type !== 'edge'
+              ? 'text-white/35 cursor-not-allowed'
+              : bevelActive
+                ? 'bg-amber-500/20 text-amber-300'
+                : 'text-white hover:bg-white/8 active:scale-[0.95]'
+          }`}
+        >
+          <Spline className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+          <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Biselar</span>
         </button>
       )}
 

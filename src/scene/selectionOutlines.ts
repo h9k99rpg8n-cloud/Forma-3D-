@@ -1,5 +1,9 @@
 import type * as THREE from 'three';
 
+let scratchChildBox: THREE.Box3 | null = null;
+let scratchRelMatrix: THREE.Matrix4 | null = null;
+let scratchInvParent: THREE.Matrix4 | null = null;
+
 export function computeLocalObjectBounds(
   three: typeof THREE,
   obj: THREE.Object3D,
@@ -15,9 +19,9 @@ export function computeLocalObjectBounds(
     return true;
   }
 
-  const childBox = new three.Box3();
-  const relMatrix = new three.Matrix4();
-  const invParent = new three.Matrix4();
+  const childBox = (scratchChildBox ??= new three.Box3());
+  const relMatrix = (scratchRelMatrix ??= new three.Matrix4());
+  const invParent = (scratchInvParent ??= new three.Matrix4());
   obj.updateMatrixWorld(true);
   invParent.copy(obj.matrixWorld).invert();
 

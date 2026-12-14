@@ -86,5 +86,8 @@ export function createSceneModeActions(params: {
       if (!mesh || !isEditablePrimitiveNode(mesh)) return null;
       return mirrorController.getLocalMirrorPlane(mesh);
     },
+    setExtraSelectedFaces(faceIndices: number[]) {
+      if (!isDisposed()) subElementController.setExtraSelectedFaces(faceIndices);
+    },
   };
 }

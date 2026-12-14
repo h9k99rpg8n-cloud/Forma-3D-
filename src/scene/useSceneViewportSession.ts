@@ -34,6 +34,7 @@ export function useSceneViewportSession(params: {
   interactionEnabled: boolean;
   activeTool: TransformToolMode;
   subMode: SelectionSubMode;
+  bevelActive: boolean;
   onSelectObject: (objectId: string | null) => void;
   onTransformLive: (payload: ObjectTransformPayload) => void;
   onTransformCommit: (payload: ObjectTransformPayload) => void;
@@ -43,6 +44,7 @@ export function useSceneViewportSession(params: {
   ) => void;
   onSubTransformLive: (payload: SubTransformPayload) => void;
   onSubTransformCommit: (payload: SubTransformPayload) => void;
+  onBevelDragDelta: (delta: number) => void;
   onLightPropsLive: (objectId: string, patch: LightPropsPatch) => void;
   onLightPropsCommit: (objectId: string, patch: LightPropsPatch) => void;
   onSkyAssetMissing?: (fileName?: string) => void;
@@ -66,12 +68,14 @@ export function useSceneViewportSession(params: {
     interactionEnabled,
     activeTool,
     subMode,
+    bevelActive,
     onSelectObject,
     onTransformLive,
     onTransformCommit,
     onSubSelectChange,
     onSubTransformLive,
     onSubTransformCommit,
+    onBevelDragDelta,
     onLightPropsLive,
     onLightPropsCommit,
     onSkyAssetMissing,
@@ -100,6 +104,8 @@ export function useSceneViewportSession(params: {
   subPreviewRef.current = onSubTransformLive;
   const subCommitRef = useRef(onSubTransformCommit);
   subCommitRef.current = onSubTransformCommit;
+  const bevelDragRef = useRef(onBevelDragDelta);
+  bevelDragRef.current = onBevelDragDelta;
   const lightPreviewRef = useRef(onLightPropsLive);
   lightPreviewRef.current = onLightPropsLive;
   const lightCommitRef = useRef(onLightPropsCommit);
@@ -186,6 +192,7 @@ export function useSceneViewportSession(params: {
         !cancelled && subSelectRef.current(target, centroid),
       onSubTransformLive: (payload) => !cancelled && subPreviewRef.current(payload),
       onSubTransformCommit: (payload) => !cancelled && subCommitRef.current(payload),
+      onBevelDragDelta: (delta) => !cancelled && bevelDragRef.current(delta),
       onLightPropsLive: (id, patch) => !cancelled && lightPreviewRef.current(id, patch),
       onLightPropsCommit: (id, patch) => !cancelled && lightCommitRef.current(id, patch),
       onSkyAssetMissing: (fileName) => !cancelled && skyMissingRef.current?.(fileName),
@@ -226,6 +233,10 @@ export function useSceneViewportSession(params: {
   useEffect(() => {
     controllerRef.current?.setSubMode(subMode);
   }, [subMode, ready, controllerRef]);
+
+  useEffect(() => {
+    controllerRef.current?.setBevelDragActive(bevelActive);
+  }, [bevelActive, ready, controllerRef]);
 
   useEffect(() => {
     controllerRef.current?.setGridVisible(gridVisible);

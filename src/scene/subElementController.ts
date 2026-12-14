@@ -11,6 +11,7 @@ export interface SubElementController {
   getSubMode: () => SelectionSubMode;
   getSelectedTarget: () => SubElementTarget | null;
   setSelectedTarget: (target: SubElementTarget | null) => void;
+  setExtraSelectedFaces: (faces: number[]) => void;
   getGizmoPivot: () => THREE.Object3D | null;
   setActiveMesh: (mesh: THREE.Mesh | null) => void;
   setEnabled: (enabled: boolean) => void;
@@ -56,6 +57,7 @@ export function createSubElementController(params: {
   let subMode: SelectionSubMode = 'object';
   let activeMesh: THREE.Mesh | null = null;
   let selectedTarget: SubElementTarget | null = null;
+  let extraFaces: number[] = [];
   let dragSnapshot: VerticesSnapshot | null = null;
   let numericSnapshot: VerticesSnapshot | null = null;
 
@@ -82,7 +84,7 @@ export function createSubElementController(params: {
 
   const refreshVisuals = () => {
     resetPivot();
-    overlay.sync(activeMesh, subMode, selectedTarget);
+    overlay.sync(activeMesh, subMode, selectedTarget, extraFaces);
     onRequestRender();
   };
 
@@ -163,7 +165,7 @@ export function createSubElementController(params: {
       applyMirrorSymmetryToVertices(topo.data.vertices, snap.indices, mirrorSym);
     }
     syncGeometryPositions(activeMesh.geometry, topo.data.vertices, topo);
-    overlay.sync(activeMesh, subMode, selectedTarget);
+    overlay.sync(activeMesh, subMode, selectedTarget, extraFaces);
     onRequestRender();
   };
 
@@ -181,6 +183,7 @@ export function createSubElementController(params: {
       if (subMode === mode) return;
       subMode = mode;
       selectedTarget = null;
+      extraFaces = [];
       dragSnapshot = null;
       numericSnapshot = null;
       emitSelection();
@@ -193,12 +196,17 @@ export function createSubElementController(params: {
       numericSnapshot = null;
       emitSelection();
     },
+    setExtraSelectedFaces: (faces) => {
+      extraFaces = [...faces];
+      refreshVisuals();
+    },
     getGizmoPivot: () =>
       subMode !== 'object' && selectedTarget && activeMesh ? subPivot : null,
     setActiveMesh: (mesh) => {
       if (activeMesh === mesh) return refreshVisuals();
       activeMesh = mesh;
       selectedTarget = null;
+      extraFaces = [];
       dragSnapshot = null;
       numericSnapshot = null;
       if (!mesh && subMode !== 'object') subMode = 'object';

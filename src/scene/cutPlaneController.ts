@@ -103,6 +103,8 @@ export function createCutPlaneController(params: {
     onRequestRender();
   };
 
+  const localNormalScratch = new three.Vector3();
+
   const getLocalCutPlane = (targetMesh: THREE.Mesh) => {
     if (!active) return null;
     root.updateMatrixWorld(true);
@@ -114,11 +116,11 @@ export function createCutPlaneController(params: {
     // Transform world plane normal to object local space via M^T_3x3
     const e = targetMesh.matrixWorld.elements;
     normalMat.set(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]);
-    const localNormal = worldNormal.clone().applyMatrix3(normalMat).normalize();
+    localNormalScratch.copy(worldNormal).applyMatrix3(normalMat).normalize();
 
     return {
       point: [localOrigin.x, localOrigin.y, localOrigin.z] as [number, number, number],
-      normal: [localNormal.x, localNormal.y, localNormal.z] as [number, number, number],
+      normal: [localNormalScratch.x, localNormalScratch.y, localNormalScratch.z] as [number, number, number],
     };
   };
 
@@ -133,6 +135,7 @@ export function createCutPlaneController(params: {
   };
 
   const borderColorScratch = new three.Color();
+  const whiteScratch = new three.Color('#FFFFFF');
 
   const setStyle = (colorHex: string, opacity: number) => {
     const cleanColor = /^#[0-9a-fA-F]{6}$/.test(colorHex) ? colorHex : '#EF4444';
@@ -141,7 +144,7 @@ export function createCutPlaneController(params: {
       : 0.34;
     planeMat.color.set(cleanColor);
     planeMat.opacity = cleanOpacity;
-    borderColorScratch.set(cleanColor).lerp(new three.Color('#FFFFFF'), 0.42);
+    borderColorScratch.set(cleanColor).lerp(whiteScratch, 0.42);
     borderMat.color.copy(borderColorScratch);
     onRequestRender();
   };

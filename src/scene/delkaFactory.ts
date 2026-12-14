@@ -48,6 +48,8 @@ export function createDelkaMeshPool(
   };
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onVisibilityChange);
+    window.addEventListener('pageshow', onVisibilityChange);
   }
 
   const bindPlaceholderForReload = (handle: DelkaMeshHandle) => {
@@ -215,6 +217,8 @@ export function createDelkaMeshPool(
       poolDisposed = true;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.removeEventListener('pagehide', onVisibilityChange);
+        window.removeEventListener('pageshow', onVisibilityChange);
       }
       for (const handle of Array.from(handles.values())) disposeMesh(handle.mesh);
       handles.clear();

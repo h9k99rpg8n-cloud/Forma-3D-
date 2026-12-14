@@ -9,7 +9,8 @@ export interface SubElementOverlay {
   sync: (
     mesh: THREE.Mesh | null,
     subMode: SelectionSubMode,
-    target: SubElementTarget | null
+    target: SubElementTarget | null,
+    extraFaces?: number[]
   ) => void;
   dispose: () => void;
 }
@@ -119,7 +120,8 @@ export function createSubElementOverlay(
   const sync = (
     mesh: THREE.Mesh | null,
     subMode: SelectionSubMode,
-    target: SubElementTarget | null
+    target: SubElementTarget | null,
+    extraFaces: number[] = []
   ) => {
     clearDynamicChildren();
     if (!mesh || subMode === 'object' || !mesh.visible) {
@@ -201,41 +203,46 @@ export function createSubElementOverlay(
       return;
     }
 
-    if (subMode === 'face' && target?.type === 'face') {
-      const face = topology.data.faces[target.faceIndex];
-      if (!face || face.length < 3) return;
-      const triCount = face.length - 2;
-      const triPos = new Float32Array(triCount * 9);
-      for (let i = 1; i < face.length - 1; i++) {
-        const triVerts = [face[0], face[i], face[i + 1]];
-        const base = (i - 1) * 9;
-        for (let k = 0; k < 3; k++) {
-          const vi = triVerts[k];
-          triPos[base + k * 3] = verts[vi * 3] * sx;
-          triPos[base + k * 3 + 1] = verts[vi * 3 + 1] * sy;
-          triPos[base + k * 3 + 2] = verts[vi * 3 + 2] * sz;
+    if (subMode === 'face' && (target?.type === 'face' || extraFaces.length > 0)) {
+      const faceSet = new Set<number>(extraFaces);
+      if (target?.type === 'face' && extraFaces.length === 0) faceSet.add(target.faceIndex);
+      const triVertsFlat: number[] = [];
+      for (const fi of faceSet) {
+        const f = topology.data.faces[fi];
+        if (!f || f.length < 3) continue;
+        for (let i = 1; i < f.length - 1; i++) triVertsFlat.push(f[0], f[i], f[i + 1]);
+      }
+      if (triVertsFlat.length >= 3) {
+        const triPos = new Float32Array(triVertsFlat.length * 3);
+        for (let k = 0; k < triVertsFlat.length; k++) {
+          const vi = triVertsFlat[k];
+          triPos[k * 3] = verts[vi * 3] * sx;
+          triPos[k * 3 + 1] = verts[vi * 3 + 1] * sy;
+          triPos[k * 3 + 2] = verts[vi * 3 + 2] * sz;
         }
+        const fGeo = new three.BufferGeometry();
+        fGeo.setAttribute('position', new three.BufferAttribute(triPos, 3));
+        faceSelMesh = new three.Mesh(fGeo, faceSelMat);
+        faceSelMesh.raycast = () => {};
+        faceSelMesh.renderOrder = 3;
+        group.add(faceSelMesh);
       }
-      const fGeo = new three.BufferGeometry();
-      fGeo.setAttribute('position', new three.BufferAttribute(triPos, 3));
-      faceSelMesh = new three.Mesh(fGeo, faceSelMat);
-      faceSelMesh.raycast = () => {};
-      faceSelMesh.renderOrder = 3;
-      group.add(faceSelMesh);
-
-      const borderPos = new Float32Array(face.length * 3);
-      for (let i = 0; i < face.length; i++) {
-        const vi = face[i];
-        borderPos[i * 3] = verts[vi * 3] * sx;
-        borderPos[i * 3 + 1] = verts[vi * 3 + 1] * sy;
-        borderPos[i * 3 + 2] = verts[vi * 3 + 2] * sz;
+      const borderFace = target?.type === 'face' ? topology.data.faces[target.faceIndex] : undefined;
+      if (borderFace && borderFace.length >= 3 && extraFaces.length === 0) {
+        const borderPos = new Float32Array(borderFace.length * 3);
+        for (let i = 0; i < borderFace.length; i++) {
+          const vi = borderFace[i];
+          borderPos[i * 3] = verts[vi * 3] * sx;
+          borderPos[i * 3 + 1] = verts[vi * 3 + 1] * sy;
+          borderPos[i * 3 + 2] = verts[vi * 3 + 2] * sz;
+        }
+        const bGeo = new three.BufferGeometry();
+        bGeo.setAttribute('position', new three.BufferAttribute(borderPos, 3));
+        faceBorderLoop = new three.LineLoop(bGeo, faceBorderMat);
+        faceBorderLoop.raycast = () => {};
+        faceBorderLoop.renderOrder = 4;
+        group.add(faceBorderLoop);
       }
-      const bGeo = new three.BufferGeometry();
-      bGeo.setAttribute('position', new three.BufferAttribute(borderPos, 3));
-      faceBorderLoop = new three.LineLoop(bGeo, faceBorderMat);
-      faceBorderLoop.raycast = () => {};
-      faceBorderLoop.renderOrder = 4;
-      group.add(faceBorderLoop);
     }
   };
 

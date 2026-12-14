@@ -14,7 +14,7 @@ import {
 } from './historyCommands';
 import {cloneSkySettings} from './skyDefaults';
 
-export const MAX_HISTORY_STEPS = 50;
+export const MAX_HISTORY_STEPS = 24;
 
 export interface SceneHistoryState {
   entries: HistoryEntry[];

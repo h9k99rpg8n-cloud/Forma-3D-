@@ -1,12 +1,15 @@
 import {Check, Search, Sparkles, X} from 'lucide-react';
-import {useEffect, useMemo, useState} from 'react';
+import {CSSProperties, useEffect, useMemo, useState} from 'react';
 import {MaterialPresetId, SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {
   MATERIAL_PRESETS,
   normalizeMaterialSearchText,
 } from './materialPresets';
-import {getMaterialSpherePreviewUrl} from './materialProceduralTextures';
+import {
+  getCachedMaterialSphereUrls,
+  renderThreeMaterialSpherePreviews,
+} from './materialSpherePreviewRenderer';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 interface MaterialPresetsPopoverProps {
@@ -23,26 +26,32 @@ export function MaterialPresetsPopover({
   onTogglePreset,
 }: MaterialPresetsPopoverProps) {
   const [query, setQuery] = useState('');
+  const [sphereUrls, setSphereUrls] = useState<Map<MaterialPresetId, string>>(
+    () => new Map(getCachedMaterialSphereUrls())
+  );
 
   useEffect(() => {
     if (!open) {
       setQuery('');
       return;
     }
+    let cancelled = false;
+    if (sphereUrls.size < MATERIAL_PRESETS.length) {
+      void renderThreeMaterialSpherePreviews()
+        .then((urls) => {
+          if (!cancelled) setSphereUrls(urls);
+        })
+        .catch(() => {});
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  const sphereUrls = useMemo(() => {
-    const map = new Map<MaterialPresetId, string>();
-    for (const item of MATERIAL_PRESETS) {
-      map.set(item.id, getMaterialSpherePreviewUrl(item.id));
-    }
-    return map;
-  }, []);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose, sphereUrls.size]);
 
   const filteredPresets = useMemo(() => {
     const clean = normalizeMaterialSearchText(query);
@@ -79,8 +88,8 @@ export function MaterialPresetsPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,440px)] animate-forma-sheet"
+        style={{'--popover-max': '440px'} as CSSProperties}
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">

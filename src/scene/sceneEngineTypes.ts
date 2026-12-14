@@ -39,6 +39,8 @@ export interface SceneEngineController {
   setToolMode: (tool: TransformToolMode) => void;
   setSubMode: (mode: SelectionSubMode) => void;
   setSubTarget: (target: SubElementTarget | null) => void;
+  setBevelDragActive: (active: boolean) => void;
+  setExtraSelectedFaces: (faceIndices: number[]) => void;
   previewObjectMeshData: (objectId: string, meshData: EditableMeshData) => void;
   setCutPlaneMode: (active: boolean, tool?: 'move' | 'rotate') => void;
   getCutPlaneLocalData: (
@@ -129,6 +131,7 @@ export interface MountSceneEngineParams {
   ) => void;
   onSubTransformLive?: (payload: SubTransformPayload) => void;
   onSubTransformCommit?: (payload: SubTransformPayload) => void;
+  onBevelDragDelta?: (delta: number) => void;
   onLightPropsLive?: (objectId: string, patch: LightPropsPatch) => void;
   onLightPropsCommit?: (objectId: string, patch: LightPropsPatch) => void;
   onSkyAssetMissing?: (fileName?: string) => void;

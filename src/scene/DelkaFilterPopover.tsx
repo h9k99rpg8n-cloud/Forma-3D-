@@ -1,5 +1,5 @@
 import {Check, CloudFog, Droplets, Sparkles, Waves, X} from 'lucide-react';
-import {useEffect} from 'react';
+import {CSSProperties, useEffect} from 'react';
 import {DelkaFilterId, SceneObjectRecord} from '../types/forma';
 import {
   DELKA_FILTER_OPTIONS,
@@ -69,8 +69,8 @@ export function DelkaFilterPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,430px)] animate-forma-sheet"
+        style={{'--popover-max': '430px'} as CSSProperties}
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -126,10 +126,10 @@ export function DelkaFilterPopover({
                       <Check className="w-2.5 h-2.5" strokeWidth={3} />
                     </span>
                   </div>
-                  <span className="text-xs font-semibold text-[#F3F4F6] whitespace-nowrap leading-tight">
+                  <span className="text-base font-semibold text-[#F3F4F6] whitespace-nowrap leading-tight">
                     {option.label}
                   </span>
-                  <span className="text-[10px] text-[#9CA3AF] whitespace-nowrap leading-tight">
+                  <span className="text-base text-[#9CA3AF] whitespace-nowrap leading-tight">
                     {option.shortDesc}
                   </span>
                 </button>

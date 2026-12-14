@@ -8,17 +8,22 @@
 }
 
 html,
-body {
+body,
+#root {
   background-color: #0B0D12;
   color: #F3F4F6;
   font-family: var(--font-body);
   letter-spacing: 0.01em;
-  min-height: 100dvh;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
   overscroll-behavior: none;
   overscroll-behavior-y: none;
-  overflow-x: hidden;
   touch-action: manipulation;
 }
 
@@ -121,12 +126,22 @@ input:not([type='range']):not([type='checkbox']):not([type='radio']),
 select,
 textarea {
   font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .forma-popover-scroll {
   max-height: min(
-    62dvh,
-    calc(100dvh - 8.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+    60dvh,
+    calc(100dvh - 9.4rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+  );
+}
+
+.forma-popover-box {
+  bottom: calc(5.15rem + env(safe-area-inset-bottom, 0px));
+  width: min(
+    calc(100vw - 1.25rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)),
+    var(--popover-max, 420px)
   );
 }
 
@@ -150,7 +165,7 @@ textarea {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
-  width: min(94vw, 410px);
+  width: min(calc(100vw - 1.25rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 410px);
 }
 
 @supports (anchor-name: --forma-dock) {
@@ -163,7 +178,7 @@ textarea {
     bottom: auto;
     transform: none;
     margin-bottom: 10px;
-    width: min(94vw, 410px);
+    width: min(calc(100vw - 1.25rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 410px);
   }
 }
 

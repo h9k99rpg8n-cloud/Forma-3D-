@@ -69,6 +69,12 @@ export const MIN_SUN_ANGLE = 0.5;
 export const MAX_SUN_ANGLE = 45;
 export const MIN_SPOT_ANGLE = 5;
 export const MAX_SPOT_ANGLE = 85;
+export const MIN_SHADOW_RADIUS = 0;
+export const MAX_SHADOW_RADIUS = 20;
+export const DEFAULT_SHADOW_RADIUS = 2.5;
+export const MIN_SUN_ELEVATION = 5;
+export const MAX_SUN_ELEVATION = 90;
+export const DEFAULT_SUN_ELEVATION = 52;
 
 export function clampNumber(
   value: number,

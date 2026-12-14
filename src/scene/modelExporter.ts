@@ -1,5 +1,8 @@
 import type * as THREE from 'three';
+import {captureCleanModelSnapshot, captureSceneThumbnail} from './sceneCapture';
 import {collectExportWorldPose} from './sceneHierarchySync';
+
+export {captureSceneThumbnail};
 
 export type ModelExportFormat = 'obj' | 'glb';
 
@@ -24,95 +27,6 @@ export function slugifyModelFileName(name: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'modelo-forma3d'
   );
-}
-
-function captureCleanModelSnapshot(params: {
-  scene: THREE.Scene;
-  camera: THREE.Camera;
-  renderer: THREE.WebGLRenderer;
-  meshMap: Map<string, THREE.Mesh>;
-}): string | null {
-  const {scene, camera, renderer, meshMap} = params;
-  const hidden: THREE.Object3D[] = [];
-
-  const hideIfVisible = (obj: THREE.Object3D) => {
-    if (!obj.visible) return;
-    obj.visible = false;
-    hidden.push(obj);
-  };
-
-  scene.traverse((obj) => {
-    const tagged = obj as THREE.Object3D & {isTransformControls?: boolean};
-    if (
-      obj.userData.isEditorHelper ||
-      obj.userData.isSelectionOutline ||
-      obj.name === 'FormaSubElementOverlay' ||
-      tagged.isTransformControls
-    ) {
-      hideIfVisible(obj);
-    }
-  });
-
-  meshMap.forEach((mesh) => {
-    if (!mesh.userData.isLight) return;
-    for (const child of mesh.children) {
-      if (!(child as THREE.Light).isLight) {
-        hideIfVisible(child);
-      }
-    }
-  });
-
-  try {
-    renderer.render(scene, camera);
-    return renderer.domElement.toDataURL('image/png');
-  } catch {
-    return null;
-  } finally {
-    for (const obj of hidden) {
-      obj.visible = true;
-    }
-    renderer.render(scene, camera);
-  }
-}
-
-export function captureSceneThumbnail(params: {
-  scene: THREE.Scene;
-  camera: THREE.Camera;
-  renderer: THREE.WebGLRenderer;
-  meshMap: Map<string, THREE.Mesh>;
-}): string | null {
-  const raw = captureCleanModelSnapshot(params);
-  if (!raw) return null;
-  const srcCanvas = params.renderer.domElement;
-  if (srcCanvas.width <= 0 || srcCanvas.height <= 0) return raw;
-
-  try {
-    const outW = 320;
-    const outH = 200;
-    const outCanvas = document.createElement('canvas');
-    outCanvas.width = outW;
-    outCanvas.height = outH;
-    const ctx = outCanvas.getContext('2d');
-    if (!ctx) return raw;
-
-    const srcRatio = srcCanvas.width / srcCanvas.height;
-    const dstRatio = outW / outH;
-    let sx = 0;
-    let sy = 0;
-    let sw = srcCanvas.width;
-    let sh = srcCanvas.height;
-    if (srcRatio > dstRatio) {
-      sw = Math.round(srcCanvas.height * dstRatio);
-      sx = Math.round((srcCanvas.width - sw) * 0.5);
-    } else if (srcRatio < dstRatio) {
-      sh = Math.round(srcCanvas.width / dstRatio);
-      sy = Math.round((srcCanvas.height - sh) * 0.5);
-    }
-    ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
-    return outCanvas.toDataURL('image/jpeg', 0.76);
-  } catch {
-    return raw;
-  }
 }
 
 export async function exportSceneToModel(params: {

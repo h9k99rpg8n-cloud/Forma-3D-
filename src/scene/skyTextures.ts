@@ -132,6 +132,9 @@ export function createBuiltinSkyTexture(
   return texture;
 }
 
+const MAX_CUSTOM_SKY_W = 1280;
+const MAX_CUSTOM_SKY_H = 768;
+
 export async function loadCustomSkyTexture(
   three: typeof THREE,
   assetId: string
@@ -147,7 +150,24 @@ export async function loadCustomSkyTexture(
       el.onerror = () => reject(new Error('No se pudo cargar la textura personalizada.'));
       el.src = url;
     });
-    const texture = new three.Texture(img);
+    const natW = Math.max(1, img.naturalWidth || img.width || 512);
+    const natH = Math.max(1, img.naturalHeight || img.height || 256);
+    const scale = Math.min(1, MAX_CUSTOM_SKY_W / natW, MAX_CUSTOM_SKY_H / natH);
+    const outW = Math.max(2, Math.round(natW * scale));
+    const outH = Math.max(2, Math.round(natH * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      const texture = new three.Texture(img);
+      texture.mapping = three.EquirectangularReflectionMapping;
+      texture.colorSpace = three.SRGBColorSpace;
+      texture.needsUpdate = true;
+      return texture;
+    }
+    ctx.drawImage(img, 0, 0, outW, outH);
+    const texture = new three.CanvasTexture(canvas);
     texture.mapping = three.EquirectangularReflectionMapping;
     texture.colorSpace = three.SRGBColorSpace;
     texture.needsUpdate = true;

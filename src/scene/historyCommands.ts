@@ -20,9 +20,13 @@ export type HistoryActionType =
   | 'sub_scale'
   | 'sub_extrude'
   | 'sub_merge'
+  | 'sub_bevel'
   | 'subdivide'
   | 'segments'
   | 'cut'
+  | 'join'
+  | 'unify'
+  | 'separate'
   | 'mirror_on'
   | 'mirror_line'
   | 'mirror_off'
@@ -139,9 +143,13 @@ export function buildHistoryLabel(
     case 'sub_scale': return `Escalar ${objectName}`;
     case 'sub_extrude': return `Extruir ${objectName}`;
     case 'sub_merge': return `Fusionar ${objectName}`;
+    case 'sub_bevel': return `Biselar ${objectName}`;
     case 'subdivide': return `Subdividir ${objectName}`;
     case 'segments': return `Segmentos de ${objectName}`;
     case 'cut': return `Cortar ${objectName}`;
+    case 'join': return `Unir ${objectName}`;
+    case 'unify': return `Unificar ${objectName}`;
+    case 'separate': return `Separar ${objectName}`;
     case 'mirror_on': return `Activar espejo en ${objectName}`;
     case 'mirror_line': return `Mover línea de espejo en ${objectName}`;
     case 'mirror_off': return `Desactivar espejo en ${objectName}`;

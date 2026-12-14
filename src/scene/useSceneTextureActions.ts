@@ -51,9 +51,6 @@ export function useSceneTextureActions({
       if (nextColor !== currentColor) {
         controllerRef.current?.setObjectColor(objectId, nextColor);
       }
-      if (target.roughness !== undefined) {
-        controllerRef.current?.setObjectSurfaceProps(objectId, {roughness: undefined});
-      }
       controllerRef.current?.setObjectMaterialPreset(objectId, presetId);
 
       const nextObjects = objectsRef.current.map((item) =>
@@ -62,7 +59,6 @@ export function useSceneTextureActions({
               ...item,
               color: nextColor,
               materialPreset: presetId,
-              roughness: undefined,
             }
           : item
       );

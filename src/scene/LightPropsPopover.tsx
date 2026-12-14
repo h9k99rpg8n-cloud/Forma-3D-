@@ -5,11 +5,16 @@ import {getDefaultLightFields, getLightDefinition, isLightKind} from './lightCat
 import {LightSliderInputRow} from './LightSliderInputRow';
 import {LightPropsPatch} from './sceneObjectUpdates';
 import {SunAngleWheel} from './SunAngleWheel';
+import {SunElevationControl} from './SunElevationControl';
 import {
   clampNumber,
+  DEFAULT_SHADOW_RADIUS,
+  DEFAULT_SUN_ELEVATION,
   MAX_LIGHT_RADIUS,
+  MAX_SHADOW_RADIUS,
   MAX_SPOT_ANGLE,
   MIN_LIGHT_RADIUS,
+  MIN_SHADOW_RADIUS,
   MIN_SPOT_ANGLE,
 } from './transformMath';
 import {stopSceneEventBleed} from './usePopoverHost';
@@ -53,6 +58,13 @@ export function LightPropsPopover({
   const castShadow = selectedObject.castShadow !== false;
   const lightRadius = clampNumber(selectedObject.lightRadius ?? selectedObject.scale?.[0] ?? 0.35, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2);
   const sunAngle = selectedObject.sunAngle ?? defaults.sunAngle ?? 5;
+  const shadowRadius = clampNumber(
+    selectedObject.shadowRadius ?? defaults.shadowRadius ?? DEFAULT_SHADOW_RADIUS,
+    MIN_SHADOW_RADIUS,
+    MAX_SHADOW_RADIUS,
+    1
+  );
+  const sunElevationDeg = selectedObject.sunElevationDeg ?? DEFAULT_SUN_ELEVATION;
   const distance = selectedObject.distance ?? defaults.distance ?? 12;
   const decay = selectedObject.decay ?? defaults.decay ?? 2;
   const spotAngle = clampNumber(selectedObject.spotAngle ?? defaults.spotAngle ?? 35, MIN_SPOT_ANGLE, MAX_SPOT_ANGLE, 1);
@@ -78,8 +90,7 @@ export function LightPropsPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{bottom: 'calc(5.15rem + env(safe-area-inset-bottom, 0px))'}}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] animate-forma-sheet"
+        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -204,12 +215,32 @@ export function LightPropsPopover({
                 </button>
               </div>
 
-              {kind === 'light_directional' && (
-                <SunAngleWheel
-                  value={sunAngle}
-                  onPreview={(v) => onPreviewLightProps(id, {sunAngle: v})}
-                  onCommit={(v) => onCommitLightProps(id, {sunAngle: v})}
+              <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3">
+                <LightSliderInputRow
+                  label="Sombra suave (suavizado)"
+                  value={shadowRadius}
+                  min={MIN_SHADOW_RADIUS}
+                  max={MAX_SHADOW_RADIUS}
+                  step={0.5}
+                  decimals={1}
+                  onPreview={(v) => onPreviewLightProps(id, {shadowRadius: v})}
+                  onCommit={(v) => onCommitLightProps(id, {shadowRadius: v})}
                 />
+              </div>
+
+              {kind === 'light_directional' && (
+                <>
+                  <SunElevationControl
+                    value={sunElevationDeg}
+                    onPreview={(v) => onPreviewLightProps(id, {sunElevationDeg: v})}
+                    onCommit={(v) => onCommitLightProps(id, {sunElevationDeg: v})}
+                  />
+                  <SunAngleWheel
+                    value={sunAngle}
+                    onPreview={(v) => onPreviewLightProps(id, {sunAngle: v})}
+                    onCommit={(v) => onCommitLightProps(id, {sunAngle: v})}
+                  />
+                </>
               )}
 
               {kind === 'light_point' && (

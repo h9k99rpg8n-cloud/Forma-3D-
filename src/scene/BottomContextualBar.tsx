@@ -37,6 +37,7 @@ interface BottomContextualBarProps {
   segmentsStripOpen: boolean;
   extrudeActive: boolean;
   mergeActive: boolean;
+  bevelActive: boolean;
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
   skyPreset: SkyPresetKind;
@@ -62,6 +63,7 @@ interface BottomContextualBarProps {
   onSelectTransformGroup: (mode: Exclude<TransformToolMode, 'select'>) => void;
   onStartExtrude: () => void;
   onStartMerge: () => void;
+  onStartBevel: () => void;
   onSubdivide: () => void;
   onToggleSegments: () => void;
   onStartCut: () => void;
@@ -89,13 +91,13 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount,
     activePanel, activeTool, subMode, subTarget, materialDockOpen, segmentsStripOpen,
-    extrudeActive, mergeActive, cutSession, mirror, skyPreset,
+    extrudeActive, mergeActive, bevelActive, cutSession, mirror, skyPreset,
     onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect, onCreateGroupFromMulti,
     onJoinMulti, onUnifyMulti, onSeparateMulti, onCancelMultiSelect,
     onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
     onDeselect, onUnlockNode, onDuplicateNode, onRequestDeleteNode, onOpenGroup,
     onSelectSubMode, onSelectTransformGroup,
-    onStartExtrude, onStartMerge, onSubdivide, onToggleSegments,
+    onStartExtrude, onStartMerge, onStartBevel, onSubdivide, onToggleSegments,
     onStartCut, onSetCutTool, onApplyCut, onCancelCut,
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
     onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp, onOpenLightShadows,
@@ -158,6 +160,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           segmentsStripOpen={segmentsStripOpen}
           extrudeActive={extrudeActive}
           mergeActive={mergeActive}
+          bevelActive={bevelActive}
           cutSession={cutSession}
           mirror={mirror}
           dockButtonBase={dockButtonBase}
@@ -169,6 +172,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           onSelectTransformGroup={onSelectTransformGroup}
           onStartExtrude={onStartExtrude}
           onStartMerge={onStartMerge}
+          onStartBevel={onStartBevel}
           onSubdivide={onSubdivide}
           onToggleSegments={onToggleSegments}
           onStartCut={onStartCut}

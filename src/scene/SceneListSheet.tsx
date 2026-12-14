@@ -1,4 +1,3 @@
-import {FolderPlus, Home} from 'lucide-react';
 import {CSSProperties, useEffect, useMemo, useRef, useState} from 'react';
 import {
   EditorSettings,
@@ -11,10 +10,10 @@ import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {OutlinerDragOverlay} from './OutlinerDragOverlay';
 import {SceneListHeader} from './SceneListHeader';
+import {SceneOutlinerBody} from './SceneOutlinerBody';
 import {MoveTargetNode, SceneOutlinerMoveSheet} from './SceneOutlinerMoveSheet';
 import {SceneOutlinerToolbar} from './SceneOutlinerToolbar';
 import {buildOutlinerRows} from './sceneOutlinerTree';
-import {SceneTreeRow} from './SceneTreeRow';
 import {isTextKind} from './textCatalog';
 import {useOutlinerDragDrop} from './useOutlinerDragDrop';
 import {useSwipeDrawer} from './useSwipeDrawer';
@@ -101,16 +100,13 @@ export function SceneListSheet(props: SceneListSheetProps) {
 
   const sheetStyle: CSSProperties & Record<string, string | number | undefined> = {
     '--scene-h': `${panelSize}dvh`,
-    '--scene-w': `${desktopWidth}px`,
+    '--scene-w': `min(${desktopWidth}px, calc(100vw - env(safe-area-inset-left, 0px) - 0.75rem))`,
     maxHeight: kbMaxHeight ? `${kbMaxHeight}px` : undefined,
     paddingTop: 'env(safe-area-inset-top, 0px)',
     paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+    paddingLeft: 'env(safe-area-inset-left, 0px)',
     paddingRight: 'env(safe-area-inset-right, 0px)',
   };
-
-  const showRootDropZone = Boolean(
-    dragState && (dragState.currentFolderId || dragState.currentGroupId)
-  );
 
   return (
     <>
@@ -157,135 +153,32 @@ export function SceneListSheet(props: SceneListSheetProps) {
             onCreateGroupFromSelection={onCreateGroupFromSelection}
           />
 
-          <div
-            ref={listScrollRef}
-            className="flex-1 min-h-0 overflow-y-auto scroll-anchored px-3 py-3 space-y-2 touch-pan-y"
-          >
-            {showRootDropZone && (
-              <div
-                data-folder-drop-id="__root__"
-                data-folder-drop-name="Escena (raíz)"
-                className={`rounded-2xl border-2 border-dashed px-3.5 py-2.5 flex items-center gap-2 text-base font-medium transition-colors ${
-                  dragState?.hoverDropId === '__root__'
-                    ? 'border-blue-400 bg-blue-500/20 text-blue-100'
-                    : 'border-white/20 bg-[#181E2B] text-[#D1D5DB]'
-                }`}
-              >
-                <Home className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
-                <span>Soltar aquí para sacar a Escena</span>
-              </div>
-            )}
-
-            {rows.length === 0 ? (
-              <div className="rounded-2xl bg-[#181E2B] border border-white/10 px-4 py-7 text-center space-y-3">
-                <p className="text-base font-medium text-[#D1D5DB]">
-                  Todavía no hay elementos. Agrega un objeto, luz, Delka o crea una carpeta.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onCreateFolder()}
-                  className="min-h-[42px] px-4 rounded-xl bg-amber-500/15 border border-amber-400/35 text-base font-semibold text-amber-200 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <FolderPlus className="w-4 h-4" aria-hidden="true" />
-                  <span>Nueva carpeta</span>
-                </button>
-              </div>
-            ) : (
-              rows.map((row) => (
-                <SceneTreeRow
-                  key={row.key}
-                  nodeType={row.nodeType}
-                  nodeId={row.nodeId}
-                  name={row.name}
-                  subtitle={row.subtitle}
-                  depth={row.depth}
-                  kind={row.kind}
-                  swatchHex={row.swatchHex}
-                  selected={row.nodeType !== 'folder' && selectedObjectId === row.nodeId}
-                  isOpenedGroup={row.nodeType === 'group' && openedGroupId === row.nodeId}
-                  isDropTarget={row.nodeType === 'folder' && dragState?.hoverDropId === row.nodeId}
-                  isBeingDragged={row.nodeType === 'object' && dragState?.objectId === row.nodeId}
-                  effectiveVisible={row.effectiveVisible}
-                  effectiveLocked={row.effectiveLocked}
-                  ownVisible={row.ownVisible}
-                  ownLocked={row.ownLocked}
-                  collapsed={row.collapsed}
-                  hasChildren={row.hasChildren}
-                  editing={editingKey === row.key}
-                  menuOpen={menuKey === row.key}
-                  multiSelectMode={multiSelectMode}
-                  multiChecked={row.nodeType === 'object' && multiSelectedIds.includes(row.nodeId)}
-                  onToggleMultiCheck={() => onToggleMultiSelectId(row.nodeId)}
-                  onSelect={() => {
-                    if (row.nodeType === 'folder') onToggleCollapsed('folder', row.nodeId);
-                    else onSelectObject(row.nodeId);
-                  }}
-                  onToggleCollapse={
-                    row.nodeType === 'object'
-                      ? undefined
-                      : () => onToggleCollapsed(row.nodeType as 'folder' | 'group', row.nodeId)
-                  }
-                  onOpenGroup={
-                    row.nodeType === 'group'
-                      ? () => {
-                          onOpenGroup(row.nodeId);
-                          onClose();
-                        }
-                      : undefined
-                  }
-                  onCreateSubfolder={
-                    row.nodeType === 'folder'
-                      ? () => {
-                          setMenuKey(null);
-                          onCreateFolder(undefined, row.nodeId);
-                        }
-                      : undefined
-                  }
-                  onStartObjectDrag={
-                    row.nodeType === 'object'
-                      ? (e) =>
-                          startObjectDrag(e, {
-                            objectId: row.nodeId,
-                            objectName: row.name,
-                            currentFolderId: row.currentFolderId,
-                            currentGroupId: row.currentGroupId,
-                          })
-                      : undefined
-                  }
-                  onStartEdit={() => {
-                    setMenuKey(null);
-                    setEditingKey(row.key);
-                  }}
-                  onCommitRename={(nextName) => {
-                    onRenameNode(row.nodeType, row.nodeId, nextName);
-                    setEditingKey(null);
-                  }}
-                  onCancelEdit={() => setEditingKey(null)}
-                  onToggleMenu={() => setMenuKey((prev) => (prev === row.key ? null : row.key))}
-                  onDuplicate={() => {
-                    setMenuKey(null);
-                    onDuplicateNode(row.nodeType, row.nodeId);
-                  }}
-                  onRequestMove={() => {
-                    setMenuKey(null);
-                    setMoveTarget({
-                      nodeType: row.nodeType,
-                      nodeId: row.nodeId,
-                      name: row.name,
-                      currentFolderId: row.currentFolderId,
-                      currentGroupId: row.currentGroupId,
-                    });
-                  }}
-                  onRequestDelete={() => {
-                    setMenuKey(null);
-                    onRequestDeleteNode(row.nodeType, row.nodeId);
-                  }}
-                  onToggleVisibility={() => onToggleVisibility(row.nodeType, row.nodeId)}
-                  onToggleLock={() => onToggleLock(row.nodeType, row.nodeId)}
-                />
-              ))
-            )}
-          </div>
+          <SceneOutlinerBody
+            listScrollRef={listScrollRef}
+            rows={rows}
+            dragState={dragState}
+            selectedObjectId={selectedObjectId}
+            openedGroupId={openedGroupId}
+            editingKey={editingKey}
+            menuKey={menuKey}
+            multiSelectMode={multiSelectMode}
+            multiSelectedIds={multiSelectedIds}
+            onCreateFolder={onCreateFolder}
+            onSelectObject={onSelectObject}
+            onOpenGroup={onOpenGroup}
+            onCloseSheet={onClose}
+            onToggleCollapsed={onToggleCollapsed}
+            onToggleMultiSelectId={onToggleMultiSelectId}
+            onStartObjectDrag={startObjectDrag}
+            onSetEditingKey={setEditingKey}
+            onSetMenuKey={setMenuKey}
+            onSetMoveTarget={setMoveTarget}
+            onRenameNode={onRenameNode}
+            onDuplicateNode={onDuplicateNode}
+            onRequestDeleteNode={onRequestDeleteNode}
+            onToggleVisibility={onToggleVisibility}
+            onToggleLock={onToggleLock}
+          />
         </div>
       </div>
 

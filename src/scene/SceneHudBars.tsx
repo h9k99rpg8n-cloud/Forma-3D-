@@ -17,7 +17,7 @@ import {isSegmentablePrimitiveKind} from './primitiveSegments';
 import {SegmentsStripControl} from './SegmentsStripControl';
 import {SeparateSelectionStrip} from './SeparateSelectionStrip';
 import {SeparateSelectSession} from './useSceneCombineActions';
-import {CutModeSession, ExtrudeSession, VertexMergeSession} from './useSceneModelingActions';
+import {BevelSession, CutModeSession, ExtrudeSession, VertexMergeSession} from './useSceneModelingActions';
 import {SubStripValues} from './useSubElementState';
 
 export {SceneTopBar} from './SceneTopBar';
@@ -44,6 +44,7 @@ export function SceneBottomHud(props: {
   skyPreset: SkyPresetKind;
   extrudeSession: ExtrudeSession | null;
   mergeSession: VertexMergeSession | null;
+  bevelSession: BevelSession | null;
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
   separateSelectSession: SeparateSelectSession | null;
@@ -82,6 +83,10 @@ export function SceneBottomHud(props: {
   onChangeMergeMode: (mode: VertexMergePositionMode) => void;
   onMergeNearest: () => void;
   onCancelMerge: () => void;
+  onStartBevel: () => void;
+  onChangeBevel: (amount: number, segments?: number) => void;
+  onCommitBevel: () => void;
+  onCancelBevel: () => void;
   onSubdivide: () => void;
   onToggleSegments: () => void;
   onPreviewSegments: (objectId: string, segments: number) => void;
@@ -116,7 +121,7 @@ export function SceneBottomHud(props: {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount, openedGroup, activePanel, activeTool, subMode,
     materialDockOpen, segmentsStripOpen, subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
-    skyPreset, extrudeSession, mergeSession, cutSession, mirror, separateSelectSession, modelingNotice,
+    skyPreset, extrudeSession, mergeSession, bevelSession, cutSession, mirror, separateSelectSession, modelingNotice,
   } = props;
 
   const transformTarget: TransformStripTarget | null = selectedObject ?? selectedGroup;
@@ -126,18 +131,18 @@ export function SceneBottomHud(props: {
   const canShowStrip =
     Boolean(transformTarget && targetVisible) &&
     !selectedLocked && !multiSelectMode && !separateSelectSession && stripMode !== null && numericStripOpen &&
-    activePanel === null && !extrudeSession && !mergeSession && !cutSession && !mirror.session &&
+    activePanel === null && !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session &&
     (subMode === 'object' || (subTarget !== null && subValues !== null));
 
   const canShowSegmentsStrip =
     Boolean(selectedObject && targetVisible && isSegmentablePrimitiveKind(selectedObject.kind)) &&
     !selectedLocked && !multiSelectMode && !separateSelectSession && segmentsStripOpen &&
     activePanel === null && subMode === 'object' && !materialDockOpen &&
-    !extrudeSession && !mergeSession && !cutSession && !mirror.session;
+    !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session;
 
   const subHint =
     selectedObject && targetVisible && !selectedLocked && !separateSelectSession && subMode !== 'object' &&
-    !subTarget && !extrudeSession && !mergeSession && !cutSession && !mirror.session && activePanel === null
+    !subTarget && !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session && activePanel === null
       ? subMode === 'face' ? `Toca una cara de ${selectedObject.name}`
         : subMode === 'edge' ? `Toca una arista de ${selectedObject.name}`
           : `Toca un vértice de ${selectedObject.name}`
@@ -191,12 +196,14 @@ export function SceneBottomHud(props: {
       )}
 
       <ModelingActionStrip
-        extrudeSession={extrudeSession} mergeSession={mergeSession} cutSession={cutSession}
+        extrudeSession={extrudeSession} mergeSession={mergeSession} bevelSession={bevelSession} cutSession={cutSession}
         mirrorSession={mirror.session} activeMirrorName={activeMirrorName}
         onDisableActiveMirror={() => selectedObject && mirror.onDisable(selectedObject.id)}
         modelingNotice={modelingNotice}
         onChangeExtrudeDistance={props.onChangeExtrudeDistance} onCommitExtrude={props.onCommitExtrude}
-        onCancelExtrude={props.onCancelExtrude} onChangeMergeMode={props.onChangeMergeMode}
+        onCancelExtrude={props.onCancelExtrude} onChangeBevel={props.onChangeBevel}
+        onCommitBevel={props.onCommitBevel} onCancelBevel={props.onCancelBevel}
+        onChangeMergeMode={props.onChangeMergeMode}
         onMergeNearest={props.onMergeNearest} onCancelMerge={props.onCancelMerge}
       />
 
@@ -245,7 +252,7 @@ export function SceneBottomHud(props: {
             activePanel={activePanel} activeTool={activeTool} subMode={subMode} subTarget={subTarget}
             materialDockOpen={materialDockOpen} segmentsStripOpen={segmentsStripOpen}
             extrudeActive={Boolean(extrudeSession)}
-            mergeActive={Boolean(mergeSession)} cutSession={cutSession} mirror={mirror} skyPreset={skyPreset}
+            mergeActive={Boolean(mergeSession)} bevelActive={Boolean(bevelSession)} cutSession={cutSession} mirror={mirror} skyPreset={skyPreset}
             onOpenAdd={props.onOpenAdd} onOpenMedios={props.onOpenMedios} onAddText3d={props.onAddText3d}
             onEnterMultiSelect={props.onEnterMultiSelect} onCreateGroupFromMulti={props.onCreateGroupFromMulti}
             onJoinMulti={props.onJoinMulti} onUnifyMulti={props.onUnifyMulti} onSeparateMulti={props.onSeparateMulti}
@@ -254,7 +261,7 @@ export function SceneBottomHud(props: {
             onDeselect={props.onDeselect} onUnlockNode={props.onUnlockNode} onDuplicateNode={props.onDuplicateNode}
             onRequestDeleteNode={props.onRequestDeleteNode} onOpenGroup={props.onOpenGroup}
             onSelectSubMode={props.onSelectSubMode} onSelectTransformGroup={props.onSelectTransformGroup}
-            onStartExtrude={props.onStartExtrude} onStartMerge={props.onStartMerge} onSubdivide={props.onSubdivide}
+            onStartExtrude={props.onStartExtrude} onStartMerge={props.onStartMerge} onStartBevel={props.onStartBevel} onSubdivide={props.onSubdivide}
             onToggleSegments={props.onToggleSegments}
             onStartCut={props.onStartCut} onSetCutTool={props.onSetCutTool} onApplyCut={props.onApplyCut}
             onCancelCut={props.onCancelCut} onOpenMaterial={props.onOpenMaterial} onExitMaterial={props.onExitMaterial}

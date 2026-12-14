@@ -9,12 +9,13 @@ import {createLightRigPool} from './lightsFactory';
 import {createMirrorController} from './mirrorController';
 import {createPrimitiveMeshPool} from './primitivesFactory';
 import {createSceneControllerActions} from './sceneControllerActions';
+import {createSceneExtraControllers} from './sceneEngineExtras';
 import type {MountSceneEngineParams, SceneEngineController, SceneProgressUpdate} from './sceneEngineTypes';
-import {bindSceneViewportEvents, createNoopSceneController, createSceneRenderer, getEditableSubMesh, populateInitialMeshes} from './sceneMeshSync';
+import {createNoopSceneController, getEditableSubMesh, populateInitialMeshes} from './sceneMeshSync';
+import {bindSceneViewportEvents, createSceneRenderer, getSafeScenePixelRatio} from './sceneViewportSetup';
 import {createSelectionController} from './selectionController';
 import {createSkyController} from './skyController';
 import {createSubElementController, SubElementController} from './subElementController';
-import {createSunAngleController} from './sunAngleController';
 import {preloadTextGeometryTools} from './textFontLoader';
 import {createTransformController} from './transformController';
 
@@ -29,7 +30,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     initialGridVisible = true, initialCameraSensitivity = 1, initialScaleMode = 'both',
     initialCutPlaneColor = '#EF4444', initialCutPlaneOpacity = 0.34, initialMirrorStyle,
     onProgress, onCameraQuaternion, onSelectObject, onTransformLive, onTransformCommit,
-    onSubSelectChange, onSubTransformLive, onSubTransformCommit,
+    onSubSelectChange, onSubTransformLive, onSubTransformCommit, onBevelDragDelta,
     onLightPropsLive, onLightPropsCommit, onSkyAssetMissing, onContextLost, isCancelled,
   } = params;
 
@@ -54,7 +55,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   let rafId = 0;
   let sceneInteractable = true;
   let gizmoDragging = false;
-  let sunWheelDragging = false;
+  let extraDragging = false;
   let activeTool: TransformToolMode = 'select';
   let currentFolders: SceneFolderRecord[] = initialFolders;
   let currentGroups: SceneGroupRecord[] = initialGroups;
@@ -72,8 +73,13 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   const {meshMap, meshList, groupMap} = populateInitialMeshes(
     three, scene, primitivePool, lightPool, delkaPool, initialObjects, currentFolders, currentGroups
   );
-  const syncEnvironmentLighting = () =>
-    envHandle.setUserLightsPresent(Array.from(meshMap.values()).some((m) => Boolean(m.userData.isLight)));
+  const syncEnvironmentLighting = () => {
+    let hasLight = false;
+    for (const mesh of meshMap.values()) {
+      if (mesh.userData.isLight) { hasLight = true; break; }
+    }
+    envHandle.setUserLightsPresent(hasLight);
+  };
   syncEnvironmentLighting();
 
   onProgress({progress: 85, status: 'Configurando cámara y controles…'});
@@ -88,12 +94,13 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     onSkyIblActive: envHandle.setSkyIblActive, onRequestRender: requestRender,
     onAssetMissing: onSkyAssetMissing, isDisposed: () => disposed,
   });
-  if (initialSky && initialSky.preset !== 'none') await skyController.applySky(initialSky);
+  if (initialSky) await skyController.applySky(initialSky);
+  else await skyController.applySky({preset: 'none', strength: 1, rotationDeg: 0, illuminate: true});
 
   const emitCameraQuatIfChanged = (q: [number, number, number, number]) => {
     const d = Math.abs(q[0] - lastEmittedQuat[0]) + Math.abs(q[1] - lastEmittedQuat[1]) +
       Math.abs(q[2] - lastEmittedQuat[2]) + Math.abs(q[3] - lastEmittedQuat[3]);
-    if (hasEmittedQuat && d <= 0.0008) return;
+    if (hasEmittedQuat && d <= 0.0012) return;
     hasEmittedQuat = true;
     lastEmittedQuat.splice(0, 4, q[0], q[1], q[2], q[3]);
     onCameraQuaternion([q[0], q[1], q[2], q[3]]);
@@ -105,15 +112,18 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   });
   cameraRig.setSensitivity(initialCameraSensitivity);
 
+  let pageHidden = typeof document !== 'undefined' && document.hidden;
   const renderFrame = () => {
-    if (disposed) return;
+    if (disposed || pageHidden) { rafId = 0; return; }
     const keepGoing = cameraRig.updateFrame();
     renderer.render(scene, cameraRig.camera);
     emitCameraQuatIfChanged(cameraRig.getQuaternionTuple());
     rafId = keepGoing ? window.requestAnimationFrame(renderFrame) : 0;
   };
-  requestRenderImpl = () => { if (!disposed && !rafId) rafId = window.requestAnimationFrame(renderFrame); };
-  const syncOrbitInteraction = () => cameraRig.setInteractionEnabled(sceneInteractable && !gizmoDragging && !sunWheelDragging);
+  requestRenderImpl = () => {
+    if (!disposed && !pageHidden && !rafId) rafId = window.requestAnimationFrame(renderFrame);
+  };
+  const syncOrbitInteraction = () => cameraRig.setInteractionEnabled(sceneInteractable && !gizmoDragging && !extraDragging);
 
   let subElementController!: SubElementController;
   const transformController = createTransformController({
@@ -158,7 +168,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     three, camera, domElement: renderer.domElement,
     getSelectableMeshes: () => meshList,
     getGroupById: (groupId) => groupMap.get(groupId),
-    isGizmoBusy: () => transformController.isInteracting() || sunAngleController.isDragging(),
+    isGizmoBusy: () => transformController.isInteracting() || extraControllers.isAnyExtraBusy(),
     onHighlightLight: (id, selected) => lightPool.setRigSelected(id, selected),
     onSelectChange: (objectId) => {
       subElementController.setActiveMesh(getEditableSubMesh(selectionController.getSelectedMesh()));
@@ -170,7 +180,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
 
   subElementController = createSubElementController({
     three, scene, camera, domElement: renderer.domElement,
-    isGizmoBusy: () => transformController.isInteracting() || sunAngleController.isDragging(),
+    isGizmoBusy: () => transformController.isInteracting() || extraControllers.isAnyExtraBusy(),
     onSubSelectChange: (target, centroid) => onSubSelectChange?.(target, centroid),
     onSubTransformLive: (payload) => onSubTransformLive?.(payload),
     onSubTransformCommit: (payload) => onSubTransformCommit?.(payload),
@@ -178,27 +188,14 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     onRequestRender: requestRender,
   });
 
-  const sunAngleController = createSunAngleController({
+  const extraControllers = createSceneExtraControllers({
     three, camera, domElement: renderer.domElement,
-    getSelectedLightId: () => selectionController.getSelectedId(),
-    getSunAngleHandles: () => lightPool.getSunAngleHandles(),
-    getSunAngleValue: (id) => lightPool.getSunAngleValue(id),
-    isTransformGizmoBusy: () => transformController.isInteracting(),
-    onDraggingChanged: (dragging) => {
-      sunWheelDragging = dragging;
-      syncOrbitInteraction();
-      transformController.setEnabled(sceneInteractable && !dragging);
-    },
-    onSunAngleLive: (id, sunAngle) => {
-      lightPool.updateRigLiveProps(id, {sunAngle});
-      onLightPropsLive?.(id, {sunAngle});
-      requestRender();
-    },
-    onSunAngleCommit: (id, sunAngle) => {
-      lightPool.updateRigLiveProps(id, {sunAngle});
-      onLightPropsCommit?.(id, {sunAngle});
-      requestRender();
-    },
+    lightPool, selectionController,
+    getSubElementController: () => subElementController,
+    transformController,
+    onSyncOrbitInteraction: syncOrbitInteraction,
+    onDraggingStateChange: (dragging) => { extraDragging = dragging; },
+    onLightPropsLive, onLightPropsCommit, onBevelDragDelta, onRequestRender: requestRender,
   });
 
   if (initialSelectedObjectId && (meshMap.has(initialSelectedObjectId) || groupMap.has(initialSelectedObjectId))) {
@@ -216,13 +213,19 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   const unbindViewportEvents = bindSceneViewportEvents({
     container, canvas: renderer.domElement,
     onResize: () => {
-      if (disposed) return;
-      const w = Math.max(container.clientWidth, 1);
-      const h = Math.max(container.clientHeight, 1);
+      if (disposed || pageHidden) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w < 2 || h < 2) return;
       cameraRig.resize(w, h);
-      renderer.setPixelRatio(caps.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(getSafeScenePixelRatio(caps.isSoftwareGl));
       renderer.setSize(w, h, false);
       requestRender();
+    },
+    onVisibilityChange: (hidden) => {
+      pageHidden = hidden;
+      if (hidden) { if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; } }
+      else requestRender();
     },
     onContextLost, onRequestRender: requestRender,
   });
@@ -234,7 +237,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     const allowPick = enabled && !cutPlaneController.isActive() && !mirrorController.isPlacementActive();
     selectionController.setEnabled(allowPick);
     subElementController.setEnabled(allowPick);
-    sunAngleController.setEnabled(enabled);
+    extraControllers.setEnabled(enabled);
     transformController.setEnabled(enabled);
   };
 
@@ -261,11 +264,10 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    if (rafId) window.cancelAnimationFrame(rafId);
-    rafId = 0;
+    if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
     unbindViewportEvents();
     cutPlaneController.dispose(); mirrorController.dispose();
-    sunAngleController.dispose(); subElementController.dispose();
+    extraControllers.dispose(); subElementController.dispose();
     selectionController.dispose(); transformController.dispose();
     cameraRig.dispose(); skyController.dispose();
     delkaPool.dispose(); lightPool.dispose(); primitivePool.dispose();
@@ -285,6 +287,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     setMirrorStyle: (style) => !disposed && mirrorController.setStyle(style),
     getGraphicsInfo: () => caps, setToolMode, setSubMode,
     setSubTarget: (t) => { if (!disposed) subElementController.setSelectedTarget(t); },
+    setBevelDragActive: (active) => { if (!disposed) extraControllers.setBevelDragActive(active); },
     previewSubTransform: subElementController.previewNumericSubTransform,
     commitSubTransform: subElementController.commitNumericSubTransform,
     setSky: skyController.applySky,
