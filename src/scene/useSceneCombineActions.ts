@@ -1,7 +1,12 @@
 import {MutableRefObject, RefObject, useCallback, useEffect, useRef, useState} from 'react';
 import {SceneFolderRecord, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
 import {HistoryActionType} from './historyCommands';
-import {isCombinableMeshKind, joinObjectsIntoOne, unifyObjectsMesh} from './meshCombineOps';
+import {
+  createModelFromObjects,
+  isCombinableMeshKind,
+  joinObjectsIntoOne,
+  unifyObjectsMesh,
+} from './meshCombineOps';
 import {
   SeparateMode,
   separateObjectByLooseParts,
@@ -90,6 +95,60 @@ export function useSceneCombineActions(params: {
         res.createdObject.name
       );
       showNotice(`Unidos en 1 objeto · ${res.createdObject.name}`);
+      return true;
+    },
+    [applyAndSyncSnapshot, exitMultiSelectMode, foldersRef, groupsRef, objectsRef, showNotice]
+  );
+
+  const createModelFromSelected = useCallback(
+    (selectedIds: string[]) => {
+      const res = createModelFromObjects({
+        objects: objectsRef.current,
+        groups: groupsRef.current,
+        targetIds: selectedIds,
+      });
+      if (!res.ok) {
+        showNotice(res.reason);
+        return false;
+      }
+      setSeparatePickerOpen(false);
+      exitMultiSelectMode();
+      applyAndSyncSnapshot(
+        res.objects,
+        foldersRef.current,
+        groupsRef.current,
+        res.createdObject.id,
+        'create_model',
+        res.createdObject.name
+      );
+      showNotice(`Modelo creado · ${res.createdObject.name}`);
+      return true;
+    },
+    [applyAndSyncSnapshot, exitMultiSelectMode, foldersRef, groupsRef, objectsRef, showNotice]
+  );
+
+  const createModelFromSelected = useCallback(
+    (selectedIds: string[]) => {
+      const res = createModelFromObjects({
+        objects: objectsRef.current,
+        groups: groupsRef.current,
+        targetIds: selectedIds,
+      });
+      if (!res.ok) {
+        showNotice(res.reason);
+        return false;
+      }
+      setSeparatePickerOpen(false);
+      exitMultiSelectMode();
+      applyAndSyncSnapshot(
+        res.objects,
+        foldersRef.current,
+        groupsRef.current,
+        res.createdObject.id,
+        'create_model',
+        res.createdObject.name
+      );
+      showNotice(`Modelo creado · ${res.createdObject.name}`);
       return true;
     },
     [applyAndSyncSnapshot, exitMultiSelectMode, foldersRef, groupsRef, objectsRef, showNotice]
@@ -242,6 +301,7 @@ export function useSceneCombineActions(params: {
     separateSelectSession,
     combineNotice,
     clearSeparateSessions,
+    createModelFromSelected,
     joinSelectedObjects,
     unifySelectedObjects,
     requestSeparateSelected,

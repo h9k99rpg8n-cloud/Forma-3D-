@@ -182,7 +182,14 @@ export function SelectedDockItems(props: {
             </button>
           )}
 
-          <button type="button" disabled={isLocked} onClick={onSubdivide} aria-label="Subdividir malla" className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}>
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={onSubdivide}
+            aria-label="Subdividir malla"
+            aria-pressed={activePanel === 'subdivide'}
+            className={`${dockButtonBase} ${lockedCls} ${activePanel === 'subdivide' ? 'bg-blue-500/20 text-blue-300' : 'text-white hover:bg-white/8'}`}
+          >
             <Grid2x2Plus className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Subdividir</span>
           </button>

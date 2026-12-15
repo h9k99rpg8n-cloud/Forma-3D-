@@ -181,6 +181,7 @@ export function useSceneObjectsState(params: {
     [clearLiveEdits, projectId, skyState.skyRef]
   );
 
+  const recordHistoryStep = history.recordStep;
   const addPrimitive = useCallback(
     (kind: PrimitiveKind) => {
       const record = buildNewPrimitiveRecord(kind, objectsRef.current);
@@ -188,9 +189,9 @@ export function useSceneObjectsState(params: {
       clearLiveEdits();
       commitObjects(nextObjects, record.id);
       controllerRef.current?.addPrimitiveMesh(record, true);
-      history.recordStep({actionType: 'add', objectName: record.name, objects: nextObjects, targetId: record.id});
+      recordHistoryStep({actionType: 'add', objectName: record.name, objects: nextObjects, targetId: record.id});
     },
-    [clearLiveEdits, commitObjects, controllerRef, history]
+    [clearLiveEdits, commitObjects, controllerRef, recordHistoryStep]
   );
 
   const lightActions = useSceneLightActions({

@@ -22,6 +22,16 @@ export function attachEditableGeometryToMesh(params: {
   activeGeometries.add(geometry);
   mesh.geometry = geometry;
   mesh.userData.topology = topology;
+  const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
+  if (mat && !mesh.userData.isText) {
+    const shouldFlatShade =
+      (kind === 'plane' && data.faces.length <= 1) ||
+      (kind === 'cube' && data.faces.length <= 6);
+    if (mat.flatShading !== shouldFlatShade) {
+      mat.flatShading = shouldFlatShade;
+      mat.needsUpdate = true;
+    }
+  }
   refreshMeshMirrorSymmetry(mesh);
 }
 

@@ -35,6 +35,8 @@ import {LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {SeparateMode} from './meshSeparateOps';
 import {SeparateOptionsPopover} from './SeparateOptionsPopover';
 import {SkyPopover} from './SkyPopover';
+import {SubdivideLevel, SubdivideMode} from './meshSubdivide';
+import {SubdividePopover} from './SubdividePopover';
 import {TextPropsPatch} from './textCatalog';
 import {TextPanelMode, TextPropsPopover} from './TextPropsPopover';
 import {TexturePopover} from './TexturePopover';
@@ -94,6 +96,8 @@ interface SceneOverlaysProps {
   onExitMultiSelect: () => void;
   onToggleMultiSelectId: (id: string) => void;
   onCreateGroupFromSelection: () => void;
+  onCreateModelFromSelection: () => void;
+  onApplySubdivide: (mode: SubdivideMode, level: SubdivideLevel) => boolean;
   separatePickerOpen: boolean;
   separateTargetObject: SceneObjectRecord | null;
   onCloseSeparatePicker: () => void;
@@ -142,6 +146,7 @@ export function SceneOverlays(props: SceneOverlaysProps) {
     onSelectFromList, onOpenGroup, onCreateFolder, onRenameNode, onDuplicateNode,
     onRequestDeleteNode, onMoveNode, onToggleVisibility, onToggleLock, onToggleCollapsed,
     onEnterMultiSelect, onExitMultiSelect, onToggleMultiSelectId, onCreateGroupFromSelection,
+    onCreateModelFromSelection, onApplySubdivide,
     separatePickerOpen, separateTargetObject, onCloseSeparatePicker, onSelectSeparateMode,
     onPreviewColor, onCommitColor, onPreviewColorTemp, onCommitColorTemp,
     onPreviewLightProps, onCommitLightProps, textureBusy, textureError,
@@ -220,10 +225,12 @@ export function SceneOverlays(props: SceneOverlaysProps) {
         onExitMultiSelect={onExitMultiSelect}
         onToggleMultiSelectId={onToggleMultiSelectId}
         onCreateGroupFromSelection={onCreateGroupFromSelection}
+        onCreateModelFromSelection={onCreateModelFromSelection}
       />
       <MaterialBasePopover open={activePanel === 'material'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewColor={onPreviewColor} onCommitColor={onCommitColor} />
       <LightTemperaturePopover open={activePanel === 'light_temp'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewColorTemp={onPreviewColorTemp} onCommitColorTemp={onCommitColorTemp} />
       <MaterialPresetsPopover open={activePanel === 'material_presets'} selectedObject={selectedObject} onClose={onClosePanel} onTogglePreset={onToggleMaterialPreset} />
+      <SubdividePopover open={activePanel === 'subdivide'} selectedObject={selectedObject} onClose={onClosePanel} onApplySubdivide={onApplySubdivide} />
       <TexturePopover open={activePanel === 'material_texture'} selectedObject={selectedObject} busy={textureBusy} error={textureError} onClose={onClosePanel} onImportTexture={onImportTexture} onClearTexture={onClearTexture} onClearError={onClearTextureError} />
       <MaterialSurfacePopover open={activePanel === 'material_surface'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewSurfaceProps={onPreviewSurfaceProps} onCommitSurfaceProps={onCommitSurfaceProps} />
       <ExportModelSheet open={activePanel === 'export'} projectName={projectName} visibleMeshCount={visibleMeshCount} onClose={onClosePanel} onExportModel={onExportModel} />

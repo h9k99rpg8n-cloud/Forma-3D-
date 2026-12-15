@@ -1,9 +1,10 @@
-import {Boxes, CheckSquare, Combine, Minimize2, Split, X} from 'lucide-react';
+import {Box, Boxes, CheckSquare, Combine, Minimize2, Split, X} from 'lucide-react';
 
 interface MultiSelectDockBarProps {
   selectedCount: number;
   dockButtonBase: string;
   onCreateGroup: () => void;
+  onCreateModel: () => void;
   onJoinObjects: () => void;
   onUnifyObjects: () => void;
   onSeparateObject: () => void;
@@ -15,6 +16,7 @@ export function MultiSelectDockBar({
   selectedCount,
   dockButtonBase,
   onCreateGroup,
+  onCreateModel,
   onJoinObjects,
   onUnifyObjects,
   onSeparateObject,
@@ -49,6 +51,25 @@ export function MultiSelectDockBar({
         <Boxes className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
         <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">
           Crear grupo
+        </span>
+      </button>
+
+      <button
+        type="button"
+        disabled={selectedCount < 1}
+        onClick={onCreateModel}
+        aria-label="Crear malla o modelo editable con la selección"
+        className={`${dockButtonBase} px-2.5 ${
+          selectedCount >= 2
+            ? 'bg-violet-500/25 border border-violet-400/45 text-violet-200 hover:bg-violet-500/35'
+            : selectedCount === 1
+              ? 'text-white/55 hover:bg-white/8'
+              : 'text-white/35 cursor-not-allowed'
+        }`}
+      >
+        <Box className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+        <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">
+          Crear modelo
         </span>
       </button>
 

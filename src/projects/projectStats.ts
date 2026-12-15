@@ -45,7 +45,7 @@ export function computeProjectRealStats(
       faces += glyphCount * 12;
       continue;
     }
-    const data = obj.meshData ?? createDefaultEditableMesh(obj.kind as PrimitiveKind);
+    const data = obj.meshData ?? createDefaultEditableMesh(obj.kind as PrimitiveKind, obj.segments);
     vertices += Math.floor(data.vertices.length / 3);
     faces += data.faces.length;
     edges += extractMeshEdges(data.faces).length;

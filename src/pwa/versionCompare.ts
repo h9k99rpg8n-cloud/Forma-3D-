@@ -263,7 +263,7 @@ export function buildReleaseInfo(
 
 export function buildSimulatedReleaseInfo(): UpdateReleaseInfo {
   return {
-    version: '0.5.4 (simulación)',
+    version: '0.5.5 (simulación)',
     summary: 'Simulación de descarga completa en segundo plano sin recarga automática.',
     highlights: [
       'Comprueba que la app esperó tu confirmación antes de actualizar.',

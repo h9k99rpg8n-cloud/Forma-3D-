@@ -86,7 +86,7 @@ export function useSubElementState(params: {
       if (!targetObj || isLightKind(targetObj.kind) || isDelkaKind(targetObj.kind) || isTextKind(targetObj.kind)) return;
       const prevVerts =
         targetObj.meshData?.vertices ??
-        createDefaultEditableMesh(targetObj.kind).vertices;
+        createDefaultEditableMesh(targetObj.kind, targetObj.segments).vertices;
       setSubValues({
         move: [...payload.centroid] as [number, number, number],
         rotate: [0, 0, 0],

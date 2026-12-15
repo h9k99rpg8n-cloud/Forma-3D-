@@ -26,6 +26,7 @@ export type HistoryActionType =
   | 'cut'
   | 'join'
   | 'unify'
+  | 'create_model'
   | 'separate'
   | 'mirror_on'
   | 'mirror_line'
@@ -149,6 +150,7 @@ export function buildHistoryLabel(
     case 'cut': return `Cortar ${objectName}`;
     case 'join': return `Unir ${objectName}`;
     case 'unify': return `Unificar ${objectName}`;
+    case 'create_model': return `Crear modelo ${objectName}`;
     case 'separate': return `Separar ${objectName}`;
     case 'mirror_on': return `Activar espejo en ${objectName}`;
     case 'mirror_line': return `Mover línea de espejo en ${objectName}`;

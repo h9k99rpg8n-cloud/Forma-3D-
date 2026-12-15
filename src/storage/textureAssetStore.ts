@@ -168,6 +168,7 @@ async function normalizeTextureBytes(file: File): Promise<{
   tooHeavyWarning: boolean;
 }> {
   const decoded = await decodeImageFile(file);
+  let canvas: HTMLCanvasElement | null = null;
   try {
     const {source, width, height} = decoded;
     if (width < 4 || height < 4) {
@@ -179,7 +180,7 @@ async function normalizeTextureBytes(file: File): Promise<{
     const targetW = Math.max(8, Math.round(width * scale));
     const targetH = Math.max(8, Math.round(height * scale));
 
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     canvas.width = targetW;
     canvas.height = targetH;
     const ctx = canvas.getContext('2d');
@@ -191,7 +192,7 @@ async function normalizeTextureBytes(file: File): Promise<{
     const usePng = hasTransparentPixels(ctx, targetW, targetH);
     const mimeType = usePng ? 'image/png' : 'image/jpeg';
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, mimeType, usePng ? undefined : 0.9)
+      canvas?.toBlob(resolve, mimeType, usePng ? undefined : 0.9)
     );
     if (!blob) {
       throw new Error('No se pudo optimizar la textura.');
@@ -204,6 +205,10 @@ async function normalizeTextureBytes(file: File): Promise<{
       tooHeavyWarning,
     };
   } finally {
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
     decoded.release();
   }
 }

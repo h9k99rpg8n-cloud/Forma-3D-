@@ -7,12 +7,32 @@ import {
 } from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
+import {generateUniqueBlenderName} from './hierarchyMath';
 import {isLightKind} from './lightCatalog';
 import {compactMeshVertices} from './meshVertexMerge';
+import {buildMirroredEditableMesh} from './mirrorGeometry';
 import {isTextKind} from './textCatalog';
 
 export function isCombinableMeshKind(kind: SceneObjectKind): boolean {
   return !isLightKind(kind) && !isDelkaKind(kind) && !isTextKind(kind);
+}
+
+function collectOrderedCombinableSources(
+  objects: SceneObjectRecord[],
+  targetIds: string[]
+): SceneObjectRecord[] {
+  const byId = new Map(objects.map((o) => [o.id, o]));
+  const seen = new Set<string>();
+  const ordered: SceneObjectRecord[] = [];
+  for (const id of targetIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const obj = byId.get(id);
+    if (obj && isCombinableMeshKind(obj.kind)) {
+      ordered.push(obj);
+    }
+  }
+  return ordered;
 }
 
 function buildWorldMatrixForObject(
@@ -49,9 +69,13 @@ export function bakeSelectedMeshesWorld(
   const v = new THREE.Vector3();
 
   for (const obj of sources) {
-    const raw = obj.meshData
+    const baseRaw = obj.meshData
       ? cloneEditableMeshData(obj.meshData)
       : createDefaultEditableMesh(obj.kind as Parameters<typeof createDefaultEditableMesh>[0], obj.segments);
+    const raw =
+      obj.mirrorEnabled && obj.mirrorPlane
+        ? buildMirroredEditableMesh(baseRaw, obj.mirrorPlane)
+        : baseRaw;
     const mat = buildWorldMatrixForObject(obj, groupMap);
     const offset = Math.floor(vertices.length / 3);
     const count = Math.floor(raw.vertices.length / 3);
@@ -136,14 +160,20 @@ function buildMergedRecord(
   existing: SceneObjectRecord[],
   baseLabel: string,
   center: [number, number, number],
-  meshData: EditableMeshData
+  meshData: EditableMeshData,
+  useBlenderSequence = false
 ): SceneObjectRecord {
-  const usedNames = new Set(existing.map((o) => o.name));
-  let idx = 1;
-  let name = `${baseLabel} ${idx}`;
-  while (usedNames.has(name)) {
-    idx += 1;
+  let name: string;
+  if (useBlenderSequence) {
+    name = generateUniqueBlenderName(baseLabel, existing.map((o) => o.name));
+  } else {
+    const usedNames = new Set(existing.map((o) => o.name));
+    let idx = 1;
     name = `${baseLabel} ${idx}`;
+    while (usedNames.has(name)) {
+      idx += 1;
+      name = `${baseLabel} ${idx}`;
+    }
   }
   return {
     id: `obj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -160,11 +190,40 @@ function buildMergedRecord(
     opacity: first.opacity,
     emissiveIntensity: first.emissiveIntensity,
     emissiveColor: first.emissiveColor,
+    textureAssetId: first.textureAssetId,
+    textureFileName: first.textureFileName,
+    textureTooHeavy: first.textureTooHeavy,
     visible: true,
     locked: false,
     createdAt: Date.now(),
     meshData,
   };
+}
+
+export function createModelFromObjects(params: {
+  objects: SceneObjectRecord[];
+  groups: SceneGroupRecord[];
+  targetIds: string[];
+}):
+  | {ok: true; objects: SceneObjectRecord[]; createdObject: SceneObjectRecord}
+  | {ok: false; reason: string} {
+  const {objects, groups, targetIds} = params;
+  const sources = collectOrderedCombinableSources(objects, targetIds);
+  if (sources.length < 2) {
+    return {ok: false, reason: 'Selecciona al menos 2 objetos 3D para crear el modelo.'};
+  }
+  const baked = bakeSelectedMeshesWorld(sources, groups);
+  const removedIds = new Set(sources.map((s) => s.id));
+  const remaining = objects.filter((o) => !removedIds.has(o.id));
+  const createdObject = buildMergedRecord(
+    sources[0],
+    remaining,
+    'Modelo',
+    baked.center,
+    baked.meshData,
+    true
+  );
+  return {ok: true, objects: [...remaining, createdObject], createdObject};
 }
 
 export function joinObjectsIntoOne(params: {
@@ -175,13 +234,13 @@ export function joinObjectsIntoOne(params: {
   | {ok: true; objects: SceneObjectRecord[]; createdObject: SceneObjectRecord}
   | {ok: false; reason: string} {
   const {objects, groups, targetIds} = params;
-  const idSet = new Set(targetIds);
-  const sources = objects.filter((o) => idSet.has(o.id) && isCombinableMeshKind(o.kind));
+  const sources = collectOrderedCombinableSources(objects, targetIds);
   if (sources.length < 2) {
     return {ok: false, reason: 'Selecciona al menos 2 objetos 3D para unir.'};
   }
   const baked = bakeSelectedMeshesWorld(sources, groups);
-  const remaining = objects.filter((o) => !sources.some((s) => s.id === o.id));
+  const removedIds = new Set(sources.map((s) => s.id));
+  const remaining = objects.filter((o) => !removedIds.has(o.id));
   const createdObject = buildMergedRecord(sources[0], remaining, 'Unión', baked.center, baked.meshData);
   return {ok: true, objects: [...remaining, createdObject], createdObject};
 }
@@ -200,8 +259,7 @@ export function unifyObjectsMesh(params: {
     }
   | {ok: false; reason: string} {
   const {objects, groups, targetIds} = params;
-  const idSet = new Set(targetIds);
-  const sources = objects.filter((o) => idSet.has(o.id) && isCombinableMeshKind(o.kind));
+  const sources = collectOrderedCombinableSources(objects, targetIds);
   if (sources.length < 1) {
     return {ok: false, reason: 'Selecciona al menos 1 objeto 3D para unificar.'};
   }
@@ -212,7 +270,8 @@ export function unifyObjectsMesh(params: {
   if (sources.length === 1 && verticesAfter === verticesBefore) {
     return {ok: false, reason: 'No se encontraron vértices tocándose para unificar.'};
   }
-  const remaining = objects.filter((o) => !sources.some((s) => s.id === o.id));
+  const removedIds = new Set(sources.map((s) => s.id));
+  const remaining = objects.filter((o) => !removedIds.has(o.id));
   const createdObject = buildMergedRecord(sources[0], remaining, 'Unificado', baked.center, welded);
   return {
     ok: true,

@@ -15,7 +15,7 @@ import {isTextKind} from './textCatalog';
 
 const SELECTION_SCOPED_PANELS = new Set<ContextualPanelId>([
   'material', 'material_presets', 'material_texture', 'material_surface',
-  'delka_filters', 'text_edit', 'text_size', 'text_angle',
+  'subdivide', 'delka_filters', 'text_edit', 'text_size', 'text_angle',
   'light_intensity', 'light_temp', 'light_shadows',
 ]);
 

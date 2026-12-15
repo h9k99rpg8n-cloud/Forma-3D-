@@ -85,7 +85,7 @@ export function useMirrorActions(params: {
 
     const sourceMesh: EditableMeshData = obj.meshData
       ? cloneEditableMeshData(obj.meshData)
-      : createDefaultEditableMesh(obj.kind as PrimitiveKind);
+      : createDefaultEditableMesh(obj.kind as PrimitiveKind, obj.segments);
     const mirroredMesh = buildMirroredEditableMesh(sourceMesh, plane, 1);
 
     setMirrorState(null);

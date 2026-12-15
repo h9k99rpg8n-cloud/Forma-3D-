@@ -4,7 +4,7 @@ import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshDa
 import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
 import {isLightKind} from './lightCatalog';
-import {subdivideEditableMeshSimple} from './meshSubdivide';
+import {subdivideEditableMesh, SubdivideLevel, SubdivideMode} from './meshSubdivide';
 import {SceneEngineController} from './SceneEngine';
 import {applySubTransformMeshUpdate} from './sceneObjectUpdates';
 import {isTextKind} from './textCatalog';
@@ -76,24 +76,39 @@ export function useSceneModelingActions(params: {
 
   const getEditableMesh = useCallback((obj: SceneObjectRecord): EditableMeshData | null => {
     if (isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind)) return null;
-    return obj.meshData ? cloneEditableMeshData(obj.meshData) : createDefaultEditableMesh(obj.kind);
+    return obj.meshData
+      ? cloneEditableMeshData(obj.meshData)
+      : createDefaultEditableMesh(obj.kind, obj.segments);
   }, []);
 
-  const subdivideSelectedObject = useCallback(() => {
-    const id = selectedIdRef.current;
-    const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-    const meshData = obj ? getEditableMesh(obj) : null;
-    if (!obj || !meshData) return;
-    const res = subdivideEditableMeshSimple(meshData);
-    if (!res.ok) { setModelingNotice(res.reason); return; }
+  const subdivideSelectedObject = useCallback(
+    (mode: SubdivideMode = 'simple', level: SubdivideLevel = 1): boolean => {
+      const id = selectedIdRef.current;
+      const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
+      const meshData = obj ? getEditableMesh(obj) : null;
+      if (!obj || !meshData) return false;
+      const res = subdivideEditableMesh(meshData, mode, level);
+      if (!res.ok) {
+        setModelingNotice(res.reason);
+        return false;
+      }
 
-    clearSubSessions();
-    controllerRef.current?.previewObjectMeshData(obj.id, res.meshData);
-    const nextObjects = applySubTransformMeshUpdate(objectsRef.current, obj.id, res.meshData);
-    commitObjects(nextObjects, obj.id);
-    recordStep({actionType: 'subdivide', objectName: obj.name, objects: nextObjects, targetId: obj.id});
-    setModelingNotice(`Subdividido · ${res.meshData.faces.length} caras`);
-  }, [clearSubSessions, commitObjects, controllerRef, getEditableMesh, objectsRef, recordStep, selectedIdRef]);
+      clearSubSessions();
+      controllerRef.current?.previewObjectMeshData(obj.id, res.meshData);
+      const nextObjects = applySubTransformMeshUpdate(objectsRef.current, obj.id, res.meshData);
+      commitObjects(nextObjects, obj.id);
+      const modeLabel = mode === 'rounded' ? 'Redondeada' : 'Simple';
+      recordStep({
+        actionType: 'subdivide',
+        objectName: `${obj.name} (${modeLabel} nivel ${level})`,
+        objects: nextObjects,
+        targetId: obj.id,
+      });
+      setModelingNotice(`${modeLabel} · Nivel ${level} · ${res.meshData.faces.length} caras`);
+      return true;
+    },
+    [clearSubSessions, commitObjects, controllerRef, getEditableMesh, objectsRef, recordStep, selectedIdRef]
+  );
 
   const clearAllModelingSessions = useCallback(() => {
     clearSubSessions();

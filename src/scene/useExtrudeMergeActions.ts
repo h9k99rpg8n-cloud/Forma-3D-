@@ -75,7 +75,9 @@ export function useExtrudeMergeActions(params: {
 
   const getEditableMesh = useCallback((obj: SceneObjectRecord): EditableMeshData | null => {
     if (isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind)) return null;
-    return obj.meshData ? cloneEditableMeshData(obj.meshData) : createDefaultEditableMesh(obj.kind);
+    return obj.meshData
+      ? cloneEditableMeshData(obj.meshData)
+      : createDefaultEditableMesh(obj.kind, obj.segments);
   }, []);
 
   const buildMirroredExtrude = useCallback(

@@ -17,7 +17,7 @@ import {stopSceneEventBleed} from './usePopoverHost';
 export type ContextualPanelId =
   | 'add' | 'medios' | 'sky' | 'add_light' | 'scene'
   | 'material' | 'material_presets' | 'material_texture' | 'material_surface'
-  | 'delka_filters'
+  | 'subdivide' | 'delka_filters'
   | 'text_edit' | 'text_size' | 'text_angle'
   | 'light_intensity' | 'light_temp' | 'light_shadows'
   | 'export' | 'settings' | 'history' | null;
@@ -46,6 +46,7 @@ interface BottomContextualBarProps {
   onAddText3d: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
+  onCreateModelFromMulti: () => void;
   onJoinMulti: () => void;
   onUnifyMulti: () => void;
   onSeparateMulti: () => void;
@@ -92,7 +93,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
     multiSelectMode, multiSelectedCount,
     activePanel, activeTool, subMode, subTarget, materialDockOpen, segmentsStripOpen,
     extrudeActive, mergeActive, bevelActive, cutSession, mirror, skyPreset,
-    onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect, onCreateGroupFromMulti,
+    onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect, onCreateGroupFromMulti, onCreateModelFromMulti,
     onJoinMulti, onUnifyMulti, onSeparateMulti, onCancelMultiSelect,
     onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
     onDeselect, onUnlockNode, onDuplicateNode, onRequestDeleteNode, onOpenGroup,
@@ -127,6 +128,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           selectedCount={multiSelectedCount}
           dockButtonBase={dockButtonBase}
           onCreateGroup={onCreateGroupFromMulti}
+          onCreateModel={onCreateModelFromMulti}
           onJoinObjects={onJoinMulti}
           onUnifyObjects={onUnifyMulti}
           onSeparateObject={onSeparateMulti}

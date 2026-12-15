@@ -1,4 +1,4 @@
-import {Boxes, CheckSquare, FolderPlus, X} from 'lucide-react';
+import {Box, Boxes, CheckSquare, FolderPlus, X} from 'lucide-react';
 
 interface SceneOutlinerToolbarProps {
   panelSize: number;
@@ -8,6 +8,7 @@ interface SceneOutlinerToolbarProps {
   onCreateFolder: () => void;
   onToggleMultiSelect: () => void;
   onCreateGroupFromSelection: () => void;
+  onCreateModelFromSelection: () => void;
 }
 
 export function SceneOutlinerToolbar({
@@ -18,6 +19,7 @@ export function SceneOutlinerToolbar({
   onCreateFolder,
   onToggleMultiSelect,
   onCreateGroupFromSelection,
+  onCreateModelFromSelection,
 }: SceneOutlinerToolbarProps) {
   return (
     <div className="px-3.5 py-2.5 border-b border-white/10 space-y-2.5 shrink-0 bg-[#11151E]">
@@ -66,19 +68,35 @@ export function SceneOutlinerToolbar({
         </button>
 
         {multiSelectActive && (
-          <button
-            type="button"
-            disabled={selectedCount < 1}
-            onClick={onCreateGroupFromSelection}
-            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer forma-press ${
-              selectedCount >= 1
-                ? 'bg-blue-600 border-blue-400/50 text-white hover:bg-blue-500'
-                : 'bg-[#12161F] border-white/8 text-white/35 cursor-not-allowed'
-            }`}
-          >
-            <Boxes className="w-4 h-4" aria-hidden="true" />
-            <span>Crear grupo ({selectedCount})</span>
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={selectedCount < 1}
+              onClick={onCreateGroupFromSelection}
+              className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer forma-press ${
+                selectedCount >= 1
+                  ? 'bg-blue-600 border-blue-400/50 text-white hover:bg-blue-500'
+                  : 'bg-[#12161F] border-white/8 text-white/35 cursor-not-allowed'
+              }`}
+            >
+              <Boxes className="w-4 h-4" aria-hidden="true" />
+              <span>Crear grupo ({selectedCount})</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={selectedCount < 2}
+              onClick={onCreateModelFromSelection}
+              className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer forma-press ${
+                selectedCount >= 2
+                  ? 'bg-violet-600 border-violet-400/50 text-white hover:bg-violet-500'
+                  : 'bg-[#12161F] border-white/8 text-white/35 cursor-not-allowed'
+              }`}
+            >
+              <Box className="w-4 h-4" aria-hidden="true" />
+              <span>Crear modelo ({selectedCount})</span>
+            </button>
+          </>
         )}
       </div>
     </div>

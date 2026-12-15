@@ -57,6 +57,7 @@ export function SceneBottomHud(props: {
   onAddText3d: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
+  onCreateModelFromMulti: () => void;
   onJoinMulti: () => void;
   onUnifyMulti: () => void;
   onSeparateMulti: () => void;
@@ -255,6 +256,7 @@ export function SceneBottomHud(props: {
             mergeActive={Boolean(mergeSession)} bevelActive={Boolean(bevelSession)} cutSession={cutSession} mirror={mirror} skyPreset={skyPreset}
             onOpenAdd={props.onOpenAdd} onOpenMedios={props.onOpenMedios} onAddText3d={props.onAddText3d}
             onEnterMultiSelect={props.onEnterMultiSelect} onCreateGroupFromMulti={props.onCreateGroupFromMulti}
+            onCreateModelFromMulti={props.onCreateModelFromMulti}
             onJoinMulti={props.onJoinMulti} onUnifyMulti={props.onUnifyMulti} onSeparateMulti={props.onSeparateMulti}
             onCancelMultiSelect={props.onCancelMultiSelect} onOpenSky={props.onOpenSky}
             onOpenAddLight={props.onOpenAddLight} onOpenExport={props.onOpenExport} onOpenSettings={props.onOpenSettings}

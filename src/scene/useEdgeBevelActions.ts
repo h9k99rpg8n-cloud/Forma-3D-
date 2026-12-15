@@ -99,7 +99,9 @@ export function useEdgeBevelActions(params: {
         setModelingNotice('Toca primero una arista para biselar.');
         return;
       }
-      const baseMesh = obj.meshData ? cloneEditableMeshData(obj.meshData) : createDefaultEditableMesh(obj.kind);
+      const baseMesh = obj.meshData
+        ? cloneEditableMeshData(obj.meshData)
+        : createDefaultEditableMesh(obj.kind, obj.segments);
       const segments = 3;
       const initialProbe = bevelMeshEdge(baseMesh, target.vertices, 0.12, segments);
       if (!initialProbe.ok) {

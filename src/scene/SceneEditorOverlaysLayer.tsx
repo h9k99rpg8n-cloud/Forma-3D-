@@ -89,6 +89,7 @@ export function SceneEditorOverlaysLayer({
           onAddText3d={ui.handleAddText3d}
           onEnterMultiSelect={state.enterMultiSelectMode}
           onCreateGroupFromMulti={() => state.createGroup(state.multiSelectedIds)}
+          onCreateModelFromMulti={() => state.createModelFromSelected(state.multiSelectedIds)}
           onJoinMulti={() => state.joinSelectedObjects(state.multiSelectedIds)}
           onUnifyMulti={() => state.unifySelectedObjects(state.multiSelectedIds)}
           onSeparateMulti={() => state.requestSeparateSelected(state.multiSelectedIds)}
@@ -122,7 +123,7 @@ export function SceneEditorOverlaysLayer({
           onChangeBevel={state.updateBevel}
           onCommitBevel={state.commitBevel}
           onCancelBevel={state.cancelBevel}
-          onSubdivide={state.subdivideSelectedObject}
+          onSubdivide={() => ui.togglePanel('subdivide')}
           onToggleSegments={ui.toggleSegmentsStrip}
           onPreviewSegments={state.previewObjectSegments}
           onCommitSegments={state.commitObjectSegments}
@@ -201,6 +202,8 @@ export function SceneEditorOverlaysLayer({
         onExitMultiSelect={state.exitMultiSelectMode}
         onToggleMultiSelectId={state.toggleMultiSelectId}
         onCreateGroupFromSelection={() => state.createGroup(state.multiSelectedIds)}
+        onCreateModelFromSelection={() => state.createModelFromSelected(state.multiSelectedIds)}
+        onApplySubdivide={state.subdivideSelectedObject}
         separatePickerOpen={state.separatePickerOpen}
         separateTargetObject={state.separateTargetObject}
         onCloseSeparatePicker={() => state.setSeparatePickerOpen(false)}

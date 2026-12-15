@@ -48,6 +48,7 @@ interface SceneListSheetProps {
   onExitMultiSelect: () => void;
   onToggleMultiSelectId: (id: string) => void;
   onCreateGroupFromSelection: () => void;
+  onCreateModelFromSelection: () => void;
 }
 
 export function SceneListSheet(props: SceneListSheetProps) {
@@ -57,6 +58,7 @@ export function SceneListSheet(props: SceneListSheetProps) {
     onSelectObject, onOpenGroup, onCreateFolder, onRenameNode, onDuplicateNode,
     onRequestDeleteNode, onMoveNode, onToggleVisibility, onToggleLock, onToggleCollapsed,
     onEnterMultiSelect, onExitMultiSelect, onToggleMultiSelectId, onCreateGroupFromSelection,
+    onCreateModelFromSelection,
   } = props;
 
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -151,6 +153,7 @@ export function SceneListSheet(props: SceneListSheetProps) {
             onCreateFolder={() => onCreateFolder()}
             onToggleMultiSelect={() => (multiSelectMode ? onExitMultiSelect() : onEnterMultiSelect())}
             onCreateGroupFromSelection={onCreateGroupFromSelection}
+            onCreateModelFromSelection={onCreateModelFromSelection}
           />
 
           <SceneOutlinerBody

@@ -106,7 +106,7 @@ export function useCutPlaneActions(params: {
       obj && !isLightKind(obj.kind) && !isDelkaKind(obj.kind) && !isTextKind(obj.kind)
         ? obj.meshData
           ? cloneEditableMeshData(obj.meshData)
-          : createDefaultEditableMesh(obj.kind)
+          : createDefaultEditableMesh(obj.kind, obj.segments)
         : null;
     if (!obj || !plane || !sourceMesh) return;
 

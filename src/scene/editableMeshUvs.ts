@@ -162,7 +162,7 @@ export function syncSplitCornerNormals(
     let sharp = false;
     for (const c of corners) {
       const dot = arr[c * 3] * ax + arr[c * 3 + 1] * ay + arr[c * 3 + 2] * az;
-      if (dot < 0.45) {
+      if (dot < 0.73) {
         sharp = true;
         break;
       }
