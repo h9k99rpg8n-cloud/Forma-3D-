@@ -152,38 +152,3 @@ export function subdivideEditableMesh(
     ? subdivideEditableMeshCatmullClark(source, level)
     : subdivideEditableMeshSimple(source, level);
 }
-
-/**
- * Blender-style Simple Subdivision (1 to 3 passes):
- * Splits every edge at its midpoint and every face cleanly without
- * Catmull-Clark smoothing, preserving the silhouette and corners.
- */
-export function subdivideEditableMeshSimple(
-  source: EditableMeshData,
-  levels: SubdivideLevel = 1
-): SubdivideResult {
-  const baseVCount = Math.floor(source.vertices.length / 3);
-  const baseFaceCount = source.faces.length;
-  let current = cloneEditableMeshData(source);
-  for (let i = 0; i < levels; i++) {
-    const step = simpleSinglePass(current);
-    if (!step.ok) return step;
-    current = step.meshData;
-  }
-  return {
-    ok: true,
-    meshData: current,
-    addedVertices: Math.floor(current.vertices.length / 3) - baseVCount,
-    addedFaces: current.faces.length - baseFaceCount,
-  };
-}
-
-export function subdivideEditableMesh(
-  source: EditableMeshData,
-  mode: SubdivideMode,
-  level: SubdivideLevel = 1
-): SubdivideResult {
-  return mode === 'rounded'
-    ? subdivideEditableMeshCatmullClark(source, level)
-    : subdivideEditableMeshSimple(source, level);
-}
