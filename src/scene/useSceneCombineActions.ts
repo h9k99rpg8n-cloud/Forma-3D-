@@ -127,33 +127,6 @@ export function useSceneCombineActions(params: {
     [applyAndSyncSnapshot, exitMultiSelectMode, foldersRef, groupsRef, objectsRef, showNotice]
   );
 
-  const createModelFromSelected = useCallback(
-    (selectedIds: string[]) => {
-      const res = createModelFromObjects({
-        objects: objectsRef.current,
-        groups: groupsRef.current,
-        targetIds: selectedIds,
-      });
-      if (!res.ok) {
-        showNotice(res.reason);
-        return false;
-      }
-      setSeparatePickerOpen(false);
-      exitMultiSelectMode();
-      applyAndSyncSnapshot(
-        res.objects,
-        foldersRef.current,
-        groupsRef.current,
-        res.createdObject.id,
-        'create_model',
-        res.createdObject.name
-      );
-      showNotice(`Modelo creado · ${res.createdObject.name}`);
-      return true;
-    },
-    [applyAndSyncSnapshot, exitMultiSelectMode, foldersRef, groupsRef, objectsRef, showNotice]
-  );
-
   const unifySelectedObjects = useCallback(
     (selectedIds: string[]) => {
       const res = unifyObjectsMesh({
