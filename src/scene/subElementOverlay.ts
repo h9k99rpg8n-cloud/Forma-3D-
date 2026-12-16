@@ -15,6 +15,27 @@ export interface SubElementOverlay {
   dispose: () => void;
 }
 
+function updateDynamicLineAttribute(
+  three: typeof THREE,
+  geo: THREE.BufferGeometry,
+  current: Float32Array<ArrayBuffer>,
+  neededFloats: number,
+  drawCount: number
+): Float32Array<ArrayBuffer> {
+  let buf = current;
+  if (buf.length < neededFloats) {
+    buf = new Float32Array(Math.max(neededFloats, buf.length * 2, 192));
+    geo.setAttribute('position', new three.BufferAttribute(buf, 3));
+  } else {
+    const attr = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (attr) attr.needsUpdate = true;
+    else geo.setAttribute('position', new three.BufferAttribute(buf, 3));
+  }
+  geo.setDrawRange(0, drawCount);
+  geo.computeBoundingSphere();
+  return buf;
+}
+
 export function createSubElementOverlay(
   three: typeof THREE,
   scene: THREE.Scene
@@ -25,44 +46,54 @@ export function createSubElementOverlay(
   scene.add(group);
 
   const vertexSphereGeo = new three.SphereGeometry(0.056, 12, 8);
-  const vertexMat = new three.MeshBasicMaterial({
-    color: '#FFFFFF',
-    toneMapped: false,
-    depthTest: true,
-  });
+  const vertexMat = new three.MeshBasicMaterial({color: '#FFFFFF', toneMapped: false, depthTest: true});
   const edgeAllMat = new three.LineBasicMaterial({
-    color: '#93C5FD',
-    transparent: true,
-    opacity: 0.65,
-    toneMapped: false,
+    color: '#93C5FD', transparent: true, opacity: 0.65, toneMapped: false,
   });
   const edgeSelGeo = new three.CylinderGeometry(0.022, 0.022, 1, 8);
-  const edgeSelMat = new three.MeshBasicMaterial({
-    color: '#F59E0B',
-    toneMapped: false,
-  });
+  const edgeSelMat = new three.MeshBasicMaterial({color: '#F59E0B', toneMapped: false});
   const faceSelMat = new three.MeshBasicMaterial({
-    color: '#F59E0B',
-    transparent: true,
-    opacity: 0.42,
-    side: three.DoubleSide,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-    toneMapped: false,
+    color: '#F59E0B', transparent: true, opacity: 0.42, side: three.DoubleSide,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false,
   });
-  const faceBorderMat = new three.LineBasicMaterial({
-    color: '#FBBF24',
-    toneMapped: false,
-  });
+  const faceBorderMat = new three.LineBasicMaterial({color: '#FBBF24', toneMapped: false});
+
+  // Persistent reusable sub-element meshes & geometries (zero per-frame GPU reallocations)
+  let edgeBuf = new Float32Array(192);
+  const edgeGeo = new three.BufferGeometry();
+  edgeGeo.setAttribute('position', new three.BufferAttribute(edgeBuf, 3));
+  const edgeLines = new three.LineSegments(edgeGeo, edgeAllMat);
+  edgeLines.renderOrder = 3;
+  edgeLines.visible = false;
+  edgeLines.frustumCulled = false;
+
+  const edgeSelMesh = new three.Mesh(edgeSelGeo, edgeSelMat);
+  edgeSelMesh.raycast = () => {};
+  edgeSelMesh.renderOrder = 5;
+  edgeSelMesh.visible = false;
+
+  let faceBuf = new Float32Array(192);
+  const faceGeo = new three.BufferGeometry();
+  faceGeo.setAttribute('position', new three.BufferAttribute(faceBuf, 3));
+  const faceSelMesh = new three.Mesh(faceGeo, faceSelMat);
+  faceSelMesh.raycast = () => {};
+  faceSelMesh.renderOrder = 3;
+  faceSelMesh.visible = false;
+  faceSelMesh.frustumCulled = false;
+
+  let borderBuf = new Float32Array(48);
+  const borderGeo = new three.BufferGeometry();
+  borderGeo.setAttribute('position', new three.BufferAttribute(borderBuf, 3));
+  const faceBorderLoop = new three.LineLoop(borderGeo, faceBorderMat);
+  faceBorderLoop.raycast = () => {};
+  faceBorderLoop.renderOrder = 4;
+  faceBorderLoop.visible = false;
+  faceBorderLoop.frustumCulled = false;
+
+  group.add(edgeLines, edgeSelMesh, faceSelMesh, faceBorderLoop);
 
   let vertexInstances: THREE.InstancedMesh | null = null;
   let vertexCapacity = 0;
-  let edgeLines: THREE.LineSegments | null = null;
-  let edgeSelMesh: THREE.Mesh | null = null;
-  let faceSelMesh: THREE.Mesh | null = null;
-  let faceBorderLoop: THREE.LineLoop | null = null;
 
   const dummy = new three.Object3D();
   const baseColor = new three.Color('#E5E7EB');
@@ -74,30 +105,15 @@ export function createSubElementOverlay(
   const worldPos = new three.Vector3();
   const worldQuat = new three.Quaternion();
   const worldScale = new three.Vector3();
+  const triVertsFlat: number[] = [];
+  const faceSet = new Set<number>();
 
-  const clearDynamicChildren = () => {
-    if (edgeLines) {
-      edgeLines.geometry.dispose();
-      group.remove(edgeLines);
-      edgeLines = null;
-    }
-    if (edgeSelMesh) {
-      group.remove(edgeSelMesh);
-      edgeSelMesh = null;
-    }
-    if (faceSelMesh) {
-      faceSelMesh.geometry.dispose();
-      group.remove(faceSelMesh);
-      faceSelMesh = null;
-    }
-    if (faceBorderLoop) {
-      faceBorderLoop.geometry.dispose();
-      group.remove(faceBorderLoop);
-      faceBorderLoop = null;
-    }
-    if (vertexInstances) {
-      vertexInstances.visible = false;
-    }
+  const hideAll = () => {
+    edgeLines.visible = false;
+    edgeSelMesh.visible = false;
+    faceSelMesh.visible = false;
+    faceBorderLoop.visible = false;
+    if (vertexInstances) vertexInstances.visible = false;
   };
 
   const ensureVertexPool = (count: number): THREE.InstancedMesh => {
@@ -123,7 +139,7 @@ export function createSubElementOverlay(
     target: SubElementTarget | null,
     extraFaces: number[] = []
   ) => {
-    clearDynamicChildren();
+    hideAll();
     if (!mesh || subMode === 'object' || !mesh.visible) {
       group.visible = false;
       return;
@@ -166,23 +182,20 @@ export function createSubElementOverlay(
     }
 
     if (subMode === 'edge') {
-      const linePos = new Float32Array(topology.edges.length * 6);
+      const neededFloats = topology.edges.length * 6;
+      if (edgeBuf.length < neededFloats) edgeBuf = new Float32Array(Math.max(neededFloats, edgeBuf.length * 2));
       for (let i = 0; i < topology.edges.length; i++) {
         const [a, b] = topology.edges[i];
         const o = i * 6;
-        linePos[o] = verts[a * 3] * sx;
-        linePos[o + 1] = verts[a * 3 + 1] * sy;
-        linePos[o + 2] = verts[a * 3 + 2] * sz;
-        linePos[o + 3] = verts[b * 3] * sx;
-        linePos[o + 4] = verts[b * 3 + 1] * sy;
-        linePos[o + 5] = verts[b * 3 + 2] * sz;
+        edgeBuf[o] = verts[a * 3] * sx;
+        edgeBuf[o + 1] = verts[a * 3 + 1] * sy;
+        edgeBuf[o + 2] = verts[a * 3 + 2] * sz;
+        edgeBuf[o + 3] = verts[b * 3] * sx;
+        edgeBuf[o + 4] = verts[b * 3 + 1] * sy;
+        edgeBuf[o + 5] = verts[b * 3 + 2] * sz;
       }
-      const lineGeo = new three.BufferGeometry();
-      lineGeo.setAttribute('position', new three.BufferAttribute(linePos, 3));
-      lineGeo.computeBoundingSphere();
-      edgeLines = new three.LineSegments(lineGeo, edgeAllMat);
-      edgeLines.renderOrder = 3;
-      group.add(edgeLines);
+      edgeBuf = updateDynamicLineAttribute(three, edgeGeo, edgeBuf, neededFloats, topology.edges.length * 2);
+      edgeLines.visible = topology.edges.length > 0;
 
       if (target?.type === 'edge') {
         const [a, b] = target.vertices;
@@ -191,69 +204,64 @@ export function createSubElementOverlay(
         dir.subVectors(vecB, vecA);
         const len = dir.length();
         if (len > 1e-5) {
-          edgeSelMesh = new three.Mesh(edgeSelGeo, edgeSelMat);
           edgeSelMesh.position.addVectors(vecA, vecB).multiplyScalar(0.5);
           edgeSelMesh.quaternion.setFromUnitVectors(up, dir.normalize());
           edgeSelMesh.scale.set(1, len, 1);
-          edgeSelMesh.raycast = () => {};
-          edgeSelMesh.renderOrder = 5;
-          group.add(edgeSelMesh);
+          edgeSelMesh.visible = true;
         }
       }
       return;
     }
 
     if (subMode === 'face' && (target?.type === 'face' || extraFaces.length > 0)) {
-      const faceSet = new Set<number>(extraFaces);
+      faceSet.clear();
+      for (const fi of extraFaces) faceSet.add(fi);
       if (target?.type === 'face' && extraFaces.length === 0) faceSet.add(target.faceIndex);
-      const triVertsFlat: number[] = [];
+      triVertsFlat.length = 0;
       for (const fi of faceSet) {
         const f = topology.data.faces[fi];
         if (!f || f.length < 3) continue;
         for (let i = 1; i < f.length - 1; i++) triVertsFlat.push(f[0], f[i], f[i + 1]);
       }
       if (triVertsFlat.length >= 3) {
-        const triPos = new Float32Array(triVertsFlat.length * 3);
+        const neededFloats = triVertsFlat.length * 3;
+        if (faceBuf.length < neededFloats) faceBuf = new Float32Array(Math.max(neededFloats, faceBuf.length * 2));
         for (let k = 0; k < triVertsFlat.length; k++) {
           const vi = triVertsFlat[k];
-          triPos[k * 3] = verts[vi * 3] * sx;
-          triPos[k * 3 + 1] = verts[vi * 3 + 1] * sy;
-          triPos[k * 3 + 2] = verts[vi * 3 + 2] * sz;
+          faceBuf[k * 3] = verts[vi * 3] * sx;
+          faceBuf[k * 3 + 1] = verts[vi * 3 + 1] * sy;
+          faceBuf[k * 3 + 2] = verts[vi * 3 + 2] * sz;
         }
-        const fGeo = new three.BufferGeometry();
-        fGeo.setAttribute('position', new three.BufferAttribute(triPos, 3));
-        faceSelMesh = new three.Mesh(fGeo, faceSelMat);
-        faceSelMesh.raycast = () => {};
-        faceSelMesh.renderOrder = 3;
-        group.add(faceSelMesh);
+        faceBuf = updateDynamicLineAttribute(three, faceGeo, faceBuf, neededFloats, triVertsFlat.length);
+        faceSelMesh.visible = true;
       }
       const borderFace = target?.type === 'face' ? topology.data.faces[target.faceIndex] : undefined;
       if (borderFace && borderFace.length >= 3 && extraFaces.length === 0) {
-        const borderPos = new Float32Array(borderFace.length * 3);
+        const neededFloats = borderFace.length * 3;
+        if (borderBuf.length < neededFloats) borderBuf = new Float32Array(Math.max(neededFloats, borderBuf.length * 2));
         for (let i = 0; i < borderFace.length; i++) {
           const vi = borderFace[i];
-          borderPos[i * 3] = verts[vi * 3] * sx;
-          borderPos[i * 3 + 1] = verts[vi * 3 + 1] * sy;
-          borderPos[i * 3 + 2] = verts[vi * 3 + 2] * sz;
+          borderBuf[i * 3] = verts[vi * 3] * sx;
+          borderBuf[i * 3 + 1] = verts[vi * 3 + 1] * sy;
+          borderBuf[i * 3 + 2] = verts[vi * 3 + 2] * sz;
         }
-        const bGeo = new three.BufferGeometry();
-        bGeo.setAttribute('position', new three.BufferAttribute(borderPos, 3));
-        faceBorderLoop = new three.LineLoop(bGeo, faceBorderMat);
-        faceBorderLoop.raycast = () => {};
-        faceBorderLoop.renderOrder = 4;
-        group.add(faceBorderLoop);
+        borderBuf = updateDynamicLineAttribute(three, borderGeo, borderBuf, neededFloats, borderFace.length);
+        faceBorderLoop.visible = true;
       }
     }
   };
 
   const dispose = () => {
-    clearDynamicChildren();
+    hideAll();
     if (vertexInstances) {
       group.remove(vertexInstances);
       vertexInstances.dispose();
       vertexInstances = null;
     }
     scene.remove(group);
+    edgeGeo.dispose();
+    faceGeo.dispose();
+    borderGeo.dispose();
     vertexSphereGeo.dispose();
     vertexMat.dispose();
     edgeAllMat.dispose();
@@ -266,7 +274,7 @@ export function createSubElementOverlay(
   return {
     group,
     getVertexMesh: () => vertexInstances,
-    getEdgeLines: () => edgeLines,
+    getEdgeLines: () => (edgeLines.visible ? edgeLines : null),
     sync,
     dispose,
   };

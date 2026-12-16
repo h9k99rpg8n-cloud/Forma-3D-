@@ -1,5 +1,6 @@
 import {Palette, Puzzle, Scissors, X} from 'lucide-react';
 import {useEffect} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {SceneObjectRecord} from '../types/forma';
 import {SeparateMode} from './meshSeparateOps';
 import {stopSceneEventBleed} from './usePopoverHost';
@@ -43,21 +44,24 @@ export function SeparateOptionsPopover({
   onClose,
   onSelectMode,
 }: SeparateOptionsPopoverProps) {
+  const isOpen = Boolean(open && targetObject);
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, targetObject, 150);
+
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [isOpen, onClose]);
 
-  if (!open || !targetObject) return null;
+  if (!mounted || !activeObj) return null;
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -70,16 +74,18 @@ export function SeparateOptionsPopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Separar ${targetObject.name}`}
+        aria-label={`Separar ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-[#F3F4F6] truncate">
-              Separar · {targetObject.name}
+              Separar · {activeObj.name}
             </h2>
             <button
               type="button"

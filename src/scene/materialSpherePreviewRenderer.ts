@@ -29,7 +29,7 @@ export async function renderThreeMaterialSpherePreviews(): Promise<Map<MaterialP
     const renderer = new three.WebGLRenderer({
       alpha: true,
       antialias: true,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       powerPreference: 'low-power',
     });
     renderer.outputColorSpace = three.SRGBColorSpace;
@@ -102,6 +102,8 @@ export async function renderThreeMaterialSpherePreviews(): Promise<Map<MaterialP
         | null
         | undefined;
       loseExt?.loseContext?.();
+      renderer.domElement.width = 0;
+      renderer.domElement.height = 0;
     }
 
     return new Map(cachedUrls);

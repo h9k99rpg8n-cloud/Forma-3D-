@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.5.4';
+const APP_VERSION = packageJson.version?.trim() || '0.5.5';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: Nueva opción Crear modelo en multiselección y Subdivisión visual con cubitos (Simple y Redondeada, niveles 1 al 3).`,
+      summary: `Forma-3D ${version}: Rediseño de luces con puntito central, correcciones totales para iPhone y mini transiciones de interfaz.`,
       highlights: [
-        'Crear malla/modelo: fusiona varios objetos en un solo modelo editable en Escena con material, caras, aristas y vértices unificados.',
-        'Subdivisión con cubitos: elige Simple o Redondeada (Catmull-Clark) y vista previa en niveles 1, 2 y 3 con historial completo.',
-        'Correcciones y estabilidad iPhone: conservación de segmentos en modelado, normales nítidas en Simple y liberación inmediata de memoria.',
+        'Rediseño de luces: puntito central tocable (activa Mover al tocar), con rayo limpio que se puede rotar y escalar desde Radio.',
+        'Correcciones totales y optimización: safe-area ajustada para notch vertical/horizontal en iPhone 11 y menor uso de memoria WebGL2.',
+        'Transiciones de interfaz: mini animaciones suaves de entrada y salida en menús, cajones, tarjetas y pantallas.',
       ],
     },
     null,

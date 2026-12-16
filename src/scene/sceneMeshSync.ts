@@ -22,10 +22,11 @@ import {
   syncGroupsInScene,
 } from './sceneHierarchySync';
 import {SelectionController} from './selectionController';
+import {createNoopSceneController} from './sceneNoopController';
 import {SubElementController} from './subElementController';
 import {isTextKind} from './textCatalog';
 
-export {createNoopSceneController} from './sceneNoopController';
+export {createNoopSceneController};
 
 export function getEditableSubMesh(node: THREE.Object3D | null): THREE.Mesh | null {
   return node &&
@@ -193,3 +194,40 @@ export function populateInitialMeshes(
     isDelkaKindFn: isDelkaKind,
   });
 }
+
+export function disposeCancelledSceneSetup(params: {
+  container: HTMLElement;
+  scene: THREE.Scene;
+  renderer: THREE.WebGLRenderer;
+  skyDispose: () => void;
+  delkaPool: DelkaMeshPool;
+  lightPool: LightRigPool;
+  primitivePool: PrimitiveMeshPool;
+  envDisposables: Array<{dispose: () => void}>;
+  meshMap: Map<string, THREE.Mesh>;
+  groupMap: Map<string, THREE.Group>;
+  meshList: THREE.Mesh[];
+}): SceneEngineController {
+  const {
+    container, scene, renderer, skyDispose, delkaPool, lightPool,
+    primitivePool, envDisposables, meshMap, groupMap, meshList,
+  } = params;
+  skyDispose();
+  delkaPool.dispose();
+  lightPool.dispose();
+  primitivePool.dispose();
+  envDisposables.forEach((res) => res.dispose());
+  scene.clear();
+  meshMap.clear();
+  groupMap.clear();
+  meshList.length = 0;
+  renderer.renderLists.dispose();
+  renderer.dispose();
+  renderer.domElement.width = 0;
+  renderer.domElement.height = 0;
+  if (renderer.domElement.parentNode === container) {
+    container.removeChild(renderer.domElement);
+  }
+  return createNoopSceneController();
+}
+

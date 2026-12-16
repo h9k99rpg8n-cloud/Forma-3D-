@@ -6,7 +6,7 @@ import type {
 import {ScaleAccessibilityMode, TransformToolMode} from '../types/forma';
 import {computeLocalObjectBounds} from './selectionOutlines';
 import {widenTouchPickers} from './transformGizmoSetup';
-import {MAX_LIGHT_RADIUS, MIN_LIGHT_RADIUS} from './transformMath';
+import {DEFAULT_LIGHT_RADIUS, MAX_LIGHT_RADIUS, MIN_LIGHT_RADIUS} from './transformMath';
 
 export interface ObjectTransformPayload {
   id: string;
@@ -88,7 +88,7 @@ export function createTransformController(params: {
   let activeTool: TransformToolMode = 'select';
   let activeMesh: THREE.Object3D | null = null;
   let lastDragEndTime = 0;
-  let lastLightScale = 0.35;
+  let lastLightScale = DEFAULT_LIGHT_RADIUS;
   let scaleDragAnchor: ScaleDragAnchor | null = null;
   const localShift = new three.Vector3();
 
@@ -118,7 +118,7 @@ export function createTransformController(params: {
       return;
     }
 
-    lastLightScale = activeMesh.scale.x || 0.35;
+    lastLightScale = activeMesh.scale.x || DEFAULT_LIGHT_RADIUS;
     const modeMap: Record<Exclude<TransformToolMode, 'select'>, 'translate' | 'rotate' | 'scale'> = {
       move: 'translate',
       rotate: 'rotate',
@@ -146,7 +146,7 @@ export function createTransformController(params: {
         scaleDragAnchor = null;
         onSubDragStart?.();
       } else {
-        lastLightScale = activeMesh.scale.x || 0.35;
+        lastLightScale = activeMesh.scale.x || DEFAULT_LIGHT_RADIUS;
         scaleDragAnchor =
           activeTool === 'scale' && !activeMesh.userData.isLight
             ? captureScaleAnchor(activeMesh)

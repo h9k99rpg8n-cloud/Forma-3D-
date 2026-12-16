@@ -1,5 +1,6 @@
 import {Thermometer, X} from 'lucide-react';
 import {useEffect} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {SceneObjectRecord} from '../types/forma';
 import {getLightDefinition, isLightKind} from './lightCatalog';
 import {LightTemperatureSection} from './LightTemperatureSection';
@@ -20,30 +21,30 @@ export function LightTemperaturePopover({
   onPreviewColorTemp,
   onCommitColorTemp,
 }: LightTemperaturePopoverProps) {
+  const isOpen = Boolean(
+    open && selectedObject && selectedObject.visible !== false && isLightKind(selectedObject.kind)
+  );
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
+
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [isOpen, onClose]);
 
-  if (
-    !open ||
-    !selectedObject ||
-    selectedObject.visible === false ||
-    !isLightKind(selectedObject.kind)
-  ) {
+  if (!mounted || !activeObj || !isLightKind(activeObj.kind)) {
     return null;
   }
 
-  const def = getLightDefinition(selectedObject.kind);
+  const def = getLightDefinition(activeObj.kind);
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -56,11 +57,13 @@ export function LightTemperaturePopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Temperatura de ${selectedObject.name}`}
+        aria-label={`Temperatura de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -68,7 +71,7 @@ export function LightTemperaturePopover({
               <Thermometer className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
-                  Temperatura · {selectedObject.name}
+                  Temperatura · {activeObj.name}
                 </p>
                 <p className="text-base text-[#9CA3AF] truncate leading-snug">
                   {def.label} · cálida o fría (K)
@@ -86,8 +89,8 @@ export function LightTemperaturePopover({
           </div>
 
           <LightTemperatureSection
-            objectId={selectedObject.id}
-            colorTemperatureK={selectedObject.colorTemperatureK}
+            objectId={activeObj.id}
+            colorTemperatureK={activeObj.colorTemperatureK}
             onPreviewTemp={onPreviewColorTemp}
             onCommitTemp={onCommitColorTemp}
           />

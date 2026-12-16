@@ -269,9 +269,14 @@ export function SceneOverlays(props: SceneOverlaysProps) {
         </div>
       )}
 
-      {!ready && (
-        <SceneLoadingOverlay projectName={projectName} progress={progress} statusText={statusText} error={loadError} onBack={onBackFromError} />
-      )}
+      <SceneLoadingOverlay
+        open={!ready}
+        projectName={projectName}
+        progress={progress}
+        statusText={statusText}
+        error={loadError}
+        onBack={onBackFromError}
+      />
     </>
   );
 }

@@ -95,10 +95,12 @@ export function useSceneEditorUi(params: {
     }
 
     if (prevId !== selectedId) {
+      const nextIsLight = Boolean(selectedObject && isLightKind(selectedObject.kind));
       setSubMode('object');
       setMaterialDockOpen(false);
       setNumericStripOpen(false);
       setSegmentsStripOpen(false);
+      if (nextIsLight) setActiveTool('move');
       clearSubUi();
       clearModelingSessions?.();
       setActivePanelState((prev) => (SELECTION_SCOPED_PANELS.has(prev) ? null : prev));
@@ -121,10 +123,6 @@ export function useSceneEditorUi(params: {
 
     if (segmentsStripOpen && (!selectedObject || !isSegmentablePrimitiveKind(selectedObject.kind) || subMode !== 'object')) {
       setSegmentsStripOpen(false);
-    }
-    if (selectedObject?.kind === 'light_directional' && activeTool === 'scale') {
-      setActiveTool('select');
-      setNumericStripOpen(false);
     }
     if (subMode === 'vertex' && (activeTool === 'rotate' || activeTool === 'scale')) {
       setActiveTool('select');
@@ -243,9 +241,16 @@ export function useSceneEditorUi(params: {
   const handleSelectLight = useCallback(
     (kind: LightKind) => {
       addLight(kind);
-      clearToolStrips();
+      setActivePanelState(null);
+      setMaterialDockOpen(false);
+      setActiveTool('move');
+      setSubMode('object');
+      setNumericStripOpen(false);
+      setSegmentsStripOpen(false);
+      clearSubUi();
+      clearModelingSessions?.();
     },
-    [addLight, clearToolStrips]
+    [addLight, clearModelingSessions, clearSubUi]
   );
 
   const handleAddText3d = useCallback(() => {

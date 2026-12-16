@@ -1,5 +1,6 @@
 import {Box, CheckCircle2, Download, FileBox, Loader2, Share2, X} from 'lucide-react';
 import {CSSProperties, useEffect, useState} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {formatBytes} from '../storage/storageQuota';
 import {
   downloadExportedModelFile,
@@ -29,14 +30,10 @@ export function ExportModelSheet({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const {mounted, closing} = useAnimatedPresence(open, true, 150);
+
   useEffect(() => {
-    if (!open) {
-      setBusyFormat(null);
-      setResult(null);
-      setStatusMessage(null);
-      setError(null);
-      return;
-    }
+    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -44,7 +41,15 @@ export function ExportModelSheet({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (mounted) return;
+    setBusyFormat(null);
+    setResult(null);
+    setStatusMessage(null);
+    setError(null);
+  }, [mounted]);
+
+  if (!mounted) return null;
 
   const canShareFiles =
     typeof navigator !== 'undefined' &&
@@ -92,7 +97,7 @@ export function ExportModelSheet({
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -110,7 +115,9 @@ export function ExportModelSheet({
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
         style={{'--popover-max': '440px'} as CSSProperties}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">

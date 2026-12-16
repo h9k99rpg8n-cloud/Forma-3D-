@@ -1,5 +1,6 @@
 import {X} from 'lucide-react';
 import {ReactNode, useEffect, useState} from 'react';
+import {useAnimatedPresence} from './useAnimatedPresence';
 
 interface ModalSheetProps {
   open: boolean;
@@ -17,9 +18,10 @@ export function ModalSheet({
   children,
 }: ModalSheetProps) {
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const {mounted, closing} = useAnimatedPresence(open, true, 150);
 
   useEffect(() => {
-    if (!open) return;
+    if (!mounted) return;
 
     const scrollY = window.scrollY;
     const prevStyles = {
@@ -46,7 +48,7 @@ export function ModalSheet({
     syncViewport();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && open) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     window.visualViewport?.addEventListener('resize', syncViewport);
@@ -63,19 +65,21 @@ export function ModalSheet({
       document.body.style.overflow = prevStyles.overflow;
       window.scrollTo(0, scrollY);
     };
-  }, [open, onClose]);
+  }, [mounted, open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const sheetMaxHeight = viewportHeight
-    ? `calc(${Math.round(viewportHeight)}px - env(safe-area-inset-top, 0px) - 0.75rem)`
-    : 'calc(100dvh - env(safe-area-inset-top, 0px) - 0.75rem)';
+    ? `calc(${Math.round(viewportHeight)}px - max(env(safe-area-inset-top, 0px), 6px) - 0.75rem)`
+    : 'calc(100dvh - max(env(safe-area-inset-top, 0px), 6px) - 0.75rem)';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 touch-none animate-forma-fade"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 touch-none ${
+        closing ? 'pointer-events-none animate-forma-fade-out' : 'animate-forma-fade'
+      }`}
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingTop: 'max(env(safe-area-inset-top, 0px), 6px)',
         paddingLeft: 'env(safe-area-inset-left, 0px)',
         paddingRight: 'env(safe-area-inset-right, 0px)',
       }}
@@ -85,7 +89,9 @@ export function ModalSheet({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#141925] border border-white/12 p-5 sm:p-6 shadow-2xl overflow-y-auto overscroll-contain touch-pan-y animate-forma-sheet"
+        className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#141925] border border-white/12 p-5 sm:p-6 shadow-2xl overflow-y-auto overscroll-contain touch-pan-y ${
+          closing ? 'animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
         style={{
           maxHeight: sheetMaxHeight,
           paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',

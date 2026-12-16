@@ -11,7 +11,7 @@ import {createPrimitiveMeshPool} from './primitivesFactory';
 import {createSceneControllerActions} from './sceneControllerActions';
 import {createSceneExtraControllers} from './sceneEngineExtras';
 import type {MountSceneEngineParams, SceneEngineController, SceneProgressUpdate} from './sceneEngineTypes';
-import {createNoopSceneController, getEditableSubMesh, populateInitialMeshes} from './sceneMeshSync';
+import {createNoopSceneController, disposeCancelledSceneSetup, getEditableSubMesh, populateInitialMeshes} from './sceneMeshSync';
 import {bindSceneViewportEvents, createSceneRenderer, getSafeScenePixelRatio} from './sceneViewportSetup';
 import {createSelectionController} from './selectionController';
 import {createSkyController} from './skyController';
@@ -70,16 +70,8 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   const primitivePool = createPrimitiveMeshPool(three, requestRender);
   const lightPool = createLightRigPool(three, requestRender);
   const delkaPool = createDelkaMeshPool(three, container, requestRender, () => maxAnisotropy);
-  const {meshMap, meshList, groupMap} = populateInitialMeshes(
-    three, scene, primitivePool, lightPool, delkaPool, initialObjects, currentFolders, currentGroups
-  );
-  const syncEnvironmentLighting = () => {
-    let hasLight = false;
-    for (const mesh of meshMap.values()) {
-      if (mesh.userData.isLight) { hasLight = true; break; }
-    }
-    envHandle.setUserLightsPresent(hasLight);
-  };
+  const {meshMap, meshList, groupMap} = populateInitialMeshes(three, scene, primitivePool, lightPool, delkaPool, initialObjects, currentFolders, currentGroups);
+  const syncEnvironmentLighting = () => envHandle.setUserLightsPresent(Array.from(meshMap.values()).some((m) => Boolean(m.userData.isLight)));
   syncEnvironmentLighting();
 
   onProgress({progress: 85, status: 'Configurando cámara y controles…'});
@@ -94,8 +86,14 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     onSkyIblActive: envHandle.setSkyIblActive, onRequestRender: requestRender,
     onAssetMissing: onSkyAssetMissing, isDisposed: () => disposed,
   });
-  if (initialSky) await skyController.applySky(initialSky);
-  else await skyController.applySky({preset: 'none', strength: 1, rotationDeg: 0, illuminate: true});
+  await skyController.applySky(initialSky ?? {preset: 'none', strength: 1, rotationDeg: 0, illuminate: true});
+  if (isCancelled()) {
+    disposed = true;
+    return disposeCancelledSceneSetup({
+      container, scene, renderer, skyDispose: () => skyController.dispose(),
+      delkaPool, lightPool, primitivePool, envDisposables: envHandle.disposables, meshMap, groupMap, meshList,
+    });
+  }
 
   const emitCameraQuatIfChanged = (q: [number, number, number, number]) => {
     const d = Math.abs(q[0] - lastEmittedQuat[0]) + Math.abs(q[1] - lastEmittedQuat[1]) +
@@ -266,14 +264,13 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     disposed = true;
     if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
     unbindViewportEvents();
-    cutPlaneController.dispose(); mirrorController.dispose();
-    extraControllers.dispose(); subElementController.dispose();
-    selectionController.dispose(); transformController.dispose();
-    cameraRig.dispose(); skyController.dispose();
-    delkaPool.dispose(); lightPool.dispose(); primitivePool.dispose();
+    cutPlaneController.dispose(); mirrorController.dispose(); extraControllers.dispose();
+    subElementController.dispose(); selectionController.dispose(); transformController.dispose();
+    cameraRig.dispose(); skyController.dispose(); delkaPool.dispose(); lightPool.dispose(); primitivePool.dispose();
     envHandle.disposables.forEach((res) => res.dispose());
     scene.clear(); meshMap.clear(); groupMap.clear(); meshList.length = 0;
     renderer.renderLists.dispose(); renderer.dispose();
+    renderer.domElement.width = 0; renderer.domElement.height = 0;
     if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
   };
 

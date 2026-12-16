@@ -1,5 +1,6 @@
 import {RotateCcw, Sparkle, X} from 'lucide-react';
 import {CSSProperties, useEffect} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {PrimitiveKind, SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
@@ -29,37 +30,44 @@ export function MaterialSurfacePopover({
   onPreviewSurfaceProps,
   onCommitSurfaceProps,
 }: MaterialSurfacePopoverProps) {
+  const isOpen = Boolean(
+    open &&
+      selectedObject &&
+      selectedObject.visible !== false &&
+      !isLightKind(selectedObject.kind) &&
+      !isDelkaKind(selectedObject.kind)
+  );
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
+
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [isOpen, onClose]);
 
-  if (!open || !selectedObject || selectedObject.visible === false || isLightKind(selectedObject.kind) || isDelkaKind(selectedObject.kind)) {
-    return null;
-  }
+  if (!mounted || !activeObj) return null;
 
-  const id = selectedObject.id;
+  const id = activeObj.id;
   const defaultRough = getDefaultRoughness(
-    selectedObject.kind as PrimitiveKind,
-    selectedObject.materialPreset
+    activeObj.kind as PrimitiveKind,
+    activeObj.materialPreset
   );
-  const roughness = clampNumber(selectedObject.roughness ?? defaultRough, 0, 1, 2);
-  const opacity = clampNumber(selectedObject.opacity ?? 1, 0.05, 1, 2);
+  const roughness = clampNumber(activeObj.roughness ?? defaultRough, 0, 1, 2);
+  const opacity = clampNumber(activeObj.opacity ?? 1, 0.05, 1, 2);
   const transparency = clampNumber(1 - opacity, 0, 0.95, 2);
-  const emissiveIntensity = clampNumber(selectedObject.emissiveIntensity ?? 0, 0, 3, 2);
+  const emissiveIntensity = clampNumber(activeObj.emissiveIntensity ?? 0, 0, 3, 2);
   const selfGlowOn = emissiveIntensity > 0.001;
   const glowColor = normalizeHexColor(
-    selectedObject.emissiveColor ?? selectedObject.color ?? DEFAULT_OBJECT_COLOR
+    activeObj.emissiveColor ?? activeObj.color ?? DEFAULT_OBJECT_COLOR
   );
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -72,12 +80,14 @@ export function MaterialSurfacePopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Brillo y acabado de ${selectedObject.name}`}
+        aria-label={`Brillo y acabado de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
         style={{'--popover-max': '430px'} as CSSProperties}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -85,7 +95,7 @@ export function MaterialSurfacePopover({
               <Sparkle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
-                  Brillo y acabado · {selectedObject.name}
+                  Brillo y acabado · {activeObj.name}
                 </p>
                 <p className="text-base text-[#9CA3AF] truncate leading-snug">
                   Emisión propia, rugosidad y transparencia
@@ -143,7 +153,7 @@ export function MaterialSurfacePopover({
               <div className="space-y-1.5 pt-1 border-t border-white/8">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-base font-medium text-[#D1D5DB]">Color de brillo</span>
-                  {selectedObject.emissiveColor && (
+                  {activeObj.emissiveColor && (
                     <button
                       type="button"
                       onClick={() => onCommitSurfaceProps(id, {emissiveColor: undefined})}

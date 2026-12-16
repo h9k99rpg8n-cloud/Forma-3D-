@@ -1,5 +1,6 @@
 import {AlertTriangle, Layers, Trash2, Ungroup} from 'lucide-react';
 import {ModalSheet} from '../components/ModalSheet';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 
 export type DeleteConfirmTarget =
   | {type: 'object'; id: string; name: string}
@@ -47,20 +48,22 @@ export function SceneDeleteConfirmModal({
   onConfirmDeleteGroup,
   onConfirmDeleteFolder,
 }: SceneDeleteConfirmModalProps) {
-  if (!target) return null;
+  const {mounted, latestData} = useAnimatedPresence(Boolean(target), target, 150);
+  const activeTarget = latestData;
+  if (!mounted || !activeTarget) return null;
 
   const title =
-    target.type === 'folder'
-      ? `Eliminar carpeta «${target.name}»`
-      : target.type === 'group'
-        ? `Eliminar grupo «${target.name}»`
-        : `Eliminar «${target.name}»`;
+    activeTarget.type === 'folder'
+      ? `Eliminar carpeta «${activeTarget.name}»`
+      : activeTarget.type === 'group'
+        ? `Eliminar grupo «${activeTarget.name}»`
+        : `Eliminar «${activeTarget.name}»`;
 
   const subtitle =
-    target.type === 'object'
+    activeTarget.type === 'object'
       ? 'Confirmación rápida · Se puede deshacer en Historial'
-      : target.childCount > 0
-        ? `Contiene ${target.childCount} ${target.childCount === 1 ? 'elemento' : 'elementos'} · Se puede deshacer`
+      : activeTarget.childCount > 0
+        ? `Contiene ${activeTarget.childCount} ${activeTarget.childCount === 1 ? 'elemento' : 'elementos'} · Se puede deshacer`
         : 'Elemento vacío · Se puede deshacer';
 
   return (
@@ -68,51 +71,51 @@ export function SceneDeleteConfirmModal({
       <div className="space-y-4">
         <div className="rounded-2xl bg-[#181E2B] border border-rose-400/25 p-3.5 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="text-sm text-[#D1D5DB] leading-relaxed">
-            {target.type === 'object' && (
+          <p className="text-base text-[#D1D5DB] leading-relaxed">
+            {activeTarget.type === 'object' && (
               <>
-                ¿Seguro que deseas quitar <span className="font-semibold text-white">{target.name}</span> de la escena?
+                ¿Seguro que deseas quitar <span className="font-semibold text-white">{activeTarget.name}</span> de la escena?
               </>
             )}
-            {target.type === 'group' && (
+            {activeTarget.type === 'group' && (
               <>
                 Puedes desagrupar sus piezas conservando su posición o eliminar el grupo completo.
               </>
             )}
-            {target.type === 'folder' && (
+            {activeTarget.type === 'folder' && (
               <>
-                {target.childCount > 0
+                {activeTarget.childCount > 0
                   ? 'Elige si deseas sacar su contenido al nivel superior o eliminar toda la carpeta.'
-                  : `¿Seguro que deseas eliminar la carpeta vacía «${target.name}»?`}
+                  : `¿Seguro que deseas eliminar la carpeta vacía «${activeTarget.name}»?`}
               </>
             )}
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-          {target.type === 'object' && (
+          {activeTarget.type === 'object' && (
             <button
               type="button"
               onClick={() => {
-                onConfirmDeleteObject(target.id);
+                onConfirmDeleteObject(activeTarget.id);
                 onClose();
               }}
-              className="flex-1 min-h-[48px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
+              className="flex-1 min-h-[48px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
             >
               <Trash2 className="w-4 h-4" aria-hidden="true" />
               <span>Sí, eliminar</span>
             </button>
           )}
 
-          {target.type === 'group' && (
+          {activeTarget.type === 'group' && (
             <>
               <button
                 type="button"
                 onClick={() => {
-                  onConfirmDeleteGroup(target.id, 'ungroup');
+                  onConfirmDeleteGroup(activeTarget.id, 'ungroup');
                   onClose();
                 }}
-                className="flex-1 min-h-[48px] px-3 rounded-xl bg-blue-600/20 border border-blue-400/40 hover:bg-blue-600/30 text-blue-200 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
+                className="flex-1 min-h-[48px] px-3 rounded-xl bg-blue-600/20 border border-blue-400/40 hover:bg-blue-600/30 text-blue-200 text-base font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
               >
                 <Ungroup className="w-4 h-4" aria-hidden="true" />
                 <span>Solo desagrupar</span>
@@ -120,10 +123,10 @@ export function SceneDeleteConfirmModal({
               <button
                 type="button"
                 onClick={() => {
-                  onConfirmDeleteGroup(target.id, 'delete_all');
+                  onConfirmDeleteGroup(activeTarget.id, 'delete_all');
                   onClose();
                 }}
-                className="flex-1 min-h-[48px] px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
+                className="flex-1 min-h-[48px] px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
                 <span>Eliminar todo</span>
@@ -131,16 +134,16 @@ export function SceneDeleteConfirmModal({
             </>
           )}
 
-          {target.type === 'folder' && (
+          {activeTarget.type === 'folder' && (
             <>
-              {target.childCount > 0 && (
+              {activeTarget.childCount > 0 && (
                 <button
                   type="button"
                   onClick={() => {
-                    onConfirmDeleteFolder(target.id, 'keep_children');
+                    onConfirmDeleteFolder(activeTarget.id, 'keep_children');
                     onClose();
                   }}
-                  className="flex-1 min-h-[48px] px-3 rounded-xl bg-blue-600/20 border border-blue-400/40 hover:bg-blue-600/30 text-blue-200 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
+                  className="flex-1 min-h-[48px] px-3 rounded-xl bg-blue-600/20 border border-blue-400/40 hover:bg-blue-600/30 text-blue-200 text-base font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
                 >
                   <Layers className="w-4 h-4" aria-hidden="true" />
                   <span>Conservar contenido</span>
@@ -149,13 +152,13 @@ export function SceneDeleteConfirmModal({
               <button
                 type="button"
                 onClick={() => {
-                  onConfirmDeleteFolder(target.id, 'delete_all');
+                  onConfirmDeleteFolder(activeTarget.id, 'delete_all');
                   onClose();
                 }}
-                className="flex-1 min-h-[48px] px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
+                className="flex-1 min-h-[48px] px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer forma-press"
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
-                <span>{target.childCount > 0 ? 'Eliminar todo' : 'Eliminar carpeta'}</span>
+                <span>{activeTarget.childCount > 0 ? 'Eliminar todo' : 'Eliminar carpeta'}</span>
               </button>
             </>
           )}
@@ -163,7 +166,7 @@ export function SceneDeleteConfirmModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[48px] px-4 rounded-xl bg-[#181E2B] border border-white/12 text-sm font-semibold text-[#D1D5DB] hover:text-white cursor-pointer forma-press"
+            className="min-h-[48px] px-4 rounded-xl bg-[#181E2B] border border-white/12 text-base font-semibold text-[#D1D5DB] hover:text-white cursor-pointer forma-press"
           >
             Cancelar
           </button>

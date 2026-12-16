@@ -1,5 +1,6 @@
 import {Accessibility, Check, Grid, Layers, Save, SlidersHorizontal, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {ScaleAccessibilityControl} from '../settings/ScaleAccessibilityControl';
 import {probeOpfsWorkspace} from '../storage/opfsStorage';
 import {EditorSettings, SaveStatus} from '../types/forma';
@@ -35,20 +36,27 @@ export function EditorSettingsFullscreen({
   onClose,
 }: EditorSettingsFullscreenProps) {
   const [opfsReady, setOpfsReady] = useState<boolean | null>(null);
+  const {mounted, closing} = useAnimatedPresence(open, true, 155);
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    probeOpfsWorkspace().then((status) =>
-      setOpfsReady(status.supported && status.workspaceReady)
-    );
-    return () => window.removeEventListener('keydown', onKeyDown);
+    probeOpfsWorkspace()
+      .then((status) => {
+        if (active) setOpfsReady(status.supported && status.workspaceReady);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const saveLabel =
     saveStatus === 'saving'
@@ -70,9 +78,11 @@ export function EditorSettingsFullscreen({
       aria-label="Ajustes del editor"
       onPointerDown={stopSceneEventBleed}
       onTouchStart={stopSceneEventBleed}
-      className="fixed inset-0 z-50 h-[100dvh] bg-[#0B0D12] text-[#F3F4F6] flex flex-col animate-forma-screen"
+      className={`fixed inset-0 z-50 h-[100dvh] bg-[#0B0D12] text-[#F3F4F6] flex flex-col ${
+        closing ? 'pointer-events-none animate-forma-screen-out' : 'animate-forma-screen'
+      }`}
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingTop: 'max(env(safe-area-inset-top, 0px), 6px)',
         paddingLeft: 'env(safe-area-inset-left, 0px)',
         paddingRight: 'env(safe-area-inset-right, 0px)',
       }}

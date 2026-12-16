@@ -1,5 +1,6 @@
 import {Palette, X} from 'lucide-react';
 import {useEffect} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
@@ -22,28 +23,29 @@ export function MaterialBasePopover({
   onPreviewColor,
   onCommitColor,
 }: MaterialBasePopoverProps) {
+  const isOpen = Boolean(
+    open && selectedObject && selectedObject.visible !== false && !isDelkaKind(selectedObject.kind)
+  );
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
+
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [isOpen, onClose]);
 
-  if (!open || !selectedObject || selectedObject.visible === false || isDelkaKind(selectedObject.kind)) {
-    return null;
-  }
+  if (!mounted || !activeObj) return null;
 
-  const isLight = isLightKind(selectedObject.kind);
-  const colorHex = normalizeHexColor(
-    selectedObject.color ?? DEFAULT_OBJECT_COLOR
-  );
+  const isLight = isLightKind(activeObj.kind);
+  const colorHex = normalizeHexColor(activeObj.color ?? DEFAULT_OBJECT_COLOR);
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -56,11 +58,13 @@ export function MaterialBasePopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Color base de ${selectedObject.name}`}
+        aria-label={`Color base de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -68,7 +72,7 @@ export function MaterialBasePopover({
               <Palette className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
-                  Color · {selectedObject.name}
+                  Color · {activeObj.name}
                 </p>
                 <p className="text-base text-[#9CA3AF] truncate leading-snug">
                   {isLight ? 'Color independiente de temperatura' : 'Color base del objeto'}
@@ -86,7 +90,7 @@ export function MaterialBasePopover({
           </div>
 
           <PropertiesColorSection
-            objectId={selectedObject.id}
+            objectId={activeObj.id}
             colorHex={colorHex}
             onPreviewColor={onPreviewColor}
             onCommitColor={onCommitColor}

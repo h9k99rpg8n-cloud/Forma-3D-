@@ -8,6 +8,7 @@ import {
 } from './lightCatalog';
 import {
   clampNumber,
+  DEFAULT_LIGHT_RADIUS,
   MAX_LIGHT_RADIUS,
   MAX_SHADOW_RADIUS,
   MAX_SPOT_ANGLE,
@@ -43,14 +44,14 @@ export function buildNewLightRecord(
 ): SceneObjectRecord {
   const def = getLightDefinition(kind);
   const defaults = getDefaultLightFields(kind);
-  const r = defaults.lightRadius ?? 0.35;
+  const r = defaults.lightRadius ?? DEFAULT_LIGHT_RADIUS;
   return {
     id: generateProjectId(),
     name: generateLightName(kind, existingObjects),
     kind,
     position: [...def.defaultPosition],
     rotation: [...def.defaultRotation],
-    scale: def.supportsRadiusScale ? [r, r, r] : [1, 1, 1],
+    scale: [r, r, r],
     color: def.defaultColor,
     visible: true,
     createdAt: Date.now(),
@@ -81,7 +82,7 @@ export function sanitizeLightPropsPatch(
   if (typeof patch.castShadow === 'boolean') {
     next.castShadow = patch.castShadow;
   }
-  if (typeof patch.lightRadius === 'number' && def.supportsRadiusScale) {
+  if (typeof patch.lightRadius === 'number') {
     next.lightRadius = clampNumber(patch.lightRadius, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2);
   }
   if (typeof patch.sunAngle === 'number' && record.kind === 'light_directional') {

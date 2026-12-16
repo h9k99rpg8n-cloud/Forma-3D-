@@ -1,4 +1,4 @@
-import {MutableRefObject, RefObject, useCallback} from 'react';
+import {MutableRefObject, RefObject, useCallback, useEffect, useRef} from 'react';
 import {
   SceneFolderRecord,
   SceneGroupRecord,
@@ -12,6 +12,7 @@ import {
 } from './sceneObjectUpdates';
 import {SceneEngineController} from './SceneEngine';
 import {ObjectTransformPayload} from './transformController';
+import {DEFAULT_LIGHT_RADIUS} from './transformMath';
 
 export function useSceneTransformOps(params: {
   objectsRef: MutableRefObject<SceneObjectRecord[]>;
@@ -50,13 +51,36 @@ export function useSceneTransformOps(params: {
     recordStep,
   } = params;
 
+  const liveRafRef = useRef<number>(0);
+  const pendingLiveRef = useRef<ObjectTransformPayload | null>(null);
+
+  useEffect(
+    () => () => {
+      if (liveRafRef.current) window.cancelAnimationFrame(liveRafRef.current);
+    },
+    []
+  );
+
   const previewTransformLive = useCallback(
-    (payload: ObjectTransformPayload) => setLiveTransform(payload),
+    (payload: ObjectTransformPayload) => {
+      pendingLiveRef.current = payload;
+      if (liveRafRef.current) return;
+      liveRafRef.current = window.requestAnimationFrame(() => {
+        liveRafRef.current = 0;
+        const latest = pendingLiveRef.current;
+        if (latest) setLiveTransform(latest);
+      });
+    },
     [setLiveTransform]
   );
 
   const commitTransform = useCallback(
     (payload: ObjectTransformPayload) => {
+      pendingLiveRef.current = null;
+      if (liveRafRef.current) {
+        window.cancelAnimationFrame(liveRafRef.current);
+        liveRafRef.current = 0;
+      }
       setLiveTransform(null);
       const targetObj = objectsRef.current.find((item) => item.id === payload.id);
       if (targetObj) {
@@ -161,7 +185,9 @@ export function useSceneTransformOps(params: {
       const target = objectsRef.current.find((item) => item.id === id);
       const isLight = target ? isLightKind(target.kind) : false;
       const defaults: [number, number, number] =
-        mode === 'scale' ? (isLight ? [0.35, 0.35, 0.35] : [1, 1, 1]) : [0, 0, 0];
+        mode === 'scale'
+          ? (isLight ? [DEFAULT_LIGHT_RADIUS, DEFAULT_LIGHT_RADIUS, DEFAULT_LIGHT_RADIUS] : [1, 1, 1])
+          : [0, 0, 0];
       commitNumericTransform(id, mode, defaults);
     },
     [commitNumericTransform, objectsRef]

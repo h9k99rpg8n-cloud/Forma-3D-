@@ -54,9 +54,9 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
     <div
       className="absolute top-0 left-0 right-0 z-30 pointer-events-none flex items-start justify-between gap-2"
       style={{
-        paddingTop: 'calc(0.6rem + env(safe-area-inset-top, 0px))',
-        paddingLeft: 'calc(0.65rem + env(safe-area-inset-left, 0px))',
-        paddingRight: 'calc(0.65rem + env(safe-area-inset-right, 0px))',
+        paddingTop: 'calc(max(env(safe-area-inset-top, 0px), 10px) + 0.55rem)',
+        paddingLeft: 'calc(max(env(safe-area-inset-left, 0px), 6px) + 0.65rem)',
+        paddingRight: 'calc(max(env(safe-area-inset-right, 0px), 6px) + 0.65rem)',
       }}
     >
       <div

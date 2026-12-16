@@ -1,3 +1,4 @@
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {SelectionSubMode} from '../types/forma';
 import {stopSceneEventBleed} from './usePopoverHost';
 
@@ -42,7 +43,8 @@ export function SelectionModeRail({
   subMode,
   onSelectSubMode,
 }: SelectionModeRailProps) {
-  if (!visible) return null;
+  const {mounted, closing} = useAnimatedPresence(visible, true, 145);
+  if (!mounted) return null;
 
   return (
     <aside
@@ -50,10 +52,13 @@ export function SelectionModeRail({
       onPointerDown={stopSceneEventBleed}
       onTouchStart={stopSceneEventBleed}
       style={{
-        left: 'calc(0.6rem + env(safe-area-inset-left, 0px))',
-        maxHeight: 'calc(100dvh - 9.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+        left: 'calc(max(env(safe-area-inset-left, 0px), 4px) + 0.55rem)',
+        maxHeight:
+          'calc(100dvh - 9rem - max(env(safe-area-inset-top, 0px), 8px) - max(env(safe-area-inset-bottom, 0px), 8px))',
       }}
-      className="fixed top-1/2 -translate-y-1/2 z-20 pointer-events-auto rounded-2xl bg-[#141821]/90 border border-white/15 shadow-xl p-1 flex flex-col gap-0.5 w-[60px] overflow-y-auto no-scrollbar select-none animate-forma-fade"
+      className={`fixed top-1/2 -translate-y-1/2 z-20 rounded-2xl bg-[#141821]/90 border border-white/15 shadow-xl p-1 flex flex-col gap-0.5 w-[60px] overflow-y-auto no-scrollbar select-none ${
+        closing ? 'pointer-events-none animate-forma-fade-out' : 'pointer-events-auto animate-forma-fade'
+      }`}
     >
       {MODES.map(({id, label, iconSrc}) => {
         const active = subMode === id;

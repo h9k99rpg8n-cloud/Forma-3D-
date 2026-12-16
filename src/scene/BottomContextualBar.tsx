@@ -116,6 +116,16 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
         ? `Herramientas de ${selectedObject.name}`
         : 'Herramientas de escena';
 
+  const dockModeKey = multiSelectMode
+    ? 'multi'
+    : selectedGroup
+      ? 'group'
+      : selectedObject
+        ? materialDockOpen
+          ? 'obj_material'
+          : 'obj'
+        : 'empty';
+
   return (
     <nav
       aria-label={navLabel}
@@ -123,6 +133,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
       onTouchStart={stopSceneEventBleed}
       className="pointer-events-auto forma-dock-anchor max-w-full rounded-2xl bg-[#141821]/92 border border-white/15 shadow-2xl px-1.5 py-1 overflow-x-auto no-scrollbar animate-forma-fade"
     >
+      <div key={dockModeKey} className="animate-forma-fade">
       {multiSelectMode ? (
         <MultiSelectDockBar
           selectedCount={multiSelectedCount}
@@ -211,6 +222,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           onOpenSettings={onOpenSettings}
         />
       )}
+      </div>
     </nav>
   );
 }

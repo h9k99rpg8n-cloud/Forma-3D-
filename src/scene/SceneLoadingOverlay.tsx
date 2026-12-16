@@ -1,7 +1,9 @@
 import {ArrowLeft} from 'lucide-react';
 import {FormaLogo} from '../components/FormaLogo';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 
 interface SceneLoadingOverlayProps {
+  open: boolean;
   projectName: string;
   progress: number;
   statusText: string;
@@ -10,16 +12,24 @@ interface SceneLoadingOverlayProps {
 }
 
 export function SceneLoadingOverlay({
+  open,
   projectName,
   progress,
   statusText,
   error,
   onBack,
 }: SceneLoadingOverlayProps) {
+  const {mounted, closing} = useAnimatedPresence(open, true, 165);
+  if (!mounted) return null;
+
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
 
   return (
-    <div className="fixed inset-0 z-30 bg-[#0B0D12] flex flex-col items-center justify-center px-6 app-shell">
+    <div
+      className={`fixed inset-0 z-30 bg-[#0B0D12] flex flex-col items-center justify-center px-6 app-shell ${
+        closing ? 'pointer-events-none animate-forma-fade-out' : ''
+      }`}
+    >
       <div className="w-full max-w-sm rounded-3xl bg-[#141821] border border-white/10 p-6 space-y-5">
         <div className="flex items-center gap-4">
           <FormaLogo size={56} />

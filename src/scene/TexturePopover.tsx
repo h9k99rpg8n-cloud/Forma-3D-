@@ -1,5 +1,6 @@
 import {AlertTriangle, Image as ImageIcon, Loader2, Trash2, Upload, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {loadObjectTextureBlob} from '../storage/textureAssetStore';
 import {SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
@@ -27,20 +28,28 @@ export function TexturePopover({
   onClearTexture,
   onClearError,
 }: TexturePopoverProps) {
+  const isOpen = Boolean(
+    open &&
+      selectedObject &&
+      selectedObject.visible !== false &&
+      !isLightKind(selectedObject.kind) &&
+      !isDelkaKind(selectedObject.kind)
+  );
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const assetId = selectedObject?.textureAssetId;
+  const assetId = activeObj?.textureAssetId;
 
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (!open || !assetId) {
+    if (!mounted || !assetId) {
       setPreviewUrl(null);
       return;
     }
@@ -55,22 +64,14 @@ export function TexturePopover({
       active = false;
       if (objUrl) URL.revokeObjectURL(objUrl);
     };
-  }, [open, assetId]);
+  }, [mounted, assetId]);
 
-  if (
-    !open ||
-    !selectedObject ||
-    selectedObject.visible === false ||
-    isLightKind(selectedObject.kind) ||
-    isDelkaKind(selectedObject.kind)
-  ) {
-    return null;
-  }
+  if (!mounted || !activeObj) return null;
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -83,11 +84,13 @@ export function TexturePopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Textura de ${selectedObject.name}`}
+        aria-label={`Textura de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -95,7 +98,7 @@ export function TexturePopover({
               <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
-                  Textura · {selectedObject.name}
+                  Textura · {activeObj.name}
                 </p>
                 <p className="text-base text-[#9CA3AF] truncate leading-snug">
                   Aplica una imagen a todo el objeto
@@ -119,7 +122,7 @@ export function TexturePopover({
                   {previewUrl ? (
                     <img
                       src={previewUrl}
-                      alt={selectedObject.textureFileName || 'Textura aplicada'}
+                      alt={activeObj.textureFileName || 'Textura aplicada'}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -128,7 +131,7 @@ export function TexturePopover({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-semibold text-[#F3F4F6] truncate">
-                    {selectedObject.textureFileName || 'Textura aplicada'}
+                    {activeObj.textureFileName || 'Textura aplicada'}
                   </p>
                   <p className="text-base text-emerald-300/90">
                     Guardada sin conexión para vista y GLB
@@ -136,7 +139,7 @@ export function TexturePopover({
                 </div>
               </div>
 
-              {selectedObject.textureTooHeavy && (
+              {activeObj.textureTooHeavy && (
                 <div className="rounded-xl bg-amber-500/12 border border-amber-400/30 px-2.5 py-2 flex items-start gap-2 text-base text-amber-200">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
@@ -147,7 +150,7 @@ export function TexturePopover({
 
               <button
                 type="button"
-                onClick={() => onClearTexture(selectedObject.id)}
+                onClick={() => onClearTexture(activeObj.id)}
                 disabled={busy}
                 className="w-full min-h-[44px] rounded-xl bg-rose-500/12 border border-rose-400/25 text-rose-200 text-base font-semibold flex items-center justify-center gap-2 hover:bg-rose-500/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
               >
@@ -194,7 +197,7 @@ export function TexturePopover({
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) onImportTexture(selectedObject.id, file);
+                if (file) onImportTexture(activeObj.id, file);
               }}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />

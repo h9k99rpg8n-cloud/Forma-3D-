@@ -66,7 +66,7 @@ export async function renderSubdivideCubitoPreviews(): Promise<Map<SubdividePrev
     const renderer = new three.WebGLRenderer({
       alpha: true,
       antialias: true,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       powerPreference: 'low-power',
     });
     renderer.outputColorSpace = three.SRGBColorSpace;
@@ -146,6 +146,8 @@ export async function renderSubdivideCubitoPreviews(): Promise<Map<SubdividePrev
         | null
         | undefined;
       loseExt?.loseContext?.();
+      renderer.domElement.width = 0;
+      renderer.domElement.height = 0;
     }
 
     return new Map(cachedUrls);

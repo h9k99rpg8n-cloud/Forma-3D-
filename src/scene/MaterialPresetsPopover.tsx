@@ -1,5 +1,6 @@
 import {Check, Search, Sparkles, X} from 'lucide-react';
 import {CSSProperties, useEffect, useMemo, useState} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {MaterialPresetId, SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {
@@ -30,11 +31,11 @@ export function MaterialPresetsPopover({
     () => new Map(getCachedMaterialSphereUrls())
   );
 
+  const isOpen = Boolean(open && selectedObject && !isDelkaKind(selectedObject.kind));
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
+
   useEffect(() => {
-    if (!open) {
-      setQuery('');
-      return;
-    }
+    if (!isOpen) return;
     let cancelled = false;
     if (sphereUrls.size < MATERIAL_PRESETS.length) {
       void renderThreeMaterialSpherePreviews()
@@ -51,7 +52,11 @@ export function MaterialPresetsPopover({
       cancelled = true;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose, sphereUrls.size]);
+  }, [isOpen, onClose, sphereUrls.size]);
+
+  useEffect(() => {
+    if (!mounted) setQuery('');
+  }, [mounted]);
 
   const filteredPresets = useMemo(() => {
     const clean = normalizeMaterialSearchText(query);
@@ -64,14 +69,14 @@ export function MaterialPresetsPopover({
     });
   }, [query]);
 
-  if (!open || !selectedObject || isDelkaKind(selectedObject.kind)) return null;
+  if (!mounted || !activeObj) return null;
 
-  const activePreset = selectedObject.materialPreset;
+  const activePreset = activeObj.materialPreset;
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -84,19 +89,21 @@ export function MaterialPresetsPopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Materiales de ${selectedObject.name}`}
+        aria-label={`Materiales de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
         style={{'--popover-max': '440px'} as CSSProperties}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
               <h2 className="font-display text-base font-bold text-[#F3F4F6] truncate">
-                Materiales · {selectedObject.name}
+                Materiales · {activeObj.name}
               </h2>
             </div>
             <button
@@ -158,7 +165,7 @@ export function MaterialPresetsPopover({
                     aria-label={`${preset.name}: ${isSelected ? 'aplicado' : 'sin aplicar'}`}
                     onClick={() =>
                       onTogglePreset(
-                        selectedObject.id,
+                        activeObj.id,
                         isSelected ? undefined : preset.id
                       )
                     }

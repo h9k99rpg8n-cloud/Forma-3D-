@@ -1,5 +1,6 @@
 import {Film, Image as ImageIcon, Loader2, X} from 'lucide-react';
 import {ChangeEvent, CSSProperties, useEffect, useRef} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 interface MediosPopoverProps {
@@ -24,6 +25,8 @@ export function MediosPopover({
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
 
+  const {mounted, closing} = useAnimatedPresence(open, true, 150);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -33,7 +36,7 @@ export function MediosPopover({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, busy, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -54,7 +57,7 @@ export function MediosPopover({
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -72,7 +75,9 @@ export function MediosPopover({
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
         style={{'--popover-max': '340px'} as CSSProperties}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">

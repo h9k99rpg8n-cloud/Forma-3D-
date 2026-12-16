@@ -1,4 +1,5 @@
 import {LightKind, SceneObjectKind, SceneObjectRecord} from '../types/forma';
+import {DEFAULT_LIGHT_RADIUS} from './transformMath';
 
 export interface LightDefinition {
   kind: LightKind;
@@ -24,7 +25,7 @@ export const LIGHT_CATALOG: LightDefinition[] = [
     maxIntensity: 15,
     defaultPosition: [2.2, 3.8, 2.2],
     defaultRotation: [0, 0.65, 0],
-    supportsRadiusScale: false,
+    supportsRadiusScale: true,
   },
   {
     kind: 'light_point',
@@ -88,7 +89,7 @@ export function getDefaultLightFields(kind: LightKind): Partial<SceneObjectRecor
     intensity: def.defaultIntensity,
     castShadow: true,
     shadowRadius: 2.5,
-    lightRadius: def.supportsRadiusScale ? 0.35 : 0.35,
+    lightRadius: DEFAULT_LIGHT_RADIUS,
     sunAngle: kind === 'light_directional' ? 5 : undefined,
     sunElevationDeg: kind === 'light_directional' ? 52 : undefined,
     distance: kind === 'light_point' ? 12 : kind === 'light_spot' ? 15 : undefined,

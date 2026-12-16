@@ -5,6 +5,7 @@ import {getDefaultLightFields, getLightDefinition} from './lightCatalog';
 import {createLightSharedGeometries, LightSharedGeometries} from './lightSharedGeos';
 import {
   clampNumber,
+  DEFAULT_LIGHT_RADIUS,
   DEFAULT_SHADOW_RADIUS,
   MAX_LIGHT_RADIUS,
   MAX_SHADOW_RADIUS,
@@ -22,6 +23,8 @@ import {
 export {createLightSharedGeometries};
 export type {LightSharedGeometries};
 
+export type LightLineNode = THREE.Line | THREE.LineSegments;
+
 export interface LightRigEntry {
   id: string;
   kind: LightKind;
@@ -33,9 +36,10 @@ export interface LightRigEntry {
   light: THREE.DirectionalLight | THREE.PointLight | THREE.SpotLight;
   dirAimGroup: THREE.Group | null;
   sunWheel: THREE.Mesh | null;
-  distanceWire: THREE.LineSegments | null;
   spotConeGroup: THREE.Group | null;
   penumbraRing: THREE.Line | null;
+  primaryLines: LightLineNode[];
+  secondaryLines: LightLineNode[];
   state: SceneObjectRecord;
   disposables: Array<{dispose: () => void}>;
 }
@@ -57,28 +61,25 @@ export function syncLightRigVisuals(
     MAX_SHADOW_RADIUS,
     1
   );
-  const radius = def.supportsRadiusScale
-    ? clampNumber(rec.lightRadius ?? rec.scale?.[0] ?? 0.35, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2)
-    : 0.35;
+  const radius = clampNumber(
+    rec.lightRadius ?? rec.scale?.[0] ?? DEFAULT_LIGHT_RADIUS,
+    MIN_LIGHT_RADIUS,
+    MAX_LIGHT_RADIUS,
+    2
+  );
 
   entry.light.color.set(effectiveHex);
   entry.light.intensity = intensity;
   entry.light.castShadow = castShadow;
   entry.light.shadow.radius = shadowRadius;
 
+  // Keep center dot & touch hitbox visually consistent while rays scale with lightRadius
   const inv = 1 / Math.max(0.1, radius);
-  if (def.supportsRadiusScale) {
-    entry.tapHitMesh.scale.setScalar(Math.max(1, 0.58 * inv));
-    const iconWorldSize = Math.min(0.95, 0.68 + radius * 0.06);
-    entry.iconSprite.scale.set(iconWorldSize * inv, iconWorldSize * inv, 1);
-    const haloWorldSize = iconWorldSize * 1.24;
-    entry.haloSprite.scale.set(haloWorldSize * inv, haloWorldSize * inv, 1);
-    if (entry.distanceWire) entry.distanceWire.scale.setScalar(inv);
-    if (entry.spotConeGroup) entry.spotConeGroup.scale.setScalar(inv);
-  } else {
-    entry.iconSprite.scale.set(0.76, 0.76, 1);
-    entry.haloSprite.scale.set(0.94, 0.94, 1);
-  }
+  entry.tapHitMesh.scale.setScalar(Math.max(0.85, 0.44 * inv));
+  const dotWorldSize = 0.32;
+  entry.iconSprite.scale.set(dotWorldSize * inv, dotWorldSize * inv, 1);
+  const haloWorldSize = 0.44;
+  entry.haloSprite.scale.set(haloWorldSize * inv, haloWorldSize * inv, 1);
 
   if (entry.kind === 'light_directional') {
     const sunAngle = clampNumber(
@@ -88,7 +89,8 @@ export function syncLightRigVisuals(
       1
     );
     if (entry.sunWheel) {
-      entry.sunWheel.scale.setScalar(0.62 + (sunAngle / MAX_SUN_ANGLE) * 0.95);
+      const wheelScale = 0.72 + (sunAngle / MAX_SUN_ANGLE) * 0.55;
+      entry.sunWheel.scale.setScalar(wheelScale * inv);
     }
     const dir = entry.light as THREE.DirectionalLight;
     if (entry.dirAimGroup) {
@@ -96,23 +98,18 @@ export function syncLightRigVisuals(
         const elev = clampNumber(rec.sunElevationDeg, MIN_SUN_ELEVATION, MAX_SUN_ELEVATION, 1);
         const tiltFromZenith = three.MathUtils.degToRad(90 - elev);
         entry.dirAimGroup.rotation.set(0, 0, -tiltFromZenith);
-        dir.position.set(0, 14, 0);
-        dir.target.position.set(0, -4, 0);
+        dir.position.set(0, 14 * inv, 0);
+        dir.target.position.set(0, -4 * inv, 0);
       } else {
         entry.dirAimGroup.rotation.set(0, 0, 0);
         dir.position.set(0, 0, 0);
-        dir.target.position.set(0, -4, 0);
+        dir.target.position.set(0, -4 * inv, 0);
       }
     }
   } else if (entry.kind === 'light_point') {
     const pt = entry.light as THREE.PointLight;
-    const dist = clampNumber(rec.distance ?? defaults.distance ?? 12, 0, 60, 1);
-    pt.distance = dist;
+    pt.distance = clampNumber(rec.distance ?? defaults.distance ?? 12, 0, 60, 1);
     pt.decay = clampNumber(rec.decay ?? defaults.decay ?? 2, 0, 3, 2);
-    if (entry.distanceWire) {
-      const wireRadius = dist > 0 ? dist : 4;
-      entry.distanceWire.scale.setScalar(wireRadius * inv);
-    }
   } else if (entry.kind === 'light_spot') {
     const sp = entry.light as THREE.SpotLight;
     const dist = clampNumber(rec.distance ?? defaults.distance ?? 15, 0, 60, 1);
@@ -127,11 +124,12 @@ export function syncLightRigVisuals(
     sp.decay = clampNumber(rec.decay ?? defaults.decay ?? 2, 0, 3, 2);
     sp.angle = three.MathUtils.degToRad(spotAngle);
     sp.penumbra = penumbra;
+    sp.target.position.set(0, -4 * inv, 0);
 
     if (entry.spotConeGroup) {
-      const reach = Math.min(8, Math.max(2.6, dist > 0 ? dist * 0.45 : 4.2));
-      const rBase = Math.tan(sp.angle) * reach;
-      entry.spotConeGroup.scale.set(rBase * inv, reach * inv, rBase * inv);
+      const rayLengthBase = 1.6;
+      const rBase = Math.tan(sp.angle) * rayLengthBase;
+      entry.spotConeGroup.scale.set(rBase, rayLengthBase, rBase);
       if (entry.penumbraRing) {
         entry.penumbraRing.scale.setScalar(Math.max(0.08, 1 - penumbra * 0.72));
       }
@@ -155,6 +153,8 @@ export function attachLightKindVisuals(params: {
     sharedGeos, lineMat, dimLineMat, disposables,
   } = params;
   const def = getLightDefinition(kind);
+  const primaryLines: LightLineNode[] = [];
+  const secondaryLines: LightLineNode[] = [];
 
   if (kind === 'light_directional') {
     const dir = new three.DirectionalLight(def.defaultColor, def.defaultIntensity);
@@ -172,13 +172,18 @@ export function attachLightKindVisuals(params: {
     dir.target.position.set(0, -4, 0);
     const rays = new three.LineSegments(sharedGeos.dirRaysGeo, lineMat);
     rays.raycast = () => {};
-    dirAimGroup.add(dir, dir.target, rays);
+    const haloRing = new three.Line(sharedGeos.dirHaloRingGeo, dimLineMat);
+    haloRing.raycast = () => {};
+    primaryLines.push(rays);
+    secondaryLines.push(haloRing);
+    dirAimGroup.add(dir, dir.target, rays, haloRing);
     rootMesh.add(dirAimGroup);
 
     const wheelMat = new three.MeshBasicMaterial({
       color: '#FACC15',
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.28,
+      depthWrite: false,
       toneMapped: false,
     });
     const sunWheel = new three.Mesh(sharedSunWheelGeo, wheelMat);
@@ -187,26 +192,45 @@ export function attachLightKindVisuals(params: {
     rootMesh.add(sunWheel);
     disposables.push(wheelMat);
 
-    return {light: dir, dirAimGroup, sunWheel, distanceWire: null, spotConeGroup: null, penumbraRing: null};
+    return {
+      light: dir,
+      dirAimGroup,
+      sunWheel,
+      spotConeGroup: null,
+      penumbraRing: null,
+      primaryLines,
+      secondaryLines,
+    };
   }
 
   if (kind === 'light_point') {
     const pt = new three.PointLight(def.defaultColor, def.defaultIntensity, 12, 2);
-    pt.shadow.mapSize.set(512, 512);
+    pt.shadow.mapSize.set(256, 256);
     pt.shadow.bias = -0.0006;
     pt.shadow.normalBias = 0.025;
     rootMesh.add(pt);
 
-    const distanceWire = new three.LineSegments(sharedGeos.pointDistanceGeo, dimLineMat);
-    distanceWire.raycast = () => {};
-    distanceWire.visible = false;
-    rootMesh.add(distanceWire);
+    const rays = new three.LineSegments(sharedGeos.pointRaysGeo, lineMat);
+    rays.raycast = () => {};
+    const eqRing = new three.Line(sharedGeos.pointRingGeo, dimLineMat);
+    eqRing.raycast = () => {};
+    primaryLines.push(rays);
+    secondaryLines.push(eqRing);
+    rootMesh.add(rays, eqRing);
 
-    return {light: pt, dirAimGroup: null, sunWheel: null, distanceWire, spotConeGroup: null, penumbraRing: null};
+    return {
+      light: pt,
+      dirAimGroup: null,
+      sunWheel: null,
+      spotConeGroup: null,
+      penumbraRing: null,
+      primaryLines,
+      secondaryLines,
+    };
   }
 
   const sp = new three.SpotLight(def.defaultColor, def.defaultIntensity, 15, Math.PI / 5, 0.35, 2);
-  sp.shadow.mapSize.set(1024, 1024);
+  sp.shadow.mapSize.set(512, 512);
   sp.shadow.bias = -0.0004;
   sp.shadow.normalBias = 0.02;
   sp.shadow.focus = 1;
@@ -214,19 +238,29 @@ export function attachLightKindVisuals(params: {
   rootMesh.add(sp, sp.target);
 
   const spotConeGroup = new three.Group();
-  const coneLines = new three.LineSegments(sharedGeos.spotConeSideGeo, lineMat);
+  const axisRay = new three.Line(sharedGeos.spotAxisRayGeo, lineMat);
+  axisRay.raycast = () => {};
+  const coneLines = new three.LineSegments(sharedGeos.spotConeSideGeo, dimLineMat);
   coneLines.raycast = () => {};
-
   const baseRing = new three.Line(sharedGeos.spotBaseGeo, lineMat);
   baseRing.position.y = -1;
   baseRing.raycast = () => {};
-
   const penumbraRing = new three.Line(sharedGeos.spotBaseGeo, dimLineMat);
   penumbraRing.position.y = -1;
   penumbraRing.raycast = () => {};
 
-  spotConeGroup.add(coneLines, baseRing, penumbraRing);
+  primaryLines.push(axisRay, baseRing);
+  secondaryLines.push(coneLines, penumbraRing);
+  spotConeGroup.add(axisRay, coneLines, baseRing, penumbraRing);
   rootMesh.add(spotConeGroup);
 
-  return {light: sp, dirAimGroup: null, sunWheel: null, distanceWire: null, spotConeGroup, penumbraRing};
+  return {
+    light: sp,
+    dirAimGroup: null,
+    sunWheel: null,
+    spotConeGroup,
+    penumbraRing,
+    primaryLines,
+    secondaryLines,
+  };
 }

@@ -65,6 +65,7 @@ export function parseAxisNumber(raw: string): number | null {
 
 export const MIN_LIGHT_RADIUS = 0.1;
 export const MAX_LIGHT_RADIUS = 6;
+export const DEFAULT_LIGHT_RADIUS = 0.5;
 export const MIN_SUN_ANGLE = 0.5;
 export const MAX_SUN_ANGLE = 45;
 export const MIN_SPOT_ANGLE = 5;

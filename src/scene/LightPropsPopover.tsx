@@ -1,5 +1,6 @@
 import {Sun, Sunrise, X} from 'lucide-react';
 import {useEffect} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {LightKind, SceneObjectRecord} from '../types/forma';
 import {getDefaultLightFields, getLightDefinition, isLightKind} from './lightCatalog';
 import {LightSliderInputRow} from './LightSliderInputRow';
@@ -8,6 +9,7 @@ import {SunAngleWheel} from './SunAngleWheel';
 import {SunElevationControl} from './SunElevationControl';
 import {
   clampNumber,
+  DEFAULT_LIGHT_RADIUS,
   DEFAULT_SHADOW_RADIUS,
   DEFAULT_SUN_ELEVATION,
   MAX_LIGHT_RADIUS,
@@ -36,44 +38,53 @@ export function LightPropsPopover({
   onPreviewLightProps,
   onCommitLightProps,
 }: LightPropsPopoverProps) {
+  const isOpen = Boolean(
+    mode && selectedObject && selectedObject.visible !== false && isLightKind(selectedObject.kind)
+  );
+  const payload = isOpen && mode && selectedObject ? {mode, obj: selectedObject} : null;
+  const {mounted, closing, latestData} = useAnimatedPresence(isOpen, payload, 150);
+
   useEffect(() => {
-    if (!mode) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, onClose]);
+  }, [isOpen, onClose]);
 
-  if (!mode || !selectedObject || selectedObject.visible === false || !isLightKind(selectedObject.kind)) {
+  if (!mounted || !latestData) {
     return null;
   }
 
-  const kind: LightKind = selectedObject.kind;
+  const activeMode = latestData.mode;
+  const activeObj = latestData.obj;
+  if (!isLightKind(activeObj.kind)) return null;
+  const kind: LightKind = activeObj.kind;
   const def = getLightDefinition(kind);
   const defaults = getDefaultLightFields(kind);
-  const id = selectedObject.id;
+  const id = activeObj.id;
 
-  const intensity = clampNumber(selectedObject.intensity ?? def.defaultIntensity, 0, def.maxIntensity, 2);
-  const castShadow = selectedObject.castShadow !== false;
-  const lightRadius = clampNumber(selectedObject.lightRadius ?? selectedObject.scale?.[0] ?? 0.35, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2);
-  const sunAngle = selectedObject.sunAngle ?? defaults.sunAngle ?? 5;
+  const intensity = clampNumber(activeObj.intensity ?? def.defaultIntensity, 0, def.maxIntensity, 2);
+  const castShadow = activeObj.castShadow !== false;
+  const lightRadius = clampNumber(activeObj.lightRadius ?? activeObj.scale?.[0] ?? DEFAULT_LIGHT_RADIUS, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2);
+  const sunAngle = activeObj.sunAngle ?? defaults.sunAngle ?? 5;
   const shadowRadius = clampNumber(
-    selectedObject.shadowRadius ?? defaults.shadowRadius ?? DEFAULT_SHADOW_RADIUS,
+    activeObj.shadowRadius ?? defaults.shadowRadius ?? DEFAULT_SHADOW_RADIUS,
     MIN_SHADOW_RADIUS,
     MAX_SHADOW_RADIUS,
     1
   );
-  const sunElevationDeg = selectedObject.sunElevationDeg ?? DEFAULT_SUN_ELEVATION;
-  const distance = selectedObject.distance ?? defaults.distance ?? 12;
-  const decay = selectedObject.decay ?? defaults.decay ?? 2;
-  const spotAngle = clampNumber(selectedObject.spotAngle ?? defaults.spotAngle ?? 35, MIN_SPOT_ANGLE, MAX_SPOT_ANGLE, 1);
-  const penumbra = selectedObject.penumbra ?? defaults.penumbra ?? 0.35;
+  const sunElevationDeg = activeObj.sunElevationDeg ?? DEFAULT_SUN_ELEVATION;
+  const distance = activeObj.distance ?? defaults.distance ?? 12;
+  const decay = activeObj.decay ?? defaults.decay ?? 2;
+  const spotAngle = clampNumber(activeObj.spotAngle ?? defaults.spotAngle ?? 35, MIN_SPOT_ANGLE, MAX_SPOT_ANGLE, 1);
+  const penumbra = activeObj.penumbra ?? defaults.penumbra ?? 0.35;
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -86,23 +97,25 @@ export function LightPropsPopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`${mode === 'light_intensity' ? 'Intensidad' : 'Sombras'} de ${selectedObject.name}`}
+        aria-label={`${activeMode === 'light_intensity' ? 'Intensidad' : 'Sombras'} de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              {mode === 'light_intensity' ? (
+              {activeMode === 'light_intensity' ? (
                 <Sun className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
               ) : (
                 <Sunrise className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
               )}
               <div className="min-w-0">
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
-                  {mode === 'light_intensity' ? 'Intensidad y óptica' : 'Sombras'} · {selectedObject.name}
+                  {activeMode === 'light_intensity' ? 'Intensidad y óptica' : 'Sombras'} · {activeObj.name}
                 </p>
                 <p className="text-base text-[#9CA3AF] truncate leading-snug">{def.label}</p>
               </div>
@@ -117,7 +130,7 @@ export function LightPropsPopover({
             </button>
           </div>
 
-          {mode === 'light_intensity' ? (
+          {activeMode === 'light_intensity' ? (
             <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3 space-y-3">
               <LightSliderInputRow
                 label="Intensidad"
@@ -245,7 +258,7 @@ export function LightPropsPopover({
 
               {kind === 'light_point' && (
                 <p className="text-base text-[#9CA3AF] px-1 leading-snug">
-                  Las luces puntuales usan mapas cúbicos optimizados para iPhone (512 px si activas 2 o más sombras puntuales).
+                  Las luces puntuales usan mapas cúbicos de 256 px optimizados para fluido en iPhone.
                 </p>
               )}
             </div>

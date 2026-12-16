@@ -32,11 +32,11 @@ function hideEditorHelpers(
 
   meshMap.forEach((mesh) => {
     if (!mesh.userData.isLight) return;
-    for (const child of mesh.children) {
-      if (!(child as THREE.Light).isLight) {
-        hideIfVisible(child);
-      }
-    }
+    mesh.traverse((child) => {
+      if (child === mesh) return;
+      if ((child as THREE.Light).isLight || (child as THREE.Group).isGroup) return;
+      hideIfVisible(child);
+    });
   });
 
   return hidden;
@@ -75,7 +75,10 @@ export function captureCleanModelSnapshot(params: SceneCaptureParams): string | 
     const ctx = outCanvas.getContext('2d');
     if (!ctx) return null;
     ctx.drawImage(srcCanvas, 0, 0, outW, outH);
-    return outCanvas.toDataURL('image/jpeg', 0.86);
+    const dataUrl = outCanvas.toDataURL('image/jpeg', 0.86);
+    outCanvas.width = 0;
+    outCanvas.height = 0;
+    return dataUrl;
   });
 }
 
@@ -103,6 +106,9 @@ export function captureSceneThumbnail(params: SceneCaptureParams): string | null
       sy = Math.round((srcCanvas.height - sh) * 0.5);
     }
     ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
-    return outCanvas.toDataURL('image/jpeg', 0.76);
+    const dataUrl = outCanvas.toDataURL('image/jpeg', 0.76);
+    outCanvas.width = 0;
+    outCanvas.height = 0;
+    return dataUrl;
   });
 }

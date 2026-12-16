@@ -1,4 +1,5 @@
 import {CSSProperties, useEffect, useMemo, useRef, useState} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {
   EditorSettings,
   SceneFolderRecord,
@@ -86,12 +87,14 @@ export function SceneListSheet(props: SceneListSheetProps) {
     }
   }, [open]);
 
+  const {mounted, closing} = useAnimatedPresence(open, true, 150);
+
   const rows = useMemo(
-    () => (open ? buildOutlinerRows(objects, folders, groups) : []),
-    [open, objects, folders, groups]
+    () => (mounted ? buildOutlinerRows(objects, folders, groups) : []),
+    [mounted, objects, folders, groups]
   );
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const lightCount = objects.filter((item) => isLightKind(item.kind)).length;
   const delkaCount = objects.filter((item) => isDelkaKind(item.kind)).length;
@@ -104,7 +107,7 @@ export function SceneListSheet(props: SceneListSheetProps) {
     '--scene-h': `${panelSize}dvh`,
     '--scene-w': `min(${desktopWidth}px, calc(100vw - env(safe-area-inset-left, 0px) - 0.75rem))`,
     maxHeight: kbMaxHeight ? `${kbMaxHeight}px` : undefined,
-    paddingTop: 'env(safe-area-inset-top, 0px)',
+    paddingTop: 'max(env(safe-area-inset-top, 0px), 4px)',
     paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
     paddingLeft: 'env(safe-area-inset-left, 0px)',
     paddingRight: 'env(safe-area-inset-right, 0px)',
@@ -113,7 +116,9 @@ export function SceneListSheet(props: SceneListSheetProps) {
   return (
     <>
       <div
-        className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end bg-black/35 touch-none animate-forma-fade"
+        className={`fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end bg-black/35 touch-none ${
+          closing ? 'pointer-events-none animate-forma-fade-out' : 'animate-forma-fade'
+        }`}
         role="dialog"
         aria-modal="true"
         aria-label="Jerarquía de Escena"
@@ -123,7 +128,9 @@ export function SceneListSheet(props: SceneListSheetProps) {
       >
         <div
           ref={sheetRef}
-          className="w-full md:w-[var(--scene-w)] max-h-[var(--scene-h)] md:max-h-none md:h-full rounded-t-3xl md:rounded-l-3xl md:rounded-tr-none bg-[#141821] border-t md:border-t-0 md:border-l border-white/15 shadow-2xl flex flex-col transition-[width,max-height] duration-150 touch-pan-y animate-forma-sheet"
+          className={`w-full md:w-[var(--scene-w)] max-h-[var(--scene-h)] md:max-h-none md:h-full rounded-t-3xl md:rounded-l-3xl md:rounded-tr-none bg-[#141821] border-t md:border-t-0 md:border-l border-white/15 shadow-2xl flex flex-col transition-[width,max-height] duration-150 touch-pan-y ${
+            closing ? 'animate-forma-sheet-out' : 'animate-forma-sheet'
+          }`}
           style={sheetStyle}
           onPointerDown={stopCanvasBleed}
           onTouchStart={stopCanvasBleed}

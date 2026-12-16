@@ -1,5 +1,6 @@
 import {X} from 'lucide-react';
 import {useEffect} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {PrimitiveKind} from '../types/forma';
 import {PRIMITIVE_CATALOG} from './primitiveCatalog';
 import {PrimitiveIcon} from './PrimitiveIcon';
@@ -16,6 +17,8 @@ export function AddPrimitiveSheet({
   onClose,
   onSelect,
 }: AddPrimitiveSheetProps) {
+  const {mounted, closing} = useAnimatedPresence(open, true, 150);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -25,11 +28,18 @@ export function AddPrimitiveSheet({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 touch-none animate-forma-fade"
+      className={`fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 touch-none ${
+        closing ? 'pointer-events-none animate-forma-fade-out' : 'animate-forma-fade'
+      }`}
+      style={{
+        paddingTop: 'max(env(safe-area-inset-top, 0px), 6px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Agregar objeto"
@@ -38,11 +48,12 @@ export function AddPrimitiveSheet({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-sm max-h-[82dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl bg-[#141821] border border-white/15 p-5 shadow-2xl touch-pan-y animate-forma-sheet"
+        className={`w-full sm:max-w-sm overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl bg-[#141821] border border-white/15 p-5 shadow-2xl touch-pan-y ${
+          closing ? 'animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
         style={{
+          maxHeight: 'calc(84dvh - max(env(safe-area-inset-top, 0px), 6px))',
           paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
-          paddingLeft: 'calc(1.25rem + env(safe-area-inset-left, 0px))',
-          paddingRight: 'calc(1.25rem + env(safe-area-inset-right, 0px))',
         }}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}

@@ -1,5 +1,6 @@
 import {Check, CloudFog, Droplets, Sparkles, Waves, X} from 'lucide-react';
 import {CSSProperties, useEffect} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {DelkaFilterId, SceneObjectRecord} from '../types/forma';
 import {
   DELKA_FILTER_OPTIONS,
@@ -36,23 +37,26 @@ export function DelkaFilterPopover({
   onClose,
   onSelectFilter,
 }: DelkaFilterPopoverProps) {
+  const isOpen = Boolean(open && selectedObject && isDelkaKind(selectedObject.kind));
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
+
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [isOpen, onClose]);
 
-  if (!open || !selectedObject || !isDelkaKind(selectedObject.kind)) return null;
+  if (!mounted || !activeObj) return null;
 
-  const activeFilter = normalizeDelkaFilterId(selectedObject.delkaFilter);
+  const activeFilter = normalizeDelkaFilterId(activeObj.delkaFilter);
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -65,19 +69,21 @@ export function DelkaFilterPopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Filtros de ${selectedObject.name}`}
+        aria-label={`Filtros de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
         style={{'--popover-max': '430px'} as CSSProperties}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-2.5 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-violet-400 shrink-0" aria-hidden="true" />
               <h2 className="font-display text-base font-bold text-[#F3F4F6] truncate">
-                Filtros · {selectedObject.name}
+                Filtros · {activeObj.name}
               </h2>
             </div>
             <button
@@ -103,7 +109,7 @@ export function DelkaFilterPopover({
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  onClick={() => onSelectFilter(selectedObject.id, option.id)}
+                  onClick={() => onSelectFilter(activeObj.id, option.id)}
                   className={`min-w-[92px] flex-1 rounded-xl p-2.5 border flex flex-col items-center gap-1 transition-all cursor-pointer touch-manipulation shrink-0 ${
                     isSelected
                       ? 'bg-violet-600/20 border-violet-400/75 shadow-md'

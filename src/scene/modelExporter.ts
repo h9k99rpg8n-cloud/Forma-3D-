@@ -66,6 +66,7 @@ export async function exportSceneToModel(params: {
   let triangleCount = 0;
   let hasTextures = false;
 
+  const tempCanvases: HTMLCanvasElement[] = [];
   const snapshotVideoTexture = (tex: THREE.Texture): THREE.CanvasTexture | null => {
     const img = tex.image as HTMLVideoElement | undefined;
     if (!img || !img.videoWidth || !img.videoHeight) return null;
@@ -73,6 +74,7 @@ export async function exportSceneToModel(params: {
       const c = document.createElement('canvas');
       c.width = Math.min(1024, img.videoWidth);
       c.height = Math.round((c.width * img.videoHeight) / img.videoWidth);
+      tempCanvases.push(c);
       const ctx = c.getContext('2d');
       if (!ctx) return null;
       ctx.drawImage(img, 0, 0, c.width, c.height);
@@ -172,6 +174,10 @@ export async function exportSceneToModel(params: {
     exportGroup.clear();
     for (const mat of tempMaterials) mat.dispose();
     for (const tex of tempTextures) tex.dispose();
+    for (const c of tempCanvases) {
+      c.width = 0;
+      c.height = 0;
+    }
   }
 }
 

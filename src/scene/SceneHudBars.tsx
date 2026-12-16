@@ -159,9 +159,9 @@ export function SceneBottomHud(props: {
     <div
       className="absolute bottom-0 left-0 right-0 z-30 pointer-events-none flex flex-col gap-1.5"
       style={{
-        paddingBottom: 'calc(0.65rem + env(safe-area-inset-bottom, 0px))',
-        paddingLeft: 'calc(0.65rem + env(safe-area-inset-left, 0px))',
-        paddingRight: 'calc(0.65rem + env(safe-area-inset-right, 0px))',
+        paddingBottom: 'calc(max(env(safe-area-inset-bottom, 0px), 6px) + 0.65rem)',
+        paddingLeft: 'calc(max(env(safe-area-inset-left, 0px), 6px) + 0.65rem)',
+        paddingRight: 'calc(max(env(safe-area-inset-right, 0px), 6px) + 0.65rem)',
       }}
     >
       {canShowStrip && stripMode && transformTarget && (
@@ -209,10 +209,10 @@ export function SceneBottomHud(props: {
       />
 
       {openedGroup && activePanel === null && !multiSelectMode && (
-        <div className="w-full flex justify-center">
+        <div className="w-full flex justify-center animate-forma-fade">
           <button
             type="button" onClick={props.onCloseOpenedGroup}
-            className="pointer-events-auto px-3 py-1.5 rounded-full bg-[#141821]/88 border border-sky-400/45 text-[11px] font-semibold text-sky-200 shadow-lg inline-flex items-center gap-1.5 hover:bg-[#1B2231] cursor-pointer"
+            className="pointer-events-auto px-3 py-1.5 rounded-full bg-[#141821]/88 border border-sky-400/45 text-[11px] font-semibold text-sky-200 shadow-lg inline-flex items-center gap-1.5 hover:bg-[#1B2231] forma-press cursor-pointer"
           >
             <Boxes className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />
             <span>Editando piezas de «{openedGroup.name}» · Salir del grupo</span>
@@ -221,7 +221,7 @@ export function SceneBottomHud(props: {
       )}
 
       {selectedLocked && transformTarget && activePanel === null && !multiSelectMode && (
-        <div className="w-full flex justify-center">
+        <div className="w-full flex justify-center animate-forma-fade">
           <div className="px-3 py-1 rounded-full bg-[#141821]/88 border border-amber-400/40 text-[11px] font-medium text-amber-200 shadow-lg inline-flex items-center gap-1.5">
             <Lock className="w-3 h-3" aria-hidden="true" />
             <span>Bloqueado · Toca Desbloquear para mover o editar</span>

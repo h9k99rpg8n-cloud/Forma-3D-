@@ -1,5 +1,6 @@
 import {ArrowLeft, Grid2x2Plus, X} from 'lucide-react';
 import {CSSProperties, useEffect, useState} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
@@ -41,11 +42,17 @@ export function SubdividePopover({
     () => new Map(getCachedSubdividePreviewUrls())
   );
 
+  const isOpen = Boolean(
+    open &&
+      selectedObject &&
+      !isLightKind(selectedObject.kind) &&
+      !isDelkaKind(selectedObject.kind) &&
+      !isTextKind(selectedObject.kind)
+  );
+  const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
+
   useEffect(() => {
-    if (!open) {
-      setSelectedMode(null);
-      return;
-    }
+    if (!isOpen) return;
     let cancelled = false;
     if (previewUrls.size < 8) {
       void renderSubdivideCubitoPreviews()
@@ -65,22 +72,18 @@ export function SubdividePopover({
       cancelled = true;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose, previewUrls.size, selectedMode]);
+  }, [isOpen, onClose, previewUrls.size, selectedMode]);
 
-  if (
-    !open ||
-    !selectedObject ||
-    isLightKind(selectedObject.kind) ||
-    isDelkaKind(selectedObject.kind) ||
-    isTextKind(selectedObject.kind)
-  ) {
-    return null;
-  }
+  useEffect(() => {
+    if (!mounted) setSelectedMode(null);
+  }, [mounted]);
+
+  if (!mounted || !activeObj) return null;
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
@@ -93,12 +96,14 @@ export function SubdividePopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`Subdividir ${selectedObject.name}`}
+        aria-label={`Subdividir ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
         style={{'--popover-max': '440px'} as CSSProperties}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -117,10 +122,10 @@ export function SubdividePopover({
               )}
               <h2 className="font-display text-base font-bold text-[#F3F4F6] truncate">
                 {selectedMode === 'simple'
-                  ? `Simple · ${selectedObject.name}`
+                  ? `Simple · ${activeObj.name}`
                   : selectedMode === 'rounded'
-                    ? `Redondeada · ${selectedObject.name}`
-                    : `Subdividir · ${selectedObject.name}`}
+                    ? `Redondeada · ${activeObj.name}`
+                    : `Subdividir · ${activeObj.name}`}
               </h2>
             </div>
             <button

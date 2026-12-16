@@ -9,7 +9,12 @@ import {
   syncLightRigVisuals,
 } from './lightRigBuilders';
 import {LightPropsPatch} from './sceneObjectUpdates';
-import {clampNumber, MAX_LIGHT_RADIUS, MIN_LIGHT_RADIUS} from './transformMath';
+import {
+  clampNumber,
+  DEFAULT_LIGHT_RADIUS,
+  MAX_LIGHT_RADIUS,
+  MIN_LIGHT_RADIUS,
+} from './transformMath';
 
 export interface LightRigPool {
   createRig: (record: SceneObjectRecord) => THREE.Mesh;
@@ -32,14 +37,15 @@ export function createLightRigPool(
   const entries = new Map<string, LightRigEntry>();
   const iconTextures = createLightIconTexturePool(three, () => onTextureReady?.());
   const sharedGeos = createLightSharedGeometries(three);
-  const sharedHitGeo = new three.SphereGeometry(0.46, 12, 10);
-  const sharedSunWheelGeo = new three.TorusGeometry(0.68, 0.042, 8, 36);
+  const sharedHitGeo = new three.SphereGeometry(0.42, 10, 8);
+  const sharedSunWheelGeo = new three.TorusGeometry(0.48, 0.011, 6, 36);
   sharedSunWheelGeo.rotateX(Math.PI / 2);
 
   const sharedHitMat = new three.MeshBasicMaterial({
     transparent: true,
     opacity: 0,
     depthWrite: false,
+    colorWrite: false,
   });
   const sharedHaloSpriteMat = new three.SpriteMaterial({
     map: iconTextures.getSelectionRingTexture(),
@@ -51,13 +57,25 @@ export function createLightRigPool(
   const sharedLineMat = new three.LineBasicMaterial({
     color: '#FDE68A',
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.48,
+    toneMapped: false,
+  });
+  const sharedSelectedLineMat = new three.LineBasicMaterial({
+    color: '#FCD34D',
+    transparent: true,
+    opacity: 0.92,
     toneMapped: false,
   });
   const sharedDimLineMat = new three.LineBasicMaterial({
     color: '#93C5FD',
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.28,
+    toneMapped: false,
+  });
+  const sharedSelectedDimLineMat = new three.LineBasicMaterial({
+    color: '#FDBA74',
+    transparent: true,
+    opacity: 0.62,
     toneMapped: false,
   });
 
@@ -78,8 +96,8 @@ export function createLightRigPool(
       if (e.kind === 'light_point') shadowPoints.push(e);
       else shadowFocused.push(e);
     });
-    const pointMapSize = shadowPoints.length >= 2 ? 256 : 512;
-    for (const e of shadowPoints) applyShadowSize(e, pointMapSize);
+    // Cubemap shadow maps allocate 6 faces; cap at 256px for iOS Safari VRAM safety
+    for (const e of shadowPoints) applyShadowSize(e, 256);
 
     const manyFocused = shadowFocused.length >= 2;
     for (const e of shadowFocused) {
@@ -87,6 +105,14 @@ export function createLightRigPool(
       applyShadowSize(e, targetSize);
     }
   };
+
+  const resolveRecordRadius = (record: SceneObjectRecord): number =>
+    clampNumber(
+      record.lightRadius ?? record.scale?.[0] ?? DEFAULT_LIGHT_RADIUS,
+      MIN_LIGHT_RADIUS,
+      MAX_LIGHT_RADIUS,
+      2
+    );
 
   const createRig = (record: SceneObjectRecord): THREE.Mesh => {
     const kind = record.kind as LightKind;
@@ -105,9 +131,7 @@ export function createLightRigPool(
     rootMesh.visible = record.visible !== false;
     rootMesh.position.set(...record.position);
     if (record.rotation) rootMesh.rotation.set(...record.rotation);
-    const r = def.supportsRadiusScale
-      ? clampNumber(record.lightRadius ?? record.scale?.[0] ?? 0.35, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2)
-      : 1;
+    const r = resolveRecordRadius(record);
     rootMesh.scale.set(r, r, r);
 
     const tapHitMesh = new three.Mesh(sharedHitGeo, sharedHitMat);
@@ -155,7 +179,7 @@ export function createLightRigPool(
       iconMat,
       haloSprite,
       ...built,
-      state: {...record},
+      state: {...record, lightRadius: r},
       disposables,
     };
     entries.set(record.id, entry);
@@ -167,15 +191,12 @@ export function createLightRigPool(
   const updateRigFromRecord = (record: SceneObjectRecord) => {
     const entry = entries.get(record.id);
     if (!entry) return;
-    entry.state = {...record};
+    const r = resolveRecordRadius(record);
+    entry.state = {...record, lightRadius: r};
     entry.rootMesh.name = record.name;
     entry.rootMesh.visible = record.visible !== false;
     entry.rootMesh.position.set(...record.position);
     entry.rootMesh.rotation.set(...(record.rotation ?? [0, 0, 0]));
-    const def = getLightDefinition(entry.kind);
-    const r = def.supportsRadiusScale
-      ? clampNumber(record.lightRadius ?? record.scale?.[0] ?? 0.35, MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2)
-      : 1;
     entry.rootMesh.scale.set(r, r, r);
     syncLightRigVisuals(three, entry);
     refreshShadowBudgets();
@@ -185,7 +206,7 @@ export function createLightRigPool(
     const entry = entries.get(objectId);
     if (!entry) return;
     entry.state = {...entry.state, ...patch};
-    if (typeof patch.lightRadius === 'number' && getLightDefinition(entry.kind).supportsRadiusScale) {
+    if (typeof patch.lightRadius === 'number') {
       entry.rootMesh.scale.setScalar(patch.lightRadius);
     }
     syncLightRigVisuals(three, entry);
@@ -194,7 +215,7 @@ export function createLightRigPool(
 
   const updateRigScaleVisuals = (objectId: string) => {
     const entry = entries.get(objectId);
-    if (!entry || !getLightDefinition(entry.kind).supportsRadiusScale) return;
+    if (!entry) return;
     entry.state = {...entry.state, lightRadius: entry.rootMesh.scale.x};
     syncLightRigVisuals(three, entry);
   };
@@ -210,10 +231,13 @@ export function createLightRigPool(
     const entry = entries.get(objectId);
     if (!entry) return;
     entry.haloSprite.visible = selected;
-    if (entry.distanceWire) entry.distanceWire.visible = selected;
+    const nextPrimary = selected ? sharedSelectedLineMat : sharedLineMat;
+    const nextSecondary = selected ? sharedSelectedDimLineMat : sharedDimLineMat;
+    for (const line of entry.primaryLines) line.material = nextPrimary;
+    for (const line of entry.secondaryLines) line.material = nextSecondary;
     if (entry.sunWheel) {
       const mat = entry.sunWheel.material as THREE.MeshBasicMaterial;
-      mat.opacity = selected ? 0.92 : 0.42;
+      mat.opacity = selected ? 0.75 : 0.28;
     }
   };
 
@@ -248,7 +272,9 @@ export function createLightRigPool(
     sharedHitMat.dispose();
     sharedHaloSpriteMat.dispose();
     sharedLineMat.dispose();
+    sharedSelectedLineMat.dispose();
     sharedDimLineMat.dispose();
+    sharedSelectedDimLineMat.dispose();
   };
 
   return {

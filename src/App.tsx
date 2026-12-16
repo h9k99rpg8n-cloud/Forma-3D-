@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {BottomNav} from './components/BottomNav';
+import {useAnimatedPresence} from './components/useAnimatedPresence';
 import {CreateProjectModal} from './launcher/CreateProjectModal';
 import {DeleteConfirmModal} from './launcher/DeleteConfirmModal';
 import {LauncherScreen} from './launcher/LauncherScreen';
@@ -44,6 +45,7 @@ export default function App() {
   const [renameTarget, setRenameTarget] = useState<ProjectRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectRecord | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastAnim = useAnimatedPresence(Boolean(toast), toast, 145);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
   const projectsRef = useRef<ProjectRecord[]>([]);
   projectsRef.current = projects;
@@ -212,7 +214,7 @@ export default function App() {
   return (
     <div className="h-[100dvh] app-shell flex flex-col overflow-hidden">
       <main className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y w-full">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-safe-nav">
+        <div key={activeTab} className="max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-safe-nav animate-forma-fade">
           {activeTab === 'projects' && (
             <LauncherScreen
               projects={projects}
@@ -261,17 +263,19 @@ export default function App() {
         </div>
       </main>
 
-      {toast && (
+      {toastAnim.mounted && toastAnim.latestData && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-xl bg-[#1E2536] border border-white/15 text-base font-medium text-white shadow-xl whitespace-nowrap truncate"
+          className={`fixed left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-xl bg-[#1E2536] border border-white/15 text-base font-medium text-white shadow-xl whitespace-nowrap truncate ${
+            toastAnim.closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+          }`}
           style={{
-            bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))',
+            bottom: 'calc(4.75rem + max(env(safe-area-inset-bottom, 0px), 4px))',
             maxWidth: 'calc(100vw - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))',
           }}
         >
-          {toast}
+          {toastAnim.latestData}
         </div>
       )}
 

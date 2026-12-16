@@ -1,5 +1,6 @@
 import {Compass, Ruler, Type, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {SceneObjectRecord} from '../types/forma';
 import {RadialAngleDial} from './RadialAngleDial';
 import {
@@ -54,33 +55,44 @@ export function TextPropsPopover({
     if (closeAfter) onClose();
   };
 
+  const isOpen = Boolean(
+    mode && selectedObject && isTextKind(selectedObject.kind) && selectedObject.visible !== false
+  );
+  const payload = isOpen && mode && selectedObject ? {mode, obj: selectedObject} : null;
+  const {mounted, closing, latestData} = useAnimatedPresence(isOpen, payload, 150);
+
   useEffect(() => {
-    if (!mode) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, onClose]);
+  }, [isOpen, onClose]);
 
-  if (!mode || !selectedObject || !isTextKind(selectedObject.kind) || selectedObject.visible === false) {
+  if (!mounted || !latestData) {
     return null;
   }
 
+  const activeMode = latestData.mode;
+  const activeObj = latestData.obj;
+  const activeId = activeObj.id;
+  const activeResolved = resolveTextProps(activeObj);
+
   const headerTitle =
-    mode === 'text_edit' ? 'Texto' : mode === 'text_size' ? 'Tamaño y altura' : 'Ángulo';
-  const HeaderIcon = mode === 'text_edit' ? Type : mode === 'text_size' ? Ruler : Compass;
+    activeMode === 'text_edit' ? 'Texto' : activeMode === 'text_size' ? 'Tamaño y altura' : 'Ángulo';
+  const HeaderIcon = activeMode === 'text_edit' ? Type : activeMode === 'text_size' ? Ruler : Compass;
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-transparent touch-none"
+        className={`fixed inset-0 z-30 bg-transparent touch-none ${closing ? 'pointer-events-none' : ''}`}
         aria-hidden="true"
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => {
           e.stopPropagation();
-          if (mode === 'text_edit') commitTextDraftAndClose(true);
+          if (activeMode === 'text_edit') commitTextDraftAndClose(true);
           else onClose();
         }}
       />
@@ -88,11 +100,13 @@ export function TextPropsPopover({
       <div
         role="dialog"
         aria-modal="false"
-        aria-label={`${headerTitle} de ${selectedObject.name}`}
+        aria-label={`${headerTitle} de ${activeObj.name}`}
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        className="fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box animate-forma-sheet"
+        className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
+          closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
+        }`}
       >
         <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
@@ -100,12 +114,12 @@ export function TextPropsPopover({
               <HeaderIcon className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="font-display text-base font-bold text-[#F3F4F6] truncate leading-tight">
-                  {headerTitle} · {selectedObject.name}
+                  {headerTitle} · {activeObj.name}
                 </p>
                 <p className="text-base text-[#9CA3AF] truncate leading-snug">
-                  {mode === 'text_edit'
+                  {activeMode === 'text_edit'
                     ? 'Escribe y mira el cambio al momento'
-                    : mode === 'text_size'
+                    : activeMode === 'text_size'
                       ? 'Medidas numéricas del texto y su relieve'
                       : 'Inclinación en grados con control radial'}
                 </p>
@@ -113,7 +127,7 @@ export function TextPropsPopover({
             </div>
             <button
               type="button"
-              onClick={() => (mode === 'text_edit' ? commitTextDraftAndClose(true) : onClose())}
+              onClick={() => (activeMode === 'text_edit' ? commitTextDraftAndClose(true) : onClose())}
               aria-label={`Cerrar ${headerTitle}`}
               className="min-w-[40px] min-h-[40px] -mr-1 rounded-xl flex items-center justify-center text-[#9CA3AF] hover:text-white hover:bg-white/10 cursor-pointer forma-press"
             >
@@ -121,7 +135,7 @@ export function TextPropsPopover({
             </button>
           </div>
 
-          {mode === 'text_edit' && (
+          {activeMode === 'text_edit' && (
             <>
             <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3 space-y-2.5">
               <label className="block space-y-1.5">
@@ -166,35 +180,35 @@ export function TextPropsPopover({
               </div>
             </div>
             <TextStyleSpacingSection
-              objectId={objectId}
-              textFontWeight={resolved.textFontWeight}
-              textLetterSpacing={resolved.textLetterSpacing}
+              objectId={activeId}
+              textFontWeight={activeResolved.textFontWeight}
+              textLetterSpacing={activeResolved.textLetterSpacing}
               onPreviewTextProps={onPreviewTextProps}
               onCommitTextProps={onCommitTextProps}
             />
           </>
           )}
 
-          {mode === 'text_size' && (
+          {activeMode === 'text_size' && (
             <TextSizeFields
-              objectId={objectId}
-              textSize={resolved.textSize}
-              textDepth={resolved.textDepth}
+              objectId={activeId}
+              textSize={activeResolved.textSize}
+              textDepth={activeResolved.textDepth}
               onPreviewTextProps={onPreviewTextProps}
               onCommitTextProps={onCommitTextProps}
             />
           )}
 
-          {mode === 'text_angle' && (
+          {activeMode === 'text_angle' && (
             <RadialAngleDial
-              value={resolved.textAngleDeg}
+              value={activeResolved.textAngleDeg}
               title="Ángulo"
               hint="Inclina el texto girando el aro o escribiendo grados."
               ariaLabel="Ángulo de inclinación del Texto 3D"
               inputAriaLabel="Ángulo del texto en grados"
               accentHex="#38BDF8"
-              onPreview={(deg) => onPreviewTextProps(objectId, {textAngleDeg: deg})}
-              onCommit={(deg) => onCommitTextProps(objectId, {textAngleDeg: deg})}
+              onPreview={(deg) => onPreviewTextProps(activeId, {textAngleDeg: deg})}
+              onCommit={(deg) => onCommitTextProps(activeId, {textAngleDeg: deg})}
             />
           )}
         </div>

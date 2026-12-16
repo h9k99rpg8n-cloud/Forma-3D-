@@ -29,7 +29,7 @@ const GUIDE_ITEMS = [
   },
   {
     title: 'Luces y Materiales',
-    detail: 'Las luces muestran su icono según tipo. Los materiales usan materiales físicos reales de Three.js con color, texturas, rugosidad, transparencia y brillo propio.',
+    detail: 'Las luces tienen un puntito central tocable (entran en Mover al tocarlas) con rayo rotable y escalable por Radio. Los materiales usan física real de Three.js.',
   },
   {
     title: 'Proyectos y Respaldo',
