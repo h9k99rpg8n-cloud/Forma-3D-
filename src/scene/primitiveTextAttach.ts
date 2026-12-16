@@ -27,7 +27,9 @@ export function attachEditableGeometryToMesh(params: {
     const shouldFlatShade =
       (kind === 'plane' && data.faces.length <= 1) ||
       (kind === 'cube' && data.faces.length <= 6) ||
-      (kind === 'prism' && data.faces.length <= 14);
+      (kind === 'prism' && data.faces.length <= 14) ||
+      kind === 'circle' ||
+      kind === 'grid';
     if (mat.flatShading !== shouldFlatShade) {
       mat.flatShading = shouldFlatShade;
       mat.needsUpdate = true;

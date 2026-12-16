@@ -23,7 +23,7 @@ export function getDefaultRoughness(
 ): number {
   const preset = presetId && isMaterialPresetId(presetId) ? getMaterialPreset(presetId) : null;
   if (preset) return preset.roughness;
-  return kind === 'plane' ? 0.68 : 0.62;
+  return kind === 'plane' || kind === 'circle' ? 0.68 : 0.62;
 }
 
 export function getDefaultMetalness(
@@ -32,7 +32,7 @@ export function getDefaultMetalness(
 ): number {
   const preset = presetId && isMaterialPresetId(presetId) ? getMaterialPreset(presetId) : null;
   if (preset) return preset.metalness;
-  return kind === 'plane' ? 0.06 : 0.08;
+  return kind === 'plane' || kind === 'circle' ? 0.06 : 0.08;
 }
 
 export function getDefaultClearcoat(presetId: MaterialPresetId | undefined): number {

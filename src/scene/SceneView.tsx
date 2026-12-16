@@ -122,6 +122,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     scaleMode: editorSettings.scaleMode, cutPlaneColor: editorSettings.cutPlaneColor,
     cutPlaneOpacity: editorSettings.cutPlaneOpacity, mirrorStyle, selectionOutlineStyle,
     showGizmos: editorSettings.showGizmos, gizmoSize: editorSettings.gizmoSize,
+    optimizedMode: Boolean(project.optimizedMode),
     interactionEnabled: ui.activePanel === null && !state.separatePickerOpen && deleteTarget === null && !effectivePreviewActive,
     activeTool: ui.activeTool, subMode: anim.editorMode === 'animation' ? 'object' : ui.subMode,
     bevelActive: anim.editorMode === 'modeling' && Boolean(state.bevelSession) && ui.activePanel === null,
@@ -274,7 +275,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
       )}
 
       <SceneEditorOverlaysLayer
-        projectName={project.name} saveStatus={saveStatus} editorSettings={editorSettings}
+        projectName={project.name} optimizedMode={Boolean(project.optimizedMode)} saveStatus={saveStatus} editorSettings={editorSettings}
         state={state} ui={ui} session={session} anim={anim} animTransform={animTransform} bones={bones}
         deleteTarget={deleteTarget} selectedGroupChildCount={selectedGroupChildCount} openedGroup={openedGroup}
         cameraPreviewActive={effectivePreviewActive} onToggleCameraPreview={toggleCameraPreview}

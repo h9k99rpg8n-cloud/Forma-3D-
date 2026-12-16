@@ -34,7 +34,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     initialSelectedObjectId, initialSky,
     initialGridVisible = true, initialCameraSensitivity = 1, initialScaleMode = 'both',
     initialCutPlaneColor = '#EF4444', initialCutPlaneOpacity = 0.34, initialMirrorStyle,
-    initialSelectionOutline, initialShowGizmos = true, initialGizmoSize = 0.95,
+    initialSelectionOutline, initialShowGizmos = true, initialGizmoSize = 0.95, optimizedMode = false,
     onProgress, onCameraQuaternion, onSelectObject, onTransformLive, onTransformCommit,
     onSubSelectChange, onSubTransformLive, onSubTransformCommit, onBevelDragDelta,
     onLightPropsLive, onLightPropsCommit, onSkyAssetMissing,
@@ -42,21 +42,24 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     onContextLost, isCancelled,
   } = params;
 
-  onProgress({progress: 15, status: 'Cargando motor 3D…'});
+  onProgress({progress: 15, status: 'Cargando motor Three.js y fuentes 3D…'});
   const [three, orbitMod, transformMod] = await Promise.all([
     import('three'), import('three/addons/controls/OrbitControls.js'),
     import('three/addons/controls/TransformControls.js'), preloadTextGeometryTools(),
   ]);
   if (isCancelled()) return createNoopSceneController();
 
-  onProgress({progress: 40, status: 'Comprobando gráficos WebGL2…'});
+  onProgress({progress: 38, status: 'Verificando gráficos WebGL2…'});
   const caps = await probeGraphicsCapabilities();
   if (isCancelled()) return createNoopSceneController();
   if (!caps.webglSupported) throw new Error('Este dispositivo no tiene soporte WebGL disponible.');
   await nextPaint();
   if (isCancelled()) return createNoopSceneController();
 
-  onProgress({progress: 65, status: 'Preparando escena y luces…'});
+  const objProgressLabel = initialObjects.length > 0
+    ? `Cargando ${initialObjects.length} ${initialObjects.length === 1 ? 'objeto' : 'objetos'} de la escena…`
+    : 'Preparando escena vacía e iluminación…';
+  onProgress({progress: 58, status: objProgressLabel});
   let disposed = false, rafId = 0, sceneInteractable = true, gizmoDragging = false, extraDragging = false;
   let activeTool: TransformToolMode = 'select';
   let currentFolders: SceneFolderRecord[] = initialFolders, currentGroups: SceneGroupRecord[] = initialGroups;
@@ -74,12 +77,12 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   const syncEnvironmentLighting = () => envHandle.setUserLightsPresent(Array.from(meshMap.values()).some((m) => Boolean(m.userData.isLight)));
   syncEnvironmentLighting();
 
-  onProgress({progress: 85, status: 'Configurando cámara y controles…'});
-  const width = Math.max(container.clientWidth, 1);
-  const height = Math.max(container.clientHeight, 1);
-  const renderer = createSceneRenderer(three, container, width, height, caps.isSoftwareGl);
-  maxAnisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  onProgress({progress: 74, status: `Configurando renderizador${optimizedMode ? ' (modo optimizado)' : ''}…`});
+  const width = Math.max(container.clientWidth, 1), height = Math.max(container.clientHeight, 1);
+  const renderer = createSceneRenderer(three, container, width, height, caps.isSoftwareGl, optimizedMode);
+  maxAnisotropy = optimizedMode ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const camera = createSceneCamera(three, width, height);
+  onProgress({progress: 84, status: 'Aplicando cielo y entorno ambiental…'});
   const skyController = createSkyController({
     three, scene, renderer,
     defaultBackground: envHandle.defaultBackground, defaultFog: envHandle.defaultFog,
@@ -99,7 +102,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
 
   const cameraRig = createCameraRig({
     three, OrbitControlsCtor: orbitMod.OrbitControls, camera, domElement: renderer.domElement,
-    width, height, enableDamping: !caps.isSoftwareGl, onRequestRender: requestRender,
+    width, height, enableDamping: !caps.isSoftwareGl && !optimizedMode, onRequestRender: requestRender,
   });
   cameraRig.setSensitivity(initialCameraSensitivity);
 
@@ -219,8 +222,9 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     onSelectObject(selectionController.getSelectedId());
   }
 
-  onProgress({progress: 100, status: 'Abriendo escena…'});
+  onProgress({progress: 96, status: 'Compilando materiales y abriendo escena…'});
   if (!caps.isSoftwareGl) renderer.compile(scene, cameraRig.camera);
+  onProgress({progress: 100, status: 'Escena lista'});
   renderer.render(scene, cameraRig.camera);
   emitCameraQuatIfChanged(cameraRig.getQuaternionTuple());
 
@@ -231,7 +235,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
       const w = container.clientWidth, h = container.clientHeight;
       if (w < 2 || h < 2) return;
       cameraRig.resize(w, h);
-      renderer.setPixelRatio(getSafeScenePixelRatio(caps.isSoftwareGl));
+      renderer.setPixelRatio(getSafeScenePixelRatio(caps.isSoftwareGl, optimizedMode));
       renderer.setSize(w, h, false);
       requestRender();
     },

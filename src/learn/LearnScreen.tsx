@@ -24,8 +24,8 @@ const GUIDE_ITEMS = [
     detail: 'Arrastra con 1 dedo para orbitar, pellizca para acercar/alejar y usa 2 dedos para desplazar la vista.',
   },
   {
-    title: 'Modelado, Prisma y Subdivisión 2.0',
-    detail: 'Crea cubos, esferas, cilindros o Prisma (ajusta sus Lados de 3 a 64). En Subdividir elige Simple, Redondeada o Suave Blender, nivel y cantidad; corta o refleja en X/Y/Z y edita caras, aristas y vértices.',
+    title: 'Modelado, Segmentos y Figuras nuevas',
+    detail: 'Crea cubos, planos, círculos, cuadrículas, esferas, cilindros o Prisma. En cubos y planos (y figuras curvas) toca Segmentos para ajustar rebanadas exactas en el menú superior.',
   },
   {
     title: 'Luces y Materiales de Three.js',
@@ -48,8 +48,8 @@ const GUIDE_ITEMS = [
     detail: 'Personaliza el contorno de selección, el tamaño y visibilidad de los gizmos, separa Espejo y Cortar en Accesibilidad y crea Atajos visuales como tocar con 2 dedos para agregar una luz.',
   },
   {
-    title: 'Proyectos y Respaldo',
-    detail: 'Al crear un proyecto entras directo al editor y al salir se guarda una captura real de tu escena. Puedes exportar modelos OBJ/GLB y respaldos JSON.',
+    title: 'Gestor de proyectos 2.0 y Respaldo',
+    detail: 'Crea proyectos con descripción, autor, versión y Modo optimizado para iPhone 11; la escena informa qué está cargando en cada paso. Exporta OBJ/GLB o respaldos JSON.',
   },
 ];
 

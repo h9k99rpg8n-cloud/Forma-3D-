@@ -109,7 +109,7 @@ export function applyPresetToMeshMaterial(params: {
     const flat =
       'flatShading' in mat
         ? Boolean((mat as THREE.MeshStandardMaterial).flatShading)
-        : kind === 'plane' || kind === 'cube';
+        : kind === 'plane' || kind === 'cube' || kind === 'circle' || kind === 'grid';
 
     const nextMat = createThreeMaterialForPreset({
       three,

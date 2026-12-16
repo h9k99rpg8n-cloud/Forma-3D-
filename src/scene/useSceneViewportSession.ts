@@ -37,6 +37,7 @@ export function useSceneViewportSession(params: {
   selectionOutlineStyle: SelectionOutlineStyle;
   showGizmos: boolean;
   gizmoSize: number;
+  optimizedMode?: boolean;
   interactionEnabled: boolean;
   activeTool: TransformToolMode;
   subMode: SelectionSubMode;
@@ -61,7 +62,7 @@ export function useSceneViewportSession(params: {
     projectId, mountRef, controllerRef,
     initialObjectsRef, initialFoldersRef, initialGroupsRef, initialSelectedRef, initialSkyRef,
     gridVisible, cameraSensitivity, scaleMode, cutPlaneColor, cutPlaneOpacity, mirrorStyle,
-    selectionOutlineStyle, showGizmos, gizmoSize, interactionEnabled, activeTool, subMode, bevelActive,
+    selectionOutlineStyle, showGizmos, gizmoSize, optimizedMode = false, interactionEnabled, activeTool, subMode, bevelActive,
     onSelectObject, onTransformLive, onTransformCommit, onSubSelectChange, onSubTransformLive,
     onSubTransformCommit, onBevelDragDelta, onLightPropsLive, onLightPropsCommit,
     onSkyAssetMissing, boneCallbacksRef, onResetSessionUi,
@@ -173,6 +174,7 @@ export function useSceneViewportSession(params: {
       initialSelectionOutline: settingsRef.current.selectionOutlineStyle,
       initialShowGizmos: settingsRef.current.showGizmos,
       initialGizmoSize: settingsRef.current.gizmoSize,
+      optimizedMode,
       onProgress: ({progress: nextProgress, status}) => {
         if (cancelled) return;
         setProgress(nextProgress);
@@ -219,7 +221,7 @@ export function useSceneViewportSession(params: {
       controllerRef.current?.dispose();
       controllerRef.current = null;
     };
-  }, [projectId, mountRef, controllerRef, initialObjectsRef, initialSelectedRef, initialSkyRef]);
+  }, [projectId, optimizedMode, mountRef, controllerRef, initialObjectsRef, initialSelectedRef, initialSkyRef]);
 
   useEffect(() => {
     controllerRef.current?.setInteractionEnabled(interactionEnabled);

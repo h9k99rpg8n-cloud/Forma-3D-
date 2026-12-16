@@ -1,7 +1,10 @@
 import type * as THREE from 'three';
 
-export function getSafeScenePixelRatio(isSoftwareGl: boolean): number {
-  if (isSoftwareGl) return 1;
+export function getSafeScenePixelRatio(
+  isSoftwareGl: boolean,
+  optimizedMode = false
+): number {
+  if (isSoftwareGl || optimizedMode) return 1;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   return Math.min(dpr, 1.5);
 }
@@ -86,16 +89,18 @@ export function createSceneRenderer(
   container: HTMLElement,
   width: number,
   height: number,
-  isSoftwareGl: boolean
+  isSoftwareGl: boolean,
+  optimizedMode = false
 ): THREE.WebGLRenderer {
+  const lightPipeline = isSoftwareGl || optimizedMode;
   const renderer = new three.WebGLRenderer({
-    antialias: !isSoftwareGl,
+    antialias: !lightPipeline,
     powerPreference: 'high-performance',
   });
   renderer.outputColorSpace = three.SRGBColorSpace;
-  renderer.shadowMap.enabled = !isSoftwareGl;
+  renderer.shadowMap.enabled = !lightPipeline;
   renderer.shadowMap.type = three.PCFShadowMap;
-  renderer.setPixelRatio(getSafeScenePixelRatio(isSoftwareGl));
+  renderer.setPixelRatio(getSafeScenePixelRatio(isSoftwareGl, optimizedMode));
   renderer.setSize(width, height, false);
   Object.assign(renderer.domElement.style, {
     width: '100%',

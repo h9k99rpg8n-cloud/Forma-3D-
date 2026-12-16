@@ -1,15 +1,17 @@
+import {ArrowLeft, FolderPlus, Sparkles} from 'lucide-react';
 import {FormEvent, useEffect, useState} from 'react';
-import {ModalSheet} from '../components/ModalSheet';
-import {ProjectThumbnail} from '../projects/ProjectThumbnail';
-import {PROJECT_TEMPLATES} from '../templates/templateCatalog';
+import {CreateProjectInput} from '../projects/projectService';
 import {TemplateKind} from '../types/forma';
+import {CreateProjectTemplatePane, OptimizedModeToggle} from './CreateProjectTemplatePane';
 
 interface CreateProjectModalProps {
   open: boolean;
   initialTemplate: TemplateKind;
   onClose: () => void;
-  onCreate: (name: string, template: TemplateKind) => Promise<void>;
+  onCreate: (input: CreateProjectInput) => Promise<void>;
 }
+
+const waitPaint = () => new Promise<void>((resolve) => window.setTimeout(resolve, 45));
 
 export function CreateProjectModal({
   open,
@@ -18,18 +20,40 @@ export function CreateProjectModal({
   onCreate,
 }: CreateProjectModalProps) {
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [author, setAuthor] = useState('');
+  const [version, setVersion] = useState('1.0.0');
   const [template, setTemplate] = useState<TemplateKind>(initialTemplate);
+  const [optimizedMode, setOptimizedMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingStage, setLoadingStage] = useState<string | null>(null);
+  const [loadingPercent, setLoadingPercent] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setTemplate(initialTemplate);
-      setName('');
-      setError(null);
-      setSubmitting(false);
-    }
+    if (!open) return;
+    setTemplate(initialTemplate);
+    setName('');
+    setDescription('');
+    setAuthor('');
+    setVersion('1.0.0');
+    setOptimizedMode(false);
+    setError(null);
+    setSubmitting(false);
+    setLoadingStage(null);
+    setLoadingPercent(0);
   }, [open, initialTemplate]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, submitting, onClose]);
+
+  if (!open) return null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -41,7 +65,22 @@ export function CreateProjectModal({
     setSubmitting(true);
     setError(null);
     try {
-      await onCreate(trimmed, template);
+      setLoadingPercent(25);
+      setLoadingStage('Preparando plantilla y estructura del proyecto…');
+      await waitPaint();
+      setLoadingPercent(65);
+      setLoadingStage('Generando objetos iniciales y guardando en el dispositivo…');
+      await waitPaint();
+      await onCreate({
+        name: trimmed,
+        template,
+        description: description.trim() || undefined,
+        author: author.trim() || undefined,
+        version: version.trim() || '1.0.0',
+        optimizedMode,
+      });
+      setLoadingPercent(100);
+      setLoadingStage('Abriendo espacio 3D…');
       onClose();
     } catch (err) {
       setError(
@@ -50,83 +89,194 @@ export function CreateProjectModal({
           : 'No se pudo guardar el proyecto en el dispositivo.'
       );
       setSubmitting(false);
+      setLoadingStage(null);
+      setLoadingPercent(0);
     }
   };
 
   return (
-    <ModalSheet
-      open={open}
-      title="Nuevo proyecto"
-      subtitle="Elige un nombre y una plantilla inicial"
-      onClose={onClose}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="creator-title"
+      className="fixed inset-0 z-50 bg-[#0B0D12] text-[#F3F4F6] flex flex-col overflow-hidden animate-forma-fade"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor="new-project-name"
-            className="block text-xs font-semibold text-[#D1D5DB] mb-1.5"
-          >
-            Nombre del proyecto
-          </label>
-          <input
-            id="new-project-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Ej. Robot de práctica"
-            autoFocus
-            maxLength={60}
-            className="w-full min-h-[48px] rounded-xl bg-[#0B0D12] border border-white/15 px-3.5 text-base text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500"
-          />
-          {error && <p className="mt-1.5 text-xs text-red-400">{error}</p>}
-        </div>
-
-        <div>
-          <span className="block text-xs font-semibold text-[#D1D5DB] mb-2">
-            Plantilla base
-          </span>
-          <div className="grid grid-cols-1 gap-2">
-            {PROJECT_TEMPLATES.map((item) => {
-              const selected = template === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTemplate(item.id)}
-                  className={`min-h-[56px] rounded-xl p-2.5 border text-left flex items-center gap-3 transition-colors ${
-                    selected
-                      ? 'bg-blue-600/15 border-blue-500 text-white'
-                      : 'bg-[#0F131D] border-white/10 text-[#D1D5DB] hover:border-white/25'
-                  }`}
-                >
-                  <ProjectThumbnail template={item.id} className="w-11 h-11" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold truncate">{item.name}</p>
-                    <p className="text-xs text-[#9CA3AF] truncate">{item.shortDesc}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 pt-1">
+      <header
+        className="shrink-0 bg-[#141821] border-b border-white/10"
+        style={{
+          paddingTop: 'max(env(safe-area-inset-top, 0px), 10px)',
+          paddingLeft: 'max(env(safe-area-inset-left, 0px), 12px)',
+          paddingRight: 'max(env(safe-area-inset-right, 0px), 12px)',
+        }}
+      >
+        <div className="max-w-5xl mx-auto pb-2.5 flex items-center justify-between gap-3">
           <button
             type="button"
+            disabled={submitting}
             onClick={onClose}
-            className="min-h-[48px] rounded-xl border border-white/15 bg-[#1C2230] text-sm font-semibold text-[#E5E7EB] hover:bg-[#232B3C] active:scale-[0.98] transition-all"
+            className="min-h-[44px] px-3 rounded-2xl bg-[#1C2230] border border-white/12 text-base font-medium text-[#E5E7EB] hover:bg-[#232B3C] disabled:opacity-50 flex items-center gap-2 shrink-0 cursor-pointer"
           >
-            Cancelar
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span>Volver</span>
           </button>
+
+          <div className="min-w-0 flex-1 text-center">
+            <h1 id="creator-title" className="text-base font-bold text-[#F3F4F6] truncate">
+              Nuevo proyecto
+            </h1>
+            <p className="text-xs text-[#9CA3AF] truncate">Gestor de proyectos 2.0</p>
+          </div>
+
           <button
             type="submit"
+            form="unity-project-form"
             disabled={submitting}
-            className="min-h-[48px] rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60 active:scale-[0.98] transition-all"
+            className="min-h-[44px] px-4 rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500 disabled:opacity-60 flex items-center gap-2 shrink-0 cursor-pointer"
           >
-            {submitting ? 'Guardando…' : 'Crear proyecto'}
+            <FolderPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{submitting ? 'Creando…' : 'Crear'}</span>
           </button>
         </div>
-      </form>
-    </ModalSheet>
+      </header>
+
+      <main
+        className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
+        style={{
+          paddingLeft: 'max(env(safe-area-inset-left, 0px), 16px)',
+          paddingRight: 'max(env(safe-area-inset-right, 0px), 16px)',
+          paddingBottom: 'calc(max(env(safe-area-inset-bottom, 0px), 16px) + 1rem)',
+        }}
+      >
+        <form
+          id="unity-project-form"
+          onSubmit={handleSubmit}
+          className="max-w-5xl mx-auto py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"
+        >
+          <div className="lg:col-span-5">
+            <CreateProjectTemplatePane
+              template={template}
+              optimizedMode={optimizedMode}
+              onSelectTemplate={setTemplate}
+            />
+          </div>
+
+          <section className="lg:col-span-7 rounded-3xl bg-[#141821] border border-white/10 p-4 space-y-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-[#F3F4F6]">Datos del proyecto</h2>
+            </div>
+
+            <div>
+              <label htmlFor="new-project-name" className="block text-base font-medium text-[#E5E7EB] mb-1.5">
+                Nombre
+              </label>
+              <input
+                id="new-project-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ej. Robot de práctica"
+                autoFocus
+                maxLength={60}
+                disabled={submitting}
+                className="w-full min-h-[48px] rounded-2xl bg-[#0B0D12] border border-white/15 px-3.5 text-base text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500"
+              />
+              {error && <p className="mt-1.5 text-sm text-red-400">{error}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="new-project-desc" className="block text-base font-medium text-[#E5E7EB] mb-1.5">
+                Descripción
+              </label>
+              <textarea
+                id="new-project-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe brevemente tu escena o modelo…"
+                rows={3}
+                maxLength={240}
+                disabled={submitting}
+                className="w-full rounded-2xl bg-[#0B0D12] border border-white/15 px-3.5 py-2.5 text-base text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500 resize-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="new-project-author" className="block text-base font-medium text-[#E5E7EB] mb-1.5">
+                  Autor
+                </label>
+                <input
+                  id="new-project-author"
+                  type="text"
+                  value={author}
+                  onChange={(e) => setAuthor(e.target.value)}
+                  placeholder="Tu nombre"
+                  maxLength={60}
+                  disabled={submitting}
+                  className="w-full min-h-[48px] rounded-2xl bg-[#0B0D12] border border-white/15 px-3.5 text-base text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="new-project-version" className="block text-base font-medium text-[#E5E7EB] mb-1.5">
+                  Versión del proyecto
+                </label>
+                <input
+                  id="new-project-version"
+                  type="text"
+                  value={version}
+                  onChange={(e) => setVersion(e.target.value)}
+                  placeholder="1.0.0"
+                  maxLength={24}
+                  disabled={submitting}
+                  className="w-full min-h-[48px] rounded-2xl bg-[#0B0D12] border border-white/15 px-3.5 text-base font-mono-tabular text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+
+            <OptimizedModeToggle
+              optimizedMode={optimizedMode}
+              disabled={submitting}
+              onToggle={() => setOptimizedMode((v) => !v)}
+            />
+
+            {loadingStage && (
+              <div className="rounded-2xl bg-[#0F131D] border border-blue-500/35 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-[#E5E7EB] truncate">{loadingStage}</span>
+                  <span className="font-mono-tabular font-semibold text-blue-300 shrink-0">
+                    {loadingPercent}%
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-[#0B0D12] overflow-hidden">
+                  <div
+                    className="h-full bg-blue-500 rounded-full transition-[width] duration-150"
+                    style={{width: `${loadingPercent}%`}}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onClose}
+                className="min-h-[48px] rounded-2xl border border-white/15 bg-[#1C2230] text-base font-semibold text-[#E5E7EB] hover:bg-[#232B3C] active:scale-[0.98] transition-all cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="min-h-[48px] rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500 disabled:opacity-60 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                {submitting ? 'Creando proyecto…' : 'Crear proyecto'}
+              </button>
+            </div>
+          </section>
+        </form>
+      </main>
+    </div>
   );
 }

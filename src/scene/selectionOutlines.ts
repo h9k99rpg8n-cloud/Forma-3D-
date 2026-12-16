@@ -154,6 +154,7 @@ export function createSelectionOutlinesManager(params: {
       !target.userData.isGroup &&
       (target as THREE.Mesh).isMesh &&
       kind !== 'plane' &&
+      kind !== 'circle' &&
       kind !== 'delka_2d' &&
       kind !== 'delka_3d'
     ) {

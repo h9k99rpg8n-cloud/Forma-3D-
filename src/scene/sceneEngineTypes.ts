@@ -156,6 +156,7 @@ export interface MountSceneEngineParams {
   initialSelectionOutline?: Partial<SelectionOutlineStyle>;
   initialShowGizmos?: boolean;
   initialGizmoSize?: number;
+  optimizedMode?: boolean;
   onProgress: (update: SceneProgressUpdate) => void;
   onCameraQuaternion: (q: [number, number, number, number]) => void;
   onSelectObject: (objectId: string | null) => void;

@@ -3,18 +3,24 @@ import {useAnimationTransformBridge} from '../animation/useAnimationTransformBri
 import {useSceneAnimationState} from '../animation/useSceneAnimationState';
 import {useObjectBonesState} from '../bones/useObjectBonesState';
 import {EditorSettings, SaveStatus, SceneGroupRecord, TransformToolMode} from '../types/forma';
-import {normalizeMirrorAxes} from './mirrorCatalog';
 import {ModelExportFormat, ModelExportResult} from './modelExporter';
 import {isCameraKind} from './sceneCameraCatalog';
 import {DeleteConfirmTarget} from './SceneDeleteConfirmModal';
 import {SceneBottomHud} from './SceneHudBars';
 import {SceneOverlays} from './SceneOverlays';
+import {
+  buildBoneDockControls,
+  buildMirrorDockControls,
+  canShowTopSegmentsMenu,
+} from './sceneOverlaysHelpers';
+import {SegmentsStripControl} from './SegmentsStripControl';
 import {useSceneEditorUi} from './useSceneEditorUi';
 import {useSceneObjectsState} from './useSceneObjectsState';
 import {useSceneViewportSession} from './useSceneViewportSession';
 
 interface SceneEditorOverlaysLayerProps {
   projectName: string;
+  optimizedMode?: boolean;
   saveStatus: SaveStatus;
   editorSettings: EditorSettings;
   state: ReturnType<typeof useSceneObjectsState>;
@@ -38,13 +44,32 @@ interface SceneEditorOverlaysLayerProps {
 }
 
 export function SceneEditorOverlaysLayer({
-  projectName, saveStatus, editorSettings, state, ui, session, anim, animTransform, bones,
+  projectName, optimizedMode, saveStatus, editorSettings, state, ui, session, anim, animTransform, bones,
   deleteTarget, selectedGroupChildCount, openedGroup, cameraPreviewActive,
   onToggleCameraPreview, onCloseDeleteModal, onRequestDeleteNode, onSelectTransformGroup,
   onExportModel, onChangeSettings, onBackFromError, onBackFromContextLost,
 }: SceneEditorOverlaysLayerProps) {
+  const showTopSegments = canShowTopSegmentsMenu({session, anim, state, ui});
+
   return (
     <>
+      {showTopSegments && state.selectedObject && (
+        <div
+          className="fixed left-3 sm:left-1/2 sm:-translate-x-1/2 z-30 pointer-events-none"
+          style={{
+            top: 'calc(max(env(safe-area-inset-top, 0px), 10px) + 3.85rem)',
+            maxWidth: 'calc(100vw - 1.5rem)',
+          }}
+        >
+          <SegmentsStripControl
+            selectedObject={state.selectedObject}
+            onPreviewSegments={state.previewObjectSegments}
+            onCommitSegments={state.commitObjectSegments}
+            onClose={() => ui.setSegmentsStripOpen(false)}
+          />
+        </div>
+      )}
+
       {session.ready && anim.editorMode === 'animation' && (
         <AnimationWorkspaceHud
           anim={anim}
@@ -94,29 +119,8 @@ export function SceneEditorOverlaysLayer({
           mergeSession={state.mergeSession}
           bevelSession={state.bevelSession}
           cutSession={state.cutSession}
-          mirror={{
-            session: state.mirrorSession,
-            activeAxes: state.selectedObject?.mirrorEnabled ? (normalizeMirrorAxes(state.selectedObject.mirrorAxes) ?? []) : [],
-            onStart: () => { ui.resetTool(); state.startMirrorPlacement(); },
-            onEnterFreePlane: () => { ui.resetTool(); state.enterFreeMirrorPlane(); },
-            onToggleAxis: (axis) => { ui.resetTool(); state.toggleMirrorAxis(axis); },
-            onSetTool: state.setMirrorLineTool,
-            onAccept: () => { ui.resetTool(); state.acceptMirrorPlacement(); },
-            onCancel: () => { ui.resetTool(); state.cancelMirrorPlacement(); },
-            onDisable: (id) => { ui.resetTool(); state.disableMirror(id); },
-          }}
-          bones={{
-            open: ui.boneDockOpen,
-            eligible: bones.canEditSelectedBones,
-            bones: bones.selectedObjectBones,
-            selectedBone: bones.selectedBone,
-            onEnter: ui.handleEnterBoneMode,
-            onExit: ui.handleExitBoneMode,
-            onSelectBone: bones.setSelectedBoneId,
-            onAddBone: (parentId) => state.selectedObject && bones.addBoneToObject(state.selectedObject.id, parentId ?? null),
-            onUpdateBoneRadius: (r) => state.selectedObject && bones.selectedBone && bones.updateBoneProps(state.selectedObject.id, bones.selectedBone.id, {radius: r}),
-            onDeleteBone: (boneId) => state.selectedObject && bones.deleteBoneFromObject(state.selectedObject.id, boneId),
-          }}
+          mirror={buildMirrorDockControls(state, ui)}
+          bones={buildBoneDockControls(state, ui, bones)}
           separateSelectSession={state.separateSelectSession}
           modelingNotice={state.modelingNotice}
           onUndo={state.undo}
@@ -165,9 +169,6 @@ export function SceneEditorOverlaysLayer({
           onCancelBevel={state.cancelBevel}
           onSubdivide={() => ui.togglePanel('subdivide')}
           onToggleSegments={ui.toggleSegmentsStrip}
-          onPreviewSegments={state.previewObjectSegments}
-          onCommitSegments={state.commitObjectSegments}
-          onCloseSegments={() => ui.setSegmentsStripOpen(false)}
           onStartCut={() => { ui.resetTool(); state.startCutMode(); }}
           onSetCutTool={state.setCutPlaneTool}
           onApplyCut={() => { ui.resetTool(); state.applyCutPlane(); }}
@@ -198,6 +199,7 @@ export function SceneEditorOverlaysLayer({
 
       <SceneOverlays
         projectName={projectName}
+        optimizedMode={optimizedMode}
         activePanel={ui.activePanel}
         objects={state.objects}
         folders={state.folders}

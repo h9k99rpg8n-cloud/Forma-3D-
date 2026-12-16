@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.6.5';
+const APP_VERSION = packageJson.version?.trim() || '0.6.0';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: llegan los Huesos para modelado y animación con deformación por partes.`,
+      summary: `Forma-3D ${version} (Primera Beta Oficial · Custom Beta): Gestor de proyectos 2.0, segmentos en cubos y planos, y nuevas figuras.`,
       highlights: [
-        'Huesos en Modelado: toca Huesos en cualquier objeto o modelo para crear, mover, rotar y eliminar huesos antes de animar.',
-        'Editor de huesos en Animación: jerarquía padre/hijo, radio de influencia, largo y keyframes en la misma línea de tiempo para mover solo esa parte del objeto.',
-        'Correcciones y optimización WebGL2 para iPhone 11 y Safari 27 sin recargas innecesarias, manteniendo animaciones anteriores y botones Próximamente.',
+        'Gestor de proyectos 2.0: pantalla completa tipo Unity al crear proyecto con nombre, descripción, autor, versión, modo optimizado y carga detallada.',
+        'Segmentos en cubos y planos: rebanadas parejas ajustables con número manual exacto en menucito arriba, sin barra.',
+        'Figuras nuevas Círculo y Cuadrícula en menú rediseñado con botones del mismo tamaño, más correcciones y optimización para iPhone 11.',
       ],
     },
     null,

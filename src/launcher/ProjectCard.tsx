@@ -64,7 +64,23 @@ export function ProjectCard({
                 ·
               </span>
               <span>{formatBytes(project.sizeBytes)}</span>
+              {project.optimizedMode && (
+                <>
+                  <span className="mx-1.5 text-white/25" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-emerald-300 font-sans font-medium">Optimizado</span>
+                </>
+              )}
             </p>
+
+            {(project.author || project.description) && (
+              <p className="text-xs text-[#D1D5DB] truncate">
+                {project.author ? `Por ${project.author}` : ''}
+                {project.author && project.description ? ' — ' : ''}
+                {project.description ?? ''}
+              </p>
+            )}
 
             <div className="text-[11px] text-[#9CA3AF] space-y-0.5">
               <p className="truncate">

@@ -134,9 +134,9 @@ export function createPrimitiveMeshPool(
 
   const createMesh = (record: SceneObjectRecord): THREE.Mesh => {
     const isText = isTextKind(record.kind);
-    const baseMat = !isText && record.kind === 'plane'
+    const baseMat = !isText && (record.kind === 'plane' || record.kind === 'circle')
       ? basePlaneMaterial
-      : !isText && (record.kind === 'cube' || record.kind === 'prism')
+      : !isText && (record.kind === 'cube' || record.kind === 'prism' || record.kind === 'grid')
         ? baseFlatMaterial
         : baseSolidMaterial;
     const material = baseMat.clone();

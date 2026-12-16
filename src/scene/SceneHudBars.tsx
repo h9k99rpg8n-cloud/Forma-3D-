@@ -10,8 +10,6 @@ import {InlineTransformStrip, TransformStripTarget} from './InlineTransformStrip
 import {VertexMergePositionMode} from './meshVertexMerge';
 import {MirrorDockControls} from './MirrorDockItems';
 import {ModelingActionStrip} from './ModelingActionStrip';
-import {isSegmentablePrimitiveKind} from './primitiveSegments';
-import {SegmentsStripControl} from './SegmentsStripControl';
 import {SeparateSelectionStrip} from './SeparateSelectionStrip';
 import {SeparateSelectSession} from './useSceneCombineActions';
 import {BevelSession, CutModeSession, ExtrudeSession, VertexMergeSession} from './useSceneModelingActions';
@@ -91,9 +89,6 @@ export function SceneBottomHud(props: {
   onCancelBevel: () => void;
   onSubdivide: () => void;
   onToggleSegments: () => void;
-  onPreviewSegments: (objectId: string, segments: number) => void;
-  onCommitSegments: (objectId: string, segments: number) => void;
-  onCloseSegments: () => void;
   onStartCut: () => void;
   onSetCutTool: (tool: 'move' | 'rotate') => void;
   onApplyCut: () => void;
@@ -141,12 +136,6 @@ export function SceneBottomHud(props: {
     Boolean(selectedObject && targetVisible && bones.open && bones.eligible) &&
     !selectedLocked && !multiSelectMode && !separateSelectSession && activePanel === null && subMode === 'object';
 
-  const canShowSegmentsStrip =
-    Boolean(selectedObject && targetVisible && isSegmentablePrimitiveKind(selectedObject.kind)) &&
-    !selectedLocked && !multiSelectMode && !separateSelectSession && segmentsStripOpen &&
-    activePanel === null && subMode === 'object' && !materialDockOpen && !bones.open &&
-    !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session;
-
   const subHint =
     selectedObject && targetVisible && !selectedLocked && !separateSelectSession && subMode !== 'object' &&
     !subTarget && !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session && activePanel === null
@@ -186,17 +175,6 @@ export function SceneBottomHud(props: {
       {canShowBoneStrip && selectedObject && (
         <div className="w-full flex justify-center">
           <BoneModelingStrip objectName={selectedObject.name} bones={bones} />
-        </div>
-      )}
-
-      {canShowSegmentsStrip && selectedObject && (
-        <div className="w-full flex justify-center">
-          <SegmentsStripControl
-            selectedObject={selectedObject}
-            onPreviewSegments={props.onPreviewSegments}
-            onCommitSegments={props.onCommitSegments}
-            onClose={props.onCloseSegments}
-          />
         </div>
       )}
 
@@ -243,7 +221,7 @@ export function SceneBottomHud(props: {
         </div>
       )}
 
-      {!canShowStrip && !canShowSegmentsStrip && subHint && !modelingNotice && (
+      {!canShowStrip && subHint && !modelingNotice && (
         <div className="w-full flex justify-center">
           <div className="px-3 py-1 rounded-full bg-[#141821]/82 border border-amber-400/35 text-[11px] font-medium text-amber-200 shadow-lg animate-forma-fade">
             {subHint}

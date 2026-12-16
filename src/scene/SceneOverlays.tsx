@@ -44,6 +44,7 @@ import {TexturePopover} from './TexturePopover';
 
 interface SceneOverlaysProps {
   projectName: string;
+  optimizedMode?: boolean;
   activePanel: ContextualPanelId;
   objects: SceneObjectRecord[];
   folders: SceneFolderRecord[];
@@ -141,7 +142,7 @@ interface SceneOverlaysProps {
 
 export function SceneOverlays(props: SceneOverlaysProps) {
   const {
-    projectName, activePanel, objects, folders, groups, selectedObjectId, selectedObject,
+    projectName, optimizedMode, activePanel, objects, folders, groups, selectedObjectId, selectedObject,
     openedGroupId, multiSelectMode, multiSelectedIds, deleteTarget,
     editorSettings, saveStatus, graphicsInfo, historyEntries, historyCursor,
     ready, progress, statusText, loadError, contextLost, onClosePanel,
@@ -277,6 +278,7 @@ export function SceneOverlays(props: SceneOverlaysProps) {
       <SceneLoadingOverlay
         open={!ready}
         projectName={projectName}
+        optimizedMode={optimizedMode}
         progress={progress}
         statusText={statusText}
         error={loadError}

@@ -146,12 +146,24 @@ export function sanitizeProjectRecord(
       ? raw.thumbnailDataUrl
       : undefined;
 
+  const cleanDescription =
+    typeof raw.description === 'string' && raw.description.trim()
+      ? raw.description.trim().slice(0, 240)
+      : undefined;
+  const cleanAuthor =
+    typeof raw.author === 'string' && raw.author.trim()
+      ? raw.author.trim().slice(0, 60)
+      : undefined;
+
   const base: Omit<ProjectRecord, 'sizeBytes'> = {
     id: projectId,
     name: raw.name.trim(),
+    description: cleanDescription,
+    author: cleanAuthor,
     template,
     objectCount,
-    version: typeof raw.version === 'string' && raw.version.trim() ? raw.version.trim() : APP_VERSION,
+    version: typeof raw.version === 'string' && raw.version.trim() ? raw.version.trim().slice(0, 24) : APP_VERSION,
+    optimizedMode: raw.optimizedMode === true ? true : undefined,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : now,
     updatedAt: regenerateIds
       ? now

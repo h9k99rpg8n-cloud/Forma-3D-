@@ -14,6 +14,7 @@ import {
   applyProjectRename,
   buildDuplicateProject,
   buildProjectFromTemplate,
+  CreateProjectInput,
   touchProjectLastUsed,
 } from './projects/projectService';
 import {UpdateDetailsModal} from './pwa/UpdateDetailsModal';
@@ -93,8 +94,8 @@ export default function App() {
     setCreateOpen(true);
   };
 
-  const handleCreateProject = async (name: string, template: TemplateKind) => {
-    const next = buildProjectFromTemplate(name, template);
+  const handleCreateProject = async (input: CreateProjectInput) => {
+    const next = buildProjectFromTemplate(input);
     const updatedList = await saveProjectRecord(next, projectsRef.current);
     projectsRef.current = updatedList;
     setProjects(updatedList);

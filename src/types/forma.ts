@@ -1,11 +1,12 @@
 import type {ObjectBoneRecord} from '../bones/boneTypes';
-export type {ObjectBoneRecord};
+import type {EditorShortcutRule, ShortcutActionId, ShortcutTriggerId} from './shortcuts';
+export type {EditorShortcutRule, ObjectBoneRecord, ShortcutActionId, ShortcutTriggerId};
 declare const __APP_VERSION__: string | undefined;
 
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.6.5';
+    : '0.6.0';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -19,7 +20,9 @@ export type PrimitiveKind =
   | 'capsule'
   | 'cone'
   | 'torus'
-  | 'plane';
+  | 'plane'
+  | 'circle'
+  | 'grid';
 
 export type LightKind = 'light_directional' | 'light_point' | 'light_spot';
 
@@ -72,39 +75,6 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type MirrorLineStyle = 'solid' | 'dashed';
 export type MirrorLineThickness = 'thin' | 'medium' | 'thick';
 export type SelectionOutlineThickness = 'thin' | 'thick';
-
-export type ShortcutTriggerId =
-  | 'two_finger_tap'
-  | 'three_finger_tap'
-  | 'double_tap'
-  | 'long_press'
-  | 'key_l'
-  | 'key_c'
-  | 'key_g'
-  | 'key_space';
-
-export type ShortcutActionId =
-  | 'add_light_point'
-  | 'add_light_directional'
-  | 'add_light_spot'
-  | 'add_cube'
-  | 'add_uv_sphere'
-  | 'add_camera'
-  | 'toggle_grid'
-  | 'toggle_gizmos'
-  | 'toggle_outline'
-  | 'toggle_animation'
-  | 'toggle_camera_preview'
-  | 'reset_camera'
-  | 'undo'
-  | 'redo';
-
-export interface EditorShortcutRule {
-  id: string;
-  trigger: ShortcutTriggerId;
-  action: ShortcutActionId;
-  enabled: boolean;
-}
 
 export type MirrorAxis = 'x' | 'y' | 'z';
 
@@ -249,6 +219,9 @@ export interface AnimationClipRecord {
 export interface ProjectRecord {
   id: string;
   name: string;
+  description?: string;
+  author?: string;
+  optimizedMode?: boolean;
   template: TemplateKind;
   objectCount: number;
   sizeBytes: number;

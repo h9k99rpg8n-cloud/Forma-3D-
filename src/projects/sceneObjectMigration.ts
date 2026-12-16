@@ -31,6 +31,8 @@ const VALID_KINDS: SceneObjectKind[] = [
   'cone',
   'torus',
   'plane',
+  'circle',
+  'grid',
   'light_directional',
   'light_point',
   'light_spot',
@@ -171,6 +173,7 @@ export function sanitizeSceneObjectRecord(
 function isEditableKindForBones(kind: SceneObjectKind): boolean {
   return (
     kind === 'cube' || kind === 'uv_sphere' || kind === 'cylinder' || kind === 'prism' ||
-    kind === 'capsule' || kind === 'cone' || kind === 'torus' || kind === 'plane'
+    kind === 'capsule' || kind === 'cone' || kind === 'torus' || kind === 'plane' ||
+    kind === 'circle' || kind === 'grid'
   );
 }

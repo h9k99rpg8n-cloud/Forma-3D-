@@ -5,6 +5,7 @@ import {useAnimatedPresence} from '../components/useAnimatedPresence';
 interface SceneLoadingOverlayProps {
   open: boolean;
   projectName: string;
+  optimizedMode?: boolean;
   progress: number;
   statusText: string;
   error: string | null;
@@ -14,6 +15,7 @@ interface SceneLoadingOverlayProps {
 export function SceneLoadingOverlay({
   open,
   projectName,
+  optimizedMode = false,
   progress,
   statusText,
   error,
@@ -34,8 +36,10 @@ export function SceneLoadingOverlay({
         <div className="flex items-center gap-4">
           <FormaLogo size={56} />
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-[#9CA3AF]">Forma-3D</p>
-            <h1 className="font-display text-xl font-bold text-[#F3F4F6] truncate">
+            <p className="text-xs text-[#9CA3AF]">
+              Forma-3D{optimizedMode ? ' · Modo optimizado' : ''}
+            </p>
+            <h1 className="font-display text-base font-bold text-[#F3F4F6] truncate">
               {projectName}
             </h1>
           </div>
@@ -60,8 +64,8 @@ export function SceneLoadingOverlay({
           </div>
         ) : (
           <div className="space-y-2.5">
-            <div className="flex items-baseline justify-between text-xs">
-              <span className="text-[#D1D5DB] truncate pr-2">{statusText}</span>
+            <div className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="text-[#E5E7EB] truncate">{statusText}</span>
               <span className="font-mono-tabular font-semibold text-[#F3F4F6] shrink-0">
                 {clamped}%
               </span>

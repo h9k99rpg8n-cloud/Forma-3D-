@@ -1,19 +1,29 @@
 import {PrimitiveKind, SceneObjectKind, SceneObjectRecord} from '../types/forma';
 
-export const MIN_PRIMITIVE_SEGMENTS = 3;
+export const MIN_PRIMITIVE_SEGMENTS = 1;
 export const MAX_PRIMITIVE_SEGMENTS = 64;
 
 export type SegmentablePrimitiveKind =
+  | 'cube'
+  | 'plane'
   | 'uv_sphere'
   | 'cylinder'
   | 'prism'
   | 'cone'
   | 'torus';
 
+export interface PrimitiveSegmentBounds {
+  min: number;
+  max: number;
+  defaultValue: number;
+}
+
 export function isSegmentablePrimitiveKind(
   kind: SceneObjectKind
 ): kind is SegmentablePrimitiveKind {
   return (
+    kind === 'cube' ||
+    kind === 'plane' ||
     kind === 'uv_sphere' ||
     kind === 'cylinder' ||
     kind === 'prism' ||
@@ -22,25 +32,40 @@ export function isSegmentablePrimitiveKind(
   );
 }
 
+export function getPrimitiveSegmentBounds(
+  kind: SceneObjectKind
+): PrimitiveSegmentBounds {
+  switch (kind) {
+    case 'cube':
+      return {min: 1, max: 20, defaultValue: 1};
+    case 'plane':
+      return {min: 1, max: 32, defaultValue: 1};
+    case 'prism':
+      return {min: 3, max: 64, defaultValue: 3};
+    case 'torus':
+      return {min: 3, max: 64, defaultValue: 18};
+    default:
+      return {min: 3, max: 64, defaultValue: 16};
+  }
+}
+
 export function getSegmentsControlLabel(kind: SceneObjectKind): string {
   return kind === 'prism' ? 'Lados' : 'Segmentos';
 }
 
 export function getDefaultPrimitiveSegments(kind: SceneObjectKind): number {
-  if (kind === 'prism') return 3;
-  return kind === 'torus' ? 18 : 16;
+  return getPrimitiveSegmentBounds(kind).defaultValue;
 }
 
 export function clampPrimitiveSegments(
   raw: unknown,
   kind: SceneObjectKind
 ): number {
-  const fallback = getDefaultPrimitiveSegments(kind);
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
-  return Math.max(
-    MIN_PRIMITIVE_SEGMENTS,
-    Math.min(MAX_PRIMITIVE_SEGMENTS, Math.round(raw))
-  );
+  const bounds = getPrimitiveSegmentBounds(kind);
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return bounds.defaultValue;
+  }
+  return Math.max(bounds.min, Math.min(bounds.max, Math.round(raw)));
 }
 
 export function sanitizeObjectSegments(

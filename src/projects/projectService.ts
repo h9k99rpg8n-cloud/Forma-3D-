@@ -29,21 +29,38 @@ export function measureProjectBytes(project: Omit<ProjectRecord, 'sizeBytes'>): 
   return payload.length * 2;
 }
 
+export interface CreateProjectInput {
+  name: string;
+  template: TemplateKind;
+  description?: string;
+  author?: string;
+  version?: string;
+  optimizedMode?: boolean;
+}
+
 export function buildProjectFromTemplate(
-  rawName: string,
-  templateKind: TemplateKind
+  input: CreateProjectInput | string,
+  templateKind: TemplateKind = 'empty'
 ): ProjectRecord {
-  const tpl = getTemplateById(templateKind);
+  const opts: CreateProjectInput =
+    typeof input === 'string' ? {name: input, template: templateKind} : input;
+  const tpl = getTemplateById(opts.template);
   const now = Date.now();
-  const cleanName = rawName.trim() || `Proyecto ${tpl.name}`;
+  const cleanName = opts.name.trim() || `Proyecto ${tpl.name}`;
+  const cleanDescription = opts.description?.trim().slice(0, 240) || undefined;
+  const cleanAuthor = opts.author?.trim().slice(0, 60) || undefined;
+  const cleanVersion = opts.version?.trim().slice(0, 24) || '1.0.0';
   const seeded = buildTemplateSceneContent(tpl.id);
   const defaultSky = createDefaultSkySettings();
   const base: Omit<ProjectRecord, 'sizeBytes'> = {
     id: generateProjectId(),
     name: cleanName,
+    description: cleanDescription,
+    author: cleanAuthor,
     template: tpl.id,
     objectCount: seeded.objects.length,
-    version: APP_VERSION,
+    version: cleanVersion || APP_VERSION,
+    optimizedMode: opts.optimizedMode === true ? true : undefined,
     createdAt: now,
     updatedAt: now,
     sceneSummary: seeded.objects.map((obj) => obj.name),
@@ -109,7 +126,7 @@ export function applyProjectObjectsUpdate(
     selectedObjectId: validSelected,
     sky: sky ? cloneSkySettings(sky) : cloneSkySettings(project.sky),
     thumbnailDataUrl: nextThumb,
-    version: APP_VERSION,
+    version: project.version?.trim() || APP_VERSION,
     updatedAt: Date.now(),
   };
   return {
