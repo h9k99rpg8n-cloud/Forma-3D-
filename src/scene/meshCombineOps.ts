@@ -5,16 +5,14 @@ import {
   SceneObjectKind,
   SceneObjectRecord,
 } from '../types/forma';
-import {isDelkaKind} from './delkaCatalog';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
 import {generateUniqueBlenderName} from './hierarchyMath';
-import {isLightKind} from './lightCatalog';
 import {compactMeshVertices} from './meshVertexMerge';
 import {buildMirroredEditableMesh} from './mirrorGeometry';
-import {isTextKind} from './textCatalog';
+import {isNonMeshSceneKind} from './sceneCameraCatalog';
 
 export function isCombinableMeshKind(kind: SceneObjectKind): boolean {
-  return !isLightKind(kind) && !isDelkaKind(kind) && !isTextKind(kind);
+  return !isNonMeshSceneKind(kind);
 }
 
 function collectOrderedCombinableSources(

@@ -21,6 +21,7 @@ import {GraphicsCapabilities} from './graphicsProbe';
 import {HistoryEntry} from './historyCommands';
 import {HistorySheet} from './HistorySheet';
 import {isLightKind} from './lightCatalog';
+import {isCameraKind} from './sceneCameraCatalog';
 import {LightPropsPopover} from './LightPropsPopover';
 import {LightTemperaturePopover} from './LightTemperaturePopover';
 import {MaterialBasePopover} from './MaterialBasePopover';
@@ -165,7 +166,7 @@ export function SceneOverlays(props: SceneOverlaysProps) {
       ? activePanel
       : null;
   const visibleMeshCount = objects.filter(
-    (obj) => !isLightKind(obj.kind) && obj.visible !== false
+    (obj) => !isLightKind(obj.kind) && !isCameraKind(obj.kind) && obj.visible !== false
   ).length;
 
   return (

@@ -7,6 +7,7 @@ interface TransformToolButtonsProps {
   dockButtonBase: string;
   isLight: boolean;
   lightSupportsRadius: boolean;
+  radiusAriaLabel?: string;
   onSelectTransformGroup: (mode: Exclude<TransformToolMode, 'select'>) => void;
 }
 
@@ -16,6 +17,7 @@ export function TransformToolButtons({
   dockButtonBase,
   isLight,
   lightSupportsRadius,
+  radiusAriaLabel = 'Radio de luz',
   onSelectTransformGroup,
 }: TransformToolButtonsProps) {
   const lockedCls = disabled ? 'opacity-35 cursor-not-allowed' : '';
@@ -58,7 +60,7 @@ export function TransformToolButtons({
         type="button"
         disabled={disabled}
         onClick={() => onSelectTransformGroup('scale')}
-        aria-label={isLight ? 'Radio de luz' : 'Escalar'}
+        aria-label={isLight ? radiusAriaLabel : 'Escalar'}
         aria-pressed={activeTool === 'scale'}
         className={`${dockButtonBase} ${lockedCls} ${
           activeTool === 'scale'

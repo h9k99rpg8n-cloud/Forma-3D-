@@ -1,15 +1,13 @@
 import {RefObject, useCallback, useRef, useState} from 'react';
 import {EditableMeshData, SceneObjectRecord, SubElementTarget} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
-import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
-import {isLightKind} from './lightCatalog';
 import {extrudeMeshFace} from './meshExtrude';
 import {findNearestVertexIndex, mergeMeshVertices, VertexMergePositionMode} from './meshVertexMerge';
 import {buildMirroredEditableMesh, detectEditedPlaneSide, findClosestFaceByCentroid} from './mirrorGeometry';
+import {isEditablePrimitiveKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
 import {applySubTransformMeshUpdate} from './sceneObjectUpdates';
-import {isTextKind} from './textCatalog';
 
 export interface ExtrudeSession {
   objectId: string;
@@ -74,7 +72,7 @@ export function useExtrudeMergeActions(params: {
   }, [setExtrudeState]);
 
   const getEditableMesh = useCallback((obj: SceneObjectRecord): EditableMeshData | null => {
-    if (isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind)) return null;
+    if (!isEditablePrimitiveKind(obj.kind)) return null;
     return obj.meshData
       ? cloneEditableMeshData(obj.meshData)
       : createDefaultEditableMesh(obj.kind, obj.segments);
@@ -118,7 +116,7 @@ export function useExtrudeMergeActions(params: {
     (target: SubElementTarget | null) => {
       const id = selectedIdRef.current;
       const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-      if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind) || target?.type !== 'face') {
+      if (!obj || !isEditablePrimitiveKind(obj.kind) || target?.type !== 'face') {
         setModelingNotice('Toca primero una cara para extruir.');
         return;
       }
@@ -182,7 +180,7 @@ export function useExtrudeMergeActions(params: {
     (target: SubElementTarget | null) => {
       const id = selectedIdRef.current;
       const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-      if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind) || target?.type !== 'vertex') {
+      if (!obj || !isEditablePrimitiveKind(obj.kind) || target?.type !== 'vertex') {
         setModelingNotice('Toca primero un vértice para fusionar.');
         return;
       }

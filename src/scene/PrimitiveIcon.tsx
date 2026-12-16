@@ -1,5 +1,6 @@
 import {
   Box,
+  Camera,
   Cone,
   Cylinder,
   Film,
@@ -32,6 +33,7 @@ const MESH_ICONS = {
   delka_2d: ImageIcon,
   delka_3d: Film,
   text_3d: Type,
+  camera_scene: Camera,
 } as const;
 
 function TorusSvgIcon({className = 'w-5 h-5'}: {className?: string}) {

@@ -6,6 +6,7 @@ import {
   isObjectEffectivelyLocked,
   isObjectEffectivelyVisible,
 } from './hierarchyMath';
+import {CameraRigPool} from './cameraRigFactory';
 import {DelkaMeshPool} from './delkaFactory';
 import {LightRigPool} from './lightsFactory';
 import {PrimitiveMeshPool} from './primitivesFactory';
@@ -123,18 +124,23 @@ export function buildAllMeshesIntoScene(params: {
   scene: THREE.Scene;
   primitivePool: PrimitiveMeshPool;
   lightPool: LightRigPool;
+  cameraPool: CameraRigPool;
   delkaPool: DelkaMeshPool;
   objects: SceneObjectRecord[];
   folders: SceneFolderRecord[];
   groups: SceneGroupRecord[];
   isLightKindFn: (kind: SceneObjectRecord['kind']) => boolean;
+  isCameraKindFn: (kind: SceneObjectRecord['kind']) => boolean;
   isDelkaKindFn: (kind: SceneObjectRecord['kind']) => boolean;
 }): {
   meshMap: Map<string, THREE.Mesh>;
   meshList: THREE.Mesh[];
   groupMap: Map<string, THREE.Group>;
 } {
-  const {three, scene, primitivePool, lightPool, delkaPool, objects, folders, groups, isLightKindFn, isDelkaKindFn} = params;
+  const {
+    three, scene, primitivePool, lightPool, cameraPool, delkaPool,
+    objects, folders, groups, isLightKindFn, isCameraKindFn, isDelkaKindFn,
+  } = params;
   const meshMap = new Map<string, THREE.Mesh>();
   const meshList: THREE.Mesh[] = [];
   const groupMap = new Map<string, THREE.Group>();
@@ -143,9 +149,11 @@ export function buildAllMeshesIntoScene(params: {
   for (const record of objects) {
     const mesh = isLightKindFn(record.kind)
       ? lightPool.createRig(record)
-      : isDelkaKindFn(record.kind)
-        ? delkaPool.createMesh(record)
-        : primitivePool.createMesh(record);
+      : isCameraKindFn(record.kind)
+        ? cameraPool.createRig(record)
+        : isDelkaKindFn(record.kind)
+          ? delkaPool.createMesh(record)
+          : primitivePool.createMesh(record);
     meshMap.set(record.id, mesh);
     meshList.push(mesh);
     applyRecordParentAndFlags({scene, groupMap, mesh, record, folders, groups, delkaPool});

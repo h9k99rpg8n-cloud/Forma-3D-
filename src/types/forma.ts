@@ -3,7 +3,7 @@ declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.5.5';
+    : '0.6.1.1';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -24,11 +24,13 @@ export type DelkaKind = 'delka_2d' | 'delka_3d';
 
 export type TextKind = 'text_3d';
 
+export type CameraKind = 'camera_scene';
+
 export type TextFontWeight = 'normal' | 'bold';
 
 export type DelkaFilterId = 'none' | 'fog' | 'blur' | 'distort';
 
-export type SceneObjectKind = PrimitiveKind | LightKind | DelkaKind | TextKind;
+export type SceneObjectKind = PrimitiveKind | LightKind | DelkaKind | TextKind | CameraKind;
 
 export type TransformToolMode = 'select' | 'move' | 'rotate' | 'scale';
 
@@ -87,6 +89,7 @@ export interface EditorSettings {
   mirrorLineThickness: MirrorLineThickness;
   mirrorShowPlaneTint: boolean;
   scenePanelSize: number;
+  showCameraPip: boolean;
 }
 
 export type SkyPresetKind = 'day' | 'warm' | 'night' | 'custom' | 'none';
@@ -173,6 +176,26 @@ export interface SceneObjectRecord {
   colorTemperatureK?: number;
   shadowRadius?: number;
   sunElevationDeg?: number;
+  cameraRadius?: number;
+  cameraFilter?: DelkaFilterId;
+}
+
+export type EditorMode = 'modeling' | 'animation';
+
+export interface AnimationKeyframe {
+  id: string;
+  time: number;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: [number, number, number];
+}
+
+export interface AnimationClipRecord {
+  id: string;
+  name: string;
+  duration: number;
+  tracks: Record<string, AnimationKeyframe[]>;
+  createdAt: number;
 }
 
 export interface ProjectRecord {
@@ -189,6 +212,8 @@ export interface ProjectRecord {
   objects?: SceneObjectRecord[];
   folders?: SceneFolderRecord[];
   groups?: SceneGroupRecord[];
+  animations?: AnimationClipRecord[];
+  activeAnimationId?: string | null;
   sky?: SkySettings;
   thumbnailDataUrl?: string;
 }

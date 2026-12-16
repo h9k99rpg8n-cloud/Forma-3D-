@@ -41,9 +41,12 @@ interface BottomContextualBarProps {
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
   skyPreset: SkyPresetKind;
+  cameraPreviewActive: boolean;
   onOpenAdd: () => void;
   onOpenMedios: () => void;
   onAddText3d: () => void;
+  onAddCamera: () => void;
+  onToggleCameraPreview: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
   onCreateModelFromMulti: () => void;
@@ -92,8 +95,8 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount,
     activePanel, activeTool, subMode, subTarget, materialDockOpen, segmentsStripOpen,
-    extrudeActive, mergeActive, bevelActive, cutSession, mirror, skyPreset,
-    onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect, onCreateGroupFromMulti, onCreateModelFromMulti,
+    extrudeActive, mergeActive, bevelActive, cutSession, mirror, skyPreset, cameraPreviewActive,
+    onOpenAdd, onOpenMedios, onAddText3d, onAddCamera, onToggleCameraPreview, onEnterMultiSelect, onCreateGroupFromMulti, onCreateModelFromMulti,
     onJoinMulti, onUnifyMulti, onSeparateMulti, onCancelMultiSelect,
     onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
     onDeselect, onUnlockNode, onDuplicateNode, onRequestDeleteNode, onOpenGroup,
@@ -205,6 +208,8 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           onToggleDelkaPlaying={onToggleDelkaPlaying}
           onToggleDelkaMuted={onToggleDelkaMuted}
           onOpenTextPanel={onOpenTextPanel}
+          cameraPreviewActive={cameraPreviewActive}
+          onToggleCameraPreview={onToggleCameraPreview}
           onOpenSceneList={onOpenSceneList}
         />
       ) : (
@@ -215,6 +220,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           onOpenAdd={onOpenAdd}
           onOpenMedios={onOpenMedios}
           onAddText3d={onAddText3d}
+          onAddCamera={onAddCamera}
           onEnterMultiSelect={onEnterMultiSelect}
           onOpenSky={onOpenSky}
           onOpenAddLight={onOpenAddLight}

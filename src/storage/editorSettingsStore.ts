@@ -36,9 +36,10 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   mirrorLineThickness: DEFAULT_MIRROR_LINE_THICKNESS,
   mirrorShowPlaneTint: DEFAULT_MIRROR_SHOW_PLANE_TINT,
   scenePanelSize: DEFAULT_SCENE_PANEL_SIZE,
+  showCameraPip: false,
 };
 
-function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): EditorSettings {
+export function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): EditorSettings {
   const showGrid = typeof raw?.showGrid === 'boolean' ? raw.showGrid : true;
   const rawSens = Number(raw?.cameraSensitivity);
   const cameraSensitivity =
@@ -66,6 +67,7 @@ function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): Edit
     Number.isFinite(rawPanel) && rawPanel >= 36 && rawPanel <= 84
       ? Math.round(rawPanel)
       : DEFAULT_SCENE_PANEL_SIZE;
+  const showCameraPip = typeof raw?.showCameraPip === 'boolean' ? raw.showCameraPip : false;
   return {
     showGrid,
     cameraSensitivity,
@@ -78,6 +80,7 @@ function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): Edit
     mirrorLineThickness: mirrorStyle.thickness,
     mirrorShowPlaneTint: mirrorStyle.showPlaneTint,
     scenePanelSize,
+    showCameraPip,
   };
 }
 

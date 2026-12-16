@@ -1,4 +1,4 @@
-import {Accessibility, Check, Grid, Layers, Save, SlidersHorizontal, X} from 'lucide-react';
+import {Accessibility, Camera, Check, Grid, Layers, Save, SlidersHorizontal, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {ScaleAccessibilityControl} from '../settings/ScaleAccessibilityControl';
@@ -148,6 +148,35 @@ export function EditorSettingsFullscreen({
                 }`}
               >
                 {settings.showGrid ? 'Sí' : 'No'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.showCameraPip}
+              onClick={() => onChangeSettings({...settings, showCameraPip: !settings.showCameraPip})}
+              className="w-full min-h-[54px] rounded-2xl bg-[#141821] border border-white/10 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#19202D] cursor-pointer forma-press"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Camera className="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-base font-semibold text-[#F3F4F6]">
+                    Cuadrito de cámara
+                  </span>
+                  <span className="block text-base text-[#9CA3AF]">
+                    Muestra en pequeño lo que ve la cámara
+                  </span>
+                </span>
+              </span>
+              <span
+                className={`px-3 py-1.5 rounded-xl text-base font-semibold shrink-0 ${
+                  settings.showCameraPip
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-[#0F131D] text-[#9CA3AF] border border-white/10'
+                }`}
+              >
+                {settings.showCameraPip ? 'Sí' : 'No'}
               </span>
             </button>
 

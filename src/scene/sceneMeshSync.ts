@@ -4,6 +4,7 @@ import {
   SceneGroupRecord,
   SceneObjectRecord,
 } from '../types/forma';
+import {CameraRigPool} from './cameraRigFactory';
 import {isDelkaKind} from './delkaCatalog';
 import {DelkaMeshPool} from './delkaFactory';
 import {
@@ -15,6 +16,7 @@ import {LightRigPool} from './lightsFactory';
 import {cloneMirrorPlane} from './mirrorCatalog';
 import {MirrorController} from './mirrorController';
 import {PrimitiveMeshPool} from './primitivesFactory';
+import {isCameraKind} from './sceneCameraCatalog';
 import type {SceneEngineController} from './sceneEngineTypes';
 import {
   applyRecordParentAndFlags,
@@ -32,6 +34,7 @@ export function getEditableSubMesh(node: THREE.Object3D | null): THREE.Mesh | nu
   return node &&
     !node.userData.isGroup &&
     !node.userData.isLight &&
+    !node.userData.isCamera &&
     !node.userData.isDelka &&
     !node.userData.isText
     ? (node as THREE.Mesh)
@@ -60,6 +63,7 @@ export function syncSceneMeshSnapshot(params: {
   scene: THREE.Scene;
   primitivePool: PrimitiveMeshPool;
   lightPool: LightRigPool;
+  cameraPool: CameraRigPool;
   delkaPool: DelkaMeshPool;
   meshMap: Map<string, THREE.Mesh>;
   meshList: THREE.Mesh[];
@@ -77,7 +81,7 @@ export function syncSceneMeshSnapshot(params: {
   preferredSelectedId?: string | null;
 }): string | null {
   const {
-    three, scene, primitivePool, lightPool, delkaPool, meshMap, meshList, groupMap,
+    three, scene, primitivePool, lightPool, cameraPool, delkaPool, meshMap, meshList, groupMap,
     selectionController, subElementController, mirrorController,
     syncTransformAttachment, syncEnvironmentLighting, onSelectObject, onRequestRender,
     records, folders, groups, preferredSelectedId,
@@ -98,6 +102,7 @@ export function syncSceneMeshSnapshot(params: {
     if (!nextIds.has(id)) {
       mesh.parent?.remove(mesh);
       if (mesh.userData.isLight) lightPool.disposeRig(mesh);
+      else if (mesh.userData.isCamera) cameraPool.disposeRig(mesh);
       else if (mesh.userData.isDelka) delkaPool.disposeMesh(mesh);
       else primitivePool.disposeMesh(mesh);
       meshMap.delete(id);
@@ -111,12 +116,16 @@ export function syncSceneMeshSnapshot(params: {
     if (!mesh) {
       mesh = isLightKind(record.kind)
         ? lightPool.createRig(record)
-        : isDelkaKind(record.kind)
-          ? delkaPool.createMesh(record)
-          : primitivePool.createMesh(record);
+        : isCameraKind(record.kind)
+          ? cameraPool.createRig(record)
+          : isDelkaKind(record.kind)
+            ? delkaPool.createMesh(record)
+            : primitivePool.createMesh(record);
       meshMap.set(record.id, mesh);
     } else if (isLightKind(record.kind)) {
       lightPool.updateRigFromRecord(record);
+    } else if (isCameraKind(record.kind)) {
+      cameraPool.updateRigFromRecord(record);
     } else if (isDelkaKind(record.kind)) {
       delkaPool.updateMeshFromRecord(mesh, record);
     } else {
@@ -176,6 +185,7 @@ export function populateInitialMeshes(
   scene: THREE.Scene,
   primitivePool: PrimitiveMeshPool,
   lightPool: LightRigPool,
+  cameraPool: CameraRigPool,
   delkaPool: DelkaMeshPool,
   initialObjects: SceneObjectRecord[],
   initialFolders: SceneFolderRecord[] = [],
@@ -186,11 +196,13 @@ export function populateInitialMeshes(
     scene,
     primitivePool,
     lightPool,
+    cameraPool,
     delkaPool,
     objects: initialObjects,
     folders: initialFolders,
     groups: initialGroups,
     isLightKindFn: isLightKind,
+    isCameraKindFn: isCameraKind,
     isDelkaKindFn: isDelkaKind,
   });
 }
@@ -201,6 +213,7 @@ export function disposeCancelledSceneSetup(params: {
   renderer: THREE.WebGLRenderer;
   skyDispose: () => void;
   delkaPool: DelkaMeshPool;
+  cameraPool: CameraRigPool;
   lightPool: LightRigPool;
   primitivePool: PrimitiveMeshPool;
   envDisposables: Array<{dispose: () => void}>;
@@ -209,11 +222,12 @@ export function disposeCancelledSceneSetup(params: {
   meshList: THREE.Mesh[];
 }): SceneEngineController {
   const {
-    container, scene, renderer, skyDispose, delkaPool, lightPool,
+    container, scene, renderer, skyDispose, delkaPool, cameraPool, lightPool,
     primitivePool, envDisposables, meshMap, groupMap, meshList,
   } = params;
   skyDispose();
   delkaPool.dispose();
+  cameraPool.dispose();
   lightPool.dispose();
   primitivePool.dispose();
   envDisposables.forEach((res) => res.dispose());

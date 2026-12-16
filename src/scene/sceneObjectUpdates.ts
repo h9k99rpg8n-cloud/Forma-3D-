@@ -16,6 +16,7 @@ import {
   getDefaultSpawnScale,
 } from './primitiveCatalog';
 import {getDefaultPrimitiveSegments, isSegmentablePrimitiveKind} from './primitiveSegments';
+import {isCameraKind} from './sceneCameraCatalog';
 import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
 import {
@@ -79,6 +80,16 @@ export function applyTransformPayload(
         rotation: [...payload.rotation] as [number, number, number],
         scale: nextScale,
         lightRadius: def.supportsRadiusScale ? nextScale[0] : item.lightRadius,
+      };
+    }
+    if (isCameraKind(item.kind)) {
+      const r = clampNumber(payload.scale[0], MIN_LIGHT_RADIUS, MAX_LIGHT_RADIUS, 2);
+      return {
+        ...item,
+        position: [...payload.position] as [number, number, number],
+        rotation: [...payload.rotation] as [number, number, number],
+        scale: [r, r, r],
+        cameraRadius: r,
       };
     }
     return {
@@ -194,6 +205,7 @@ export function mergeLiveObjectState(
       rotation: liveTransform.rotation,
       scale: liveTransform.scale,
       lightRadius: isLightKind(base.kind) ? liveTransform.scale[0] : merged.lightRadius,
+      cameraRadius: isCameraKind(base.kind) ? liveTransform.scale[0] : merged.cameraRadius,
     };
   }
   if (liveColor && liveColor.id === base.id) {

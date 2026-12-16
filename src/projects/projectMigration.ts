@@ -1,3 +1,4 @@
+import {sanitizeAnimationClips} from '../animation/animationSerialization';
 import {sanitizeSkySettings} from '../scene/skyDefaults';
 import {
   APP_VERSION,
@@ -95,6 +96,22 @@ export function sanitizeProjectRecord(
     }
   }
 
+  const validNodeIds = new Set<string>([
+    ...objects.map((o) => o.id),
+    ...groups.map((g) => g.id),
+  ]);
+  const nodeIdMap = new Map<string, string>([...idMap, ...groupIdMap]);
+  const {animations, clipIdMap} = sanitizeAnimationClips(raw.animations, validNodeIds, {
+    regenerateIds,
+    idMap: nodeIdMap,
+  });
+  const rawActiveAnim = typeof raw.activeAnimationId === 'string' ? raw.activeAnimationId : null;
+  const mappedActiveAnim = rawActiveAnim ? (clipIdMap.get(rawActiveAnim) ?? rawActiveAnim) : null;
+  const activeAnimationId =
+    mappedActiveAnim && animations.some((c) => c.id === mappedActiveAnim)
+      ? mappedActiveAnim
+      : (animations[0]?.id ?? null);
+
   const sceneSummary =
     objects.length > 0
       ? objects.map((o) => o.name)
@@ -146,6 +163,8 @@ export function sanitizeProjectRecord(
     objects,
     folders,
     groups,
+    animations,
+    activeAnimationId,
     sky: sanitizeSkySettings(raw.sky),
     thumbnailDataUrl,
   };

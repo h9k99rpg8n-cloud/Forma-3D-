@@ -78,7 +78,7 @@ export function createSceneExtraControllers(params: {
     domElement,
     getActiveMesh: () => {
       const node = selectionController.getSelectedMesh();
-      return node && !node.userData.isGroup && !node.userData.isLight && !node.userData.isDelka && !node.userData.isText
+      return node && !node.userData.isGroup && !node.userData.isLight && !node.userData.isCamera && !node.userData.isDelka && !node.userData.isText
         ? (node as THREE.Mesh)
         : null;
     },

@@ -5,6 +5,7 @@ import {SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {PropertiesColorSection} from './PropertiesColorSection';
+import {isCameraKind} from './sceneCameraCatalog';
 import {DEFAULT_OBJECT_COLOR, normalizeHexColor} from './transformMath';
 import {stopSceneEventBleed} from './usePopoverHost';
 
@@ -24,7 +25,11 @@ export function MaterialBasePopover({
   onCommitColor,
 }: MaterialBasePopoverProps) {
   const isOpen = Boolean(
-    open && selectedObject && selectedObject.visible !== false && !isDelkaKind(selectedObject.kind)
+    open &&
+      selectedObject &&
+      selectedObject.visible !== false &&
+      !isDelkaKind(selectedObject.kind) &&
+      !isCameraKind(selectedObject.kind)
   );
   const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
 

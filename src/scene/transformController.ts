@@ -105,9 +105,10 @@ export function createTransformController(params: {
 
   const tempGroupBounds = new three.Box3();
   const applyModeAndAttachment = () => {
+    const isRadiusRig = Boolean(activeMesh?.userData.isLight || activeMesh?.userData.isCamera);
     const scaleBlockedForLight =
       activeTool === 'scale' &&
-      Boolean(activeMesh?.userData.isLight) &&
+      isRadiusRig &&
       !activeMesh?.userData.supportsRadiusScale;
     const isLocked = Boolean(activeMesh?.userData.effectiveLocked);
 
@@ -147,8 +148,9 @@ export function createTransformController(params: {
         onSubDragStart?.();
       } else {
         lastLightScale = activeMesh.scale.x || DEFAULT_LIGHT_RADIUS;
+        const isRadiusRig = Boolean(activeMesh.userData.isLight || activeMesh.userData.isCamera);
         scaleDragAnchor =
-          activeTool === 'scale' && !activeMesh.userData.isLight
+          activeTool === 'scale' && !isRadiusRig
             ? captureScaleAnchor(activeMesh)
             : null;
       }
@@ -180,7 +182,8 @@ export function createTransformController(params: {
       return;
     }
     if (controls.mode === 'scale') {
-      if (activeMesh.userData.isLight && activeMesh.userData.supportsRadiusScale) {
+      const isRadiusRig = Boolean(activeMesh.userData.isLight || activeMesh.userData.isCamera);
+      if (isRadiusRig && activeMesh.userData.supportsRadiusScale) {
         const dx = Math.abs(activeMesh.scale.x - lastLightScale);
         const dy = Math.abs(activeMesh.scale.y - lastLightScale);
         const dz = Math.abs(activeMesh.scale.z - lastLightScale);

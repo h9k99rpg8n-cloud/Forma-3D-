@@ -49,7 +49,7 @@ export async function exportSceneToModel(params: {
     return true;
   };
   const sourceMeshes = Array.from(meshMap.values()).filter(
-    (mesh) => !mesh.userData.isLight && isChainVisible(mesh) && Boolean(mesh.geometry)
+    (mesh) => !mesh.userData.isLight && !mesh.userData.isCamera && isChainVisible(mesh) && Boolean(mesh.geometry)
   );
   if (sourceMeshes.length === 0) {
     throw new Error('No hay modelos visibles en la escena para exportar.');

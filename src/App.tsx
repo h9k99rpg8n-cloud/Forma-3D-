@@ -23,6 +23,7 @@ import {SettingsScreen} from './settings/SettingsScreen';
 import {loadAllProjects, removeProjectRecord, saveProjectRecord} from './storage/projectStore';
 import {TemplatesScreen} from './templates/TemplatesScreen';
 import {
+  AnimationClipRecord,
   NavTab,
   ProjectRecord,
   SaveStatus,
@@ -163,7 +164,9 @@ export default function App() {
       sky?: SkySettings,
       thumbnailDataUrl?: string | null,
       folders?: SceneFolderRecord[],
-      groups?: SceneGroupRecord[]
+      groups?: SceneGroupRecord[],
+      animations?: AnimationClipRecord[],
+      activeAnimationId?: string | null
     ): Promise<void> => {
       pendingSavesRef.current += 1;
       setSaveStatus('saving');
@@ -174,7 +177,7 @@ export default function App() {
           const current = projectsRef.current.find((item) => item.id === projectId);
           if (!current) return;
           const updated = applyProjectObjectsUpdate(
-            current, objects, selectedObjectId, sky, thumbnailDataUrl, folders, groups
+            current, objects, selectedObjectId, sky, thumbnailDataUrl, folders, groups, animations, activeAnimationId
           );
           const updatedList = await saveProjectRecord(updated, projectsRef.current);
           projectsRef.current = updatedList;

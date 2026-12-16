@@ -5,7 +5,7 @@ import {
   SceneObjectRecord,
 } from '../types/forma';
 import {didObjectTransformChange, HistoryActionType} from './historyCommands';
-import {isLightKind} from './lightCatalog';
+import {isRadiusScalableKind} from './sceneCameraCatalog';
 import {
   applyTransformPayload,
   buildTransformPayloadForGroup,
@@ -183,10 +183,10 @@ export function useSceneTransformOps(params: {
   const resetTransformGroup = useCallback(
     (id: string, mode: 'move' | 'rotate' | 'scale') => {
       const target = objectsRef.current.find((item) => item.id === id);
-      const isLight = target ? isLightKind(target.kind) : false;
+      const isRadiusRig = target ? isRadiusScalableKind(target.kind) : false;
       const defaults: [number, number, number] =
         mode === 'scale'
-          ? (isLight ? [DEFAULT_LIGHT_RADIUS, DEFAULT_LIGHT_RADIUS, DEFAULT_LIGHT_RADIUS] : [1, 1, 1])
+          ? (isRadiusRig ? [DEFAULT_LIGHT_RADIUS, DEFAULT_LIGHT_RADIUS, DEFAULT_LIGHT_RADIUS] : [1, 1, 1])
           : [0, 0, 0];
       commitNumericTransform(id, mode, defaults);
     },

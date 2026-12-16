@@ -8,12 +8,10 @@ import {
   TransformToolMode,
 } from '../types/forma';
 import {createDefaultEditableMesh} from './editableMeshData';
-import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
-import {isLightKind} from './lightCatalog';
+import {isEditablePrimitiveKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
 import {applySubTransformMeshUpdate} from './sceneObjectUpdates';
-import {isTextKind} from './textCatalog';
 
 export interface SubStripValues {
   move: [number, number, number];
@@ -83,7 +81,7 @@ export function useSubElementState(params: {
   const commitSubTransform = useCallback(
     (payload: SubTransformPayload) => {
       const targetObj = objectsRef.current.find((item) => item.id === payload.objectId);
-      if (!targetObj || isLightKind(targetObj.kind) || isDelkaKind(targetObj.kind) || isTextKind(targetObj.kind)) return;
+      if (!targetObj || !isEditablePrimitiveKind(targetObj.kind)) return;
       const prevVerts =
         targetObj.meshData?.vertices ??
         createDefaultEditableMesh(targetObj.kind, targetObj.segments).vertices;

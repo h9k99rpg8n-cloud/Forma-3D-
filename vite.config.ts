@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.5.5';
+const APP_VERSION = packageJson.version?.trim() || '0.6.1.1';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: Rediseño de luces con puntito central, correcciones totales para iPhone y mini transiciones de interfaz.`,
+      summary: `Forma-3D ${version}: Cámara activa con vista previa, cuadrito en vivo, filtros y correcciones de animación.`,
       highlights: [
-        'Rediseño de luces: puntito central tocable (activa Mover al tocar), con rayo limpio que se puede rotar y escalar desde Radio.',
-        'Correcciones totales y optimización: safe-area ajustada para notch vertical/horizontal en iPhone 11 y menor uso de memoria WebGL2.',
-        'Transiciones de interfaz: mini animaciones suaves de entrada y salida en menús, cajones, tarjetas y pantallas.',
+        'Cámara activa en escena: puntito tocable en modo Mover, rotar y escalar por Radio, con Audio visible en Próximamente.',
+        'Vista previa y Cuadrito de cámara: entra a la vista de cámara debajo de los gizmos o activa el cuadrito en vivo desde Ajustes.',
+        'Animación y filtros: anima posición, rotación y escala de la cámara, aplica filtros en tiempo real y corregimos el botón Animación y la barra de tiempo.',
       ],
     },
     null,

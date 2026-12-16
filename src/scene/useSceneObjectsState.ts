@@ -1,12 +1,13 @@
-import {RefObject, useCallback, useMemo, useRef, useState} from 'react';
+import {MutableRefObject, RefObject, useCallback, useMemo, useRef, useState} from 'react';
 import {
-  PrimitiveKind, SceneFolderRecord, SceneGroupRecord, SceneObjectRecord, SkySettings,
+  AnimationClipRecord, PrimitiveKind, SceneFolderRecord, SceneGroupRecord, SceneObjectRecord, SkySettings,
 } from '../types/forma';
 import {HistoryActionType} from './historyCommands';
 import {buildNewPrimitiveRecord, mergeLiveObjectState, LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {SceneEngineController} from './SceneEngine';
 import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
+import {useSceneCameraActions} from './useSceneCameraActions';
 import {useSceneCombineActions} from './useSceneCombineActions';
 import {useSceneDelkaActions} from './useSceneDelkaActions';
 import {mergeLiveGroupState, useSceneHierarchyActions} from './useSceneHierarchyActions';
@@ -22,14 +23,15 @@ import {useSceneTransformOps} from './useSceneTransformOps';
 import {useSkyState} from './useSkyState';
 import {useSubElementState} from './useSubElementState';
 
+export interface SceneAnimationHistoryBridge {
+  getCurrent: () => {animations: AnimationClipRecord[]; activeAnimationId: string | null};
+  applyFromHistory: (animations: AnimationClipRecord[], activeAnimationId: string | null) => void;
+}
+
 type SaveProjectFn = (
-  projectId: string,
-  objects: SceneObjectRecord[],
-  selectedObjectId: string | null,
-  sky?: SkySettings,
-  thumbnailDataUrl?: string | null,
-  folders?: SceneFolderRecord[],
-  groups?: SceneGroupRecord[]
+  projectId: string, objects: SceneObjectRecord[], selectedObjectId: string | null,
+  sky?: SkySettings, thumbnailDataUrl?: string | null, folders?: SceneFolderRecord[],
+  groups?: SceneGroupRecord[], animations?: AnimationClipRecord[], activeAnimationId?: string | null
 ) => Promise<void>;
 
 export function useSceneObjectsState(params: {
@@ -37,14 +39,18 @@ export function useSceneObjectsState(params: {
   initialProjectObjects: SceneObjectRecord[] | undefined;
   initialProjectFolders: SceneFolderRecord[] | undefined;
   initialProjectGroups: SceneGroupRecord[] | undefined;
+  initialProjectAnimations?: AnimationClipRecord[] | undefined;
+  initialActiveAnimationId?: string | null | undefined;
   initialSelectedObjectId: string | null | undefined;
   initialProjectSky: SkySettings | undefined;
   controllerRef: RefObject<SceneEngineController | null>;
+  animBridgeRef?: MutableRefObject<SceneAnimationHistoryBridge | null>;
   onSaveProjectObjects: SaveProjectFn;
 }) {
   const {
     projectId, initialProjectObjects, initialProjectFolders, initialProjectGroups,
-    initialSelectedObjectId, initialProjectSky, controllerRef, onSaveProjectObjects,
+    initialProjectAnimations, initialActiveAnimationId, initialSelectedObjectId,
+    initialProjectSky, controllerRef, animBridgeRef, onSaveProjectObjects,
   } = params;
   const initial = initialProjectObjects ?? [];
   const initFolders = initialProjectFolders ?? [];
@@ -65,13 +71,9 @@ export function useSceneObjectsState(params: {
   const saveFnRef = useRef(onSaveProjectObjects);
   saveFnRef.current = onSaveProjectObjects;
   const recordStepRef = useRef<(step: {
-    actionType: Exclude<HistoryActionType, 'base'>;
-    objectName: string;
-    objects: SceneObjectRecord[];
-    folders?: SceneFolderRecord[];
-    groups?: SceneGroupRecord[];
-    targetId: string | null;
-    sky?: SkySettings;
+    actionType: Exclude<HistoryActionType, 'base'>; objectName: string; objects: SceneObjectRecord[];
+    folders?: SceneFolderRecord[]; groups?: SceneGroupRecord[]; animations?: AnimationClipRecord[];
+    activeAnimationId?: string | null; targetId: string | null; sky?: SkySettings;
   }) => void>(() => {});
 
   const [objects, setObjects] = useState<SceneObjectRecord[]>(initial);
@@ -82,20 +84,12 @@ export function useSceneObjectsState(params: {
   const [liveSurfaceProps, setLiveSurfaceProps] = useState<{id: string; patch: MaterialSurfacePatch} | null>(null);
   const [liveTextProps, setLiveTextProps] = useState<{id: string; patch: TextPropsPatch} | null>(null);
   const clearSegmentsRef = useRef<() => void>(() => {});
-
   const clearLiveEdits = useCallback(() => {
-    setLiveTransform(null);
-    setLiveColor(null);
-    setLiveLightProps(null);
-    setLiveSurfaceProps(null);
-    setLiveTextProps(null);
-    clearSegmentsRef.current();
+    setLiveTransform(null); setLiveColor(null); setLiveLightProps(null);
+    setLiveSurfaceProps(null); setLiveTextProps(null); clearSegmentsRef.current();
   }, []);
 
-  const skyState = useSkyState({
-    projectId, initialProjectSky, objectsRef, selectedIdRef, controllerRef, saveFnRef, recordStepRef,
-  });
-
+  const skyState = useSkyState({projectId, initialProjectSky, objectsRef, selectedIdRef, controllerRef, saveFnRef, recordStepRef});
   const hierarchyFoldersRef = useRef<SceneFolderRecord[]>(initFolders);
   const hierarchyGroupsRef = useRef<SceneGroupRecord[]>(initGroups);
 
@@ -107,9 +101,10 @@ export function useSceneObjectsState(params: {
       selectedIdRef.current = nextSelectedId;
       setObjects(nextObjects);
       setSelectedObjectId(nextSelectedId);
-      void saveFnRef.current(projectId, nextObjects, nextSelectedId, skyState.skyRef.current, undefined, nextFolders, nextGroups);
+      const anim = animBridgeRef?.current?.getCurrent();
+      void saveFnRef.current(projectId, nextObjects, nextSelectedId, skyState.skyRef.current, undefined, nextFolders, nextGroups, anim?.animations, anim?.activeAnimationId);
     },
-    [projectId, skyState.skyRef]
+    [animBridgeRef, projectId, skyState.skyRef]
   );
 
   const commitObjects = useCallback(
@@ -125,7 +120,11 @@ export function useSceneObjectsState(params: {
   const setGroupsStateRef = useRef<(g: SceneGroupRecord[]) => void>(() => {});
 
   const handleApplyHistorySnapshot = useCallback(
-    (nextObjects: SceneObjectRecord[], nextFolders: SceneFolderRecord[], nextGroups: SceneGroupRecord[], preferredSelectedId: string | null, nextSky: SkySettings) => {
+    (
+      nextObjects: SceneObjectRecord[], nextFolders: SceneFolderRecord[], nextGroups: SceneGroupRecord[],
+      preferredSelectedId: string | null, nextSky: SkySettings,
+      nextAnimations: AnimationClipRecord[], nextActiveAnimationId: string | null
+    ) => {
       clearLiveEdits();
       clearModelingRef.current();
       const resolvedId = controllerRef.current?.syncObjectsSnapshot(nextObjects, preferredSelectedId, nextFolders, nextGroups) ?? null;
@@ -138,15 +137,18 @@ export function useSceneObjectsState(params: {
       selectedIdRef.current = resolvedId;
       setObjects(nextObjects);
       setSelectedObjectId(resolvedId);
-      void saveFnRef.current(projectId, nextObjects, resolvedId, nextSky, undefined, nextFolders, nextGroups);
+      animBridgeRef?.current?.applyFromHistory(nextAnimations, nextActiveAnimationId);
+      void saveFnRef.current(projectId, nextObjects, resolvedId, nextSky, undefined, nextFolders, nextGroups, nextAnimations, nextActiveAnimationId);
     },
-    [applySkyFromHistory, clearLiveEdits, controllerRef, projectId]
+    [animBridgeRef, applySkyFromHistory, clearLiveEdits, controllerRef, projectId]
   );
 
   const history = useSceneHistoryBridge({
     initialObjects: initial, initialFolders: initFolders, initialGroups: initGroups,
+    initialAnimations: initialProjectAnimations ?? [], initialActiveAnimationId: initialActiveAnimationId ?? null,
     initialSky: skyState.initialSkyRef.current, getCurrentSky: () => skyState.skyRef.current,
     getCurrentFolders: () => hierarchyFoldersRef.current, getCurrentGroups: () => hierarchyGroupsRef.current,
+    getCurrentAnimations: () => animBridgeRef?.current?.getCurrent() ?? {animations: [], activeAnimationId: null},
     onApplySnapshot: handleApplyHistorySnapshot,
   });
   recordStepRef.current = history.recordStep;
@@ -176,9 +178,10 @@ export function useSceneObjectsState(params: {
       selectedIdRef.current = nextId;
       clearLiveEdits();
       setSelectedObjectId(nextId);
-      void saveFnRef.current(projectId, objectsRef.current, nextId, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current);
+      const anim = animBridgeRef?.current?.getCurrent();
+      void saveFnRef.current(projectId, objectsRef.current, nextId, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current, anim?.animations, anim?.activeAnimationId);
     },
-    [clearLiveEdits, projectId, skyState.skyRef]
+    [animBridgeRef, clearLiveEdits, projectId, skyState.skyRef]
   );
 
   const recordHistoryStep = history.recordStep;
@@ -198,6 +201,7 @@ export function useSceneObjectsState(params: {
     objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits,
     setLiveColor, setLiveLightProps, recordStep: history.recordStep,
   });
+  const cameraActions = useSceneCameraActions({objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits, recordStep: history.recordStep});
   const textureActions = useSceneTextureActions({objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep});
   const delkaActions = useSceneDelkaActions({objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits, recordStep: history.recordStep});
   const textActions = useSceneTextActions({objectsRef, selectedIdRef, controllerRef, commitObjects, clearLiveEdits, setLiveTextProps, recordStep: history.recordStep});
@@ -243,11 +247,14 @@ export function useSceneObjectsState(params: {
     [combine, modeling, subState]
   );
 
-  const saveWithSkyRef = useRef((pid: string, objs: SceneObjectRecord[], sel: string | null) =>
-    saveFnRef.current(pid, objs, sel, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current)
-  );
-  saveWithSkyRef.current = (pid, objs, sel) =>
-    saveFnRef.current(pid, objs, sel, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current);
+  const saveWithSkyRef = useRef((pid: string, objs: SceneObjectRecord[], sel: string | null) => {
+    const anim = animBridgeRef?.current?.getCurrent();
+    return saveFnRef.current(pid, objs, sel, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current, anim?.animations, anim?.activeAnimationId);
+  });
+  saveWithSkyRef.current = (pid, objs, sel) => {
+    const anim = animBridgeRef?.current?.getCurrent();
+    return saveFnRef.current(pid, objs, sel, skyState.skyRef.current, undefined, hierarchyFoldersRef.current, hierarchyGroupsRef.current, anim?.animations, anim?.activeAnimationId);
+  };
 
   const {selectFromSceneList, deselectObject} = useSceneListActions({
     projectId, objectsRef, foldersRef: hierarchy.foldersRef, groupsRef: hierarchy.groupsRef,
@@ -257,9 +264,10 @@ export function useSceneObjectsState(params: {
 
   const flushSave = useCallback(
     async (thumbnailDataUrl?: string | null) => {
-      await saveFnRef.current(projectId, objectsRef.current, selectedIdRef.current, skyState.skyRef.current, thumbnailDataUrl, hierarchyFoldersRef.current, hierarchyGroupsRef.current);
+      const anim = animBridgeRef?.current?.getCurrent();
+      await saveFnRef.current(projectId, objectsRef.current, selectedIdRef.current, skyState.skyRef.current, thumbnailDataUrl, hierarchyFoldersRef.current, hierarchyGroupsRef.current, anim?.animations, anim?.activeAnimationId);
     },
-    [projectId, skyState.skyRef]
+    [animBridgeRef, projectId, skyState.skyRef]
   );
 
   const selectedObject = useMemo(
@@ -273,13 +281,13 @@ export function useSceneObjectsState(params: {
   const selectedLocked = hierarchy.isSelectedNodeLocked(selectedObjectId);
 
   return {
-    objects, initialObjectsRef, initialFoldersRef, initialGroupsRef, initialSelectedRef,
+    objects, objectsRef, selectedIdRef, saveFnRef, initialObjectsRef, initialFoldersRef, initialGroupsRef, initialSelectedRef,
     selectedObjectId, selectedObject, selectedGroup, selectedLocked,
     handleViewportSelect, deselectObject, selectFromSceneList,
     canUndo: history.canUndo, canRedo: history.canRedo,
     historyEntries: history.historyEntries, historyCursor: history.historyCursor, historyNotice: history.historyNotice,
-    addPrimitive, ...lightActions, ...textActions, ...transformOps, ...segmentsActions,
-    undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, flushSave,
+    addPrimitive, ...lightActions, ...cameraActions, ...textActions, ...transformOps, ...segmentsActions,
+    undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, recordStep: history.recordStep, flushSave,
     ...delkaActions, ...textureActions, ...surfacePropsActions, ...skyState, ...subState,
     ...modeling, ...combine,
     modelingNotice: combine.combineNotice ?? modeling.modelingNotice,

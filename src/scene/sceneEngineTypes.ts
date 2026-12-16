@@ -1,4 +1,6 @@
+import type {AnimationBasePoseMap, ObjectTransformTuple} from '../animation/animationTypes';
 import {
+  AnimationClipRecord,
   DelkaFilterId,
   EditableMeshData,
   MaterialPresetId,
@@ -29,6 +31,7 @@ export interface SceneProgressUpdate {
 export interface SceneEngineController {
   orbitByDelta: (deltaX: number, deltaY: number) => void;
   alignToAxis: (axis: AxisDirection) => void;
+  resetCamera: () => void;
   setInteractionEnabled: (enabled: boolean) => void;
   setGridVisible: (visible: boolean) => void;
   setCameraSensitivity: (sensitivity: number) => void;
@@ -71,11 +74,19 @@ export interface SceneEngineController {
   ) => void;
   addPrimitiveMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
   addLightRig: (record: SceneObjectRecord, autoSelect?: boolean) => void;
+  addCameraRig: (record: SceneObjectRecord, autoSelect?: boolean) => void;
   addDelkaMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
   addTextMesh: (record: SceneObjectRecord, autoSelect?: boolean) => void;
   setTextProps: (objectId: string, patch: TextPropsPatch) => void;
   setDelkaPlayback: (objectId: string, patch: {playing?: boolean; muted?: boolean}) => void;
   setDelkaFilter: (objectId: string, filter: DelkaFilterId) => void;
+  setCameraFilter: (objectId: string, filter: DelkaFilterId) => void;
+  setCameraPreview: (active: boolean, cameraId?: string | null) => void;
+  setCameraPip: (
+    enabled: boolean,
+    rectCss: {left: number; top: number; width: number; height: number} | null,
+    cameraId?: string | null
+  ) => void;
   renameObjectMesh: (objectId: string, nextName: string) => void;
   setObjectVisibility: (objectId: string, visible: boolean) => void;
   previewObjectTransform: (
@@ -104,6 +115,12 @@ export interface SceneEngineController {
     format: ModelExportFormat,
     projectName: string
   ) => Promise<ModelExportResult | null>;
+  setAnimationClip: (clip: AnimationClipRecord | null) => void;
+  seekAnimation: (timeSec: number, basePoses?: AnimationBasePoseMap) => void;
+  startAnimationPlayback: (startTimeSec: number, onTick: (timeSec: number) => void) => void;
+  stopAnimationPlayback: () => number;
+  restoreAnimationBasePoses: (basePoses: AnimationBasePoseMap) => void;
+  getNodeTransform: (objectId: string) => ObjectTransformTuple | null;
   dispose: () => void;
 }
 

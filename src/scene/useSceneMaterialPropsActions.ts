@@ -3,6 +3,7 @@ import {SceneObjectRecord} from '../types/forma';
 import {HistoryActionType} from './historyCommands';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
+import {isCameraKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
 import {applyMaterialSurfaceUpdate, MaterialSurfacePatch} from './sceneObjectUpdates';
 
@@ -31,7 +32,7 @@ export function useSceneMaterialPropsActions(params: {
   const previewSurfaceProps = useCallback(
     (objectId: string, patch: MaterialSurfacePatch) => {
       const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind)) return;
+      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind) || isCameraKind(target.kind)) return;
       controllerRef.current?.setObjectSurfaceProps(objectId, patch);
       setLiveSurfaceProps({id: objectId, patch});
     },
@@ -42,7 +43,7 @@ export function useSceneMaterialPropsActions(params: {
     (objectId: string, patch: MaterialSurfacePatch) => {
       setLiveSurfaceProps(null);
       const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind)) return;
+      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind) || isCameraKind(target.kind)) return;
       const nextObjects = applyMaterialSurfaceUpdate(objectsRef.current, objectId, patch);
       const updatedTarget = nextObjects.find((item) => item.id === objectId);
       if (!updatedTarget) return;

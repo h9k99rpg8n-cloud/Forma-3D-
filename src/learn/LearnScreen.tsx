@@ -32,6 +32,14 @@ const GUIDE_ITEMS = [
     detail: 'Las luces tienen un puntito central tocable (entran en Mover al tocarlas) con rayo rotable y escalable por Radio. Los materiales usan física real de Three.js.',
   },
   {
+    title: 'Cámara activa, Vista previa y Cuadrito',
+    detail: 'Agrega una Cámara desde la escena: muévela, rótala y escala su Radio, usa Vista previa bajo el gizmo, activa el Cuadrito en Ajustes, aplica filtros o anímala con keyframes.',
+  },
+  {
+    title: 'Animación y Línea de tiempo',
+    detail: 'Toca Animación debajo del gizmo para abrir la línea de tiempo, crear clips con +, guardar keyframes de posición, rotación y escala, mover diamantes con el dedo o reiniciar la vista.',
+  },
+  {
     title: 'Proyectos y Respaldo',
     detail: 'Al crear un proyecto entras directo al editor y al salir se guarda una captura real de tu escena. Puedes exportar modelos OBJ/GLB y respaldos JSON.',
   },

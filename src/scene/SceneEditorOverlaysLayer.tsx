@@ -1,5 +1,9 @@
+import {AnimationWorkspaceHud} from '../animation/AnimationWorkspaceHud';
+import {useAnimationTransformBridge} from '../animation/useAnimationTransformBridge';
+import {useSceneAnimationState} from '../animation/useSceneAnimationState';
 import {EditorSettings, SaveStatus, SceneGroupRecord, TransformToolMode} from '../types/forma';
 import {ModelExportFormat, ModelExportResult} from './modelExporter';
+import {isCameraKind} from './sceneCameraCatalog';
 import {DeleteConfirmTarget} from './SceneDeleteConfirmModal';
 import {SceneBottomHud} from './SceneHudBars';
 import {SceneOverlays} from './SceneOverlays';
@@ -14,9 +18,13 @@ interface SceneEditorOverlaysLayerProps {
   state: ReturnType<typeof useSceneObjectsState>;
   ui: ReturnType<typeof useSceneEditorUi>;
   session: ReturnType<typeof useSceneViewportSession>;
+  anim: ReturnType<typeof useSceneAnimationState>;
+  animTransform: ReturnType<typeof useAnimationTransformBridge>;
   deleteTarget: DeleteConfirmTarget | null;
   selectedGroupChildCount: number;
   openedGroup: SceneGroupRecord | null;
+  cameraPreviewActive: boolean;
+  onToggleCameraPreview: () => void;
   onCloseDeleteModal: () => void;
   onRequestDeleteNode: (type: 'object' | 'folder' | 'group', id: string) => void;
   onSelectTransformGroup: (mode: Exclude<TransformToolMode, 'select'>) => void;
@@ -33,9 +41,13 @@ export function SceneEditorOverlaysLayer({
   state,
   ui,
   session,
+  anim,
+  animTransform,
   deleteTarget,
   selectedGroupChildCount,
   openedGroup,
+  cameraPreviewActive,
+  onToggleCameraPreview,
   onCloseDeleteModal,
   onRequestDeleteNode,
   onSelectTransformGroup,
@@ -46,7 +58,29 @@ export function SceneEditorOverlaysLayer({
 }: SceneEditorOverlaysLayerProps) {
   return (
     <>
-      {session.ready && (
+      {session.ready && anim.editorMode === 'animation' && (
+        <AnimationWorkspaceHud
+          anim={anim}
+          selectedObject={state.selectedObject}
+          selectedGroup={state.selectedGroup}
+          selectedLocked={state.selectedLocked}
+          liveAnimPose={animTransform.liveAnimPose}
+          activePanel={ui.activePanel}
+          activeTool={ui.activeTool}
+          numericStripOpen={ui.numericStripOpen}
+          canUndo={state.canUndo}
+          canRedo={state.canRedo}
+          onUndo={state.undo}
+          onRedo={state.redo}
+          onSelectTransformGroup={onSelectTransformGroup}
+          onOpenSceneList={() => ui.togglePanel('scene')}
+          onPreviewAnimTransform={animTransform.previewAnimNumericTransform}
+          onCommitAnimNumericTransform={animTransform.commitAnimNumericTransform}
+          onResetAnimTransformGroup={animTransform.resetAnimTransformGroup}
+        />
+      )}
+
+      {session.ready && anim.editorMode === 'modeling' && (
         <SceneBottomHud
           selectedObject={state.selectedObject}
           selectedGroup={state.selectedGroup}
@@ -67,6 +101,7 @@ export function SceneEditorOverlaysLayer({
           canRedo={state.canRedo}
           historyStepsCount={Math.max(0, state.historyEntries.length - 1)}
           skyPreset={state.sky.preset}
+          cameraPreviewActive={cameraPreviewActive}
           extrudeSession={state.extrudeSession}
           mergeSession={state.mergeSession}
           bevelSession={state.bevelSession}
@@ -87,6 +122,8 @@ export function SceneEditorOverlaysLayer({
           onOpenAdd={() => ui.togglePanel('add')}
           onOpenMedios={() => ui.togglePanel('medios')}
           onAddText3d={ui.handleAddText3d}
+          onAddCamera={ui.handleAddCamera}
+          onToggleCameraPreview={onToggleCameraPreview}
           onEnterMultiSelect={state.enterMultiSelectMode}
           onCreateGroupFromMulti={() => state.createGroup(state.multiSelectedIds)}
           onCreateModelFromMulti={() => state.createModelFromSelected(state.multiSelectedIds)}
@@ -186,7 +223,11 @@ export function SceneEditorOverlaysLayer({
         delkaError={state.delkaError}
         onImportDelkaPhoto={state.importDelkaPhoto}
         onImportDelkaVideo={state.importDelkaVideo}
-        onSelectDelkaFilter={state.setDelkaFilter}
+        onSelectDelkaFilter={(id, filter) =>
+          isCameraKind(state.selectedObject?.kind)
+            ? state.setCameraFilter(id, filter)
+            : state.setDelkaFilter(id, filter)
+        }
         onClearDelkaError={state.clearDelkaError}
         onSelectFromList={state.selectFromSceneList}
         onOpenGroup={(id) => state.openGroupForEdit(id)}

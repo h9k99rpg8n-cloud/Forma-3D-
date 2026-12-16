@@ -30,6 +30,7 @@ const VALID_KINDS: SceneObjectKind[] = [
   'delka_2d',
   'delka_3d',
   'text_3d',
+  'camera_scene',
 ];
 
 export function parseTuple(
@@ -139,5 +140,10 @@ export function sanitizeSceneObjectRecord(
     colorTemperatureK: numOrUndef(raw.colorTemperatureK, 1800, 10000),
     shadowRadius: numOrUndef(raw.shadowRadius, 0, 20),
     sunElevationDeg: numOrUndef(raw.sunElevationDeg, 5, 90),
+    cameraRadius: raw.kind === 'camera_scene' ? numOrUndef(raw.cameraRadius, 0.1, 6) : undefined,
+    cameraFilter:
+      raw.kind === 'camera_scene' && isDelkaFilterId(raw.cameraFilter)
+        ? raw.cameraFilter
+        : undefined,
   };
 }

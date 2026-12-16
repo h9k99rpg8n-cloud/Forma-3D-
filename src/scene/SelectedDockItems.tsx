@@ -1,5 +1,6 @@
 import {ArrowLeft, CircleDashed, Copy, FlipHorizontal2, Grid2x2Plus, LockOpen, Palette, Scissors, Trash2} from 'lucide-react';
 import {SceneObjectRecord, SelectionSubMode, SubElementTarget, TransformToolMode} from '../types/forma';
+import {CameraDockItems} from './CameraDockItems';
 import {CutDockItems} from './CutDockItems';
 import {isDelkaKind} from './delkaCatalog';
 import {DelkaDockItems} from './DelkaDockItems';
@@ -9,6 +10,7 @@ import {MaterialDockItems} from './MaterialDockItems';
 import {MirrorDockControls, MirrorDockItems} from './MirrorDockItems';
 import {PrimitiveIcon} from './PrimitiveIcon';
 import {isSegmentablePrimitiveKind} from './primitiveSegments';
+import {isCameraKind} from './sceneCameraCatalog';
 import {SubModeDockItems} from './SubModeDockItems';
 import {isTextKind} from './textCatalog';
 import {TextDockItems} from './TextDockItems';
@@ -58,6 +60,8 @@ export function SelectedDockItems(props: {
   onToggleDelkaPlaying: (objectId: string) => void;
   onToggleDelkaMuted: (objectId: string) => void;
   onOpenTextPanel: (panel: 'text_edit' | 'text_size' | 'text_angle') => void;
+  cameraPreviewActive: boolean;
+  onToggleCameraPreview: () => void;
   onOpenSceneList: () => void;
 }) {
   const {
@@ -69,7 +73,7 @@ export function SelectedDockItems(props: {
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
     onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp,
     onOpenLightShadows, onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted,
-    onOpenTextPanel, onOpenSceneList,
+    onOpenTextPanel, cameraPreviewActive, onToggleCameraPreview, onOpenSceneList,
   } = props;
 
   if (isDelkaKind(selectedObject.kind)) {
@@ -80,6 +84,18 @@ export function SelectedDockItems(props: {
         onDuplicateObject={onDuplicateObject} onRequestDeleteObject={onRequestDeleteObject}
         onSelectTransformGroup={onSelectTransformGroup} onOpenFilters={onOpenDelkaFilters}
         onTogglePlaying={onToggleDelkaPlaying} onToggleMuted={onToggleDelkaMuted} onOpenSceneList={onOpenSceneList}
+      />
+    );
+  }
+
+  if (isCameraKind(selectedObject.kind)) {
+    return (
+      <CameraDockItems
+        selectedObject={selectedObject} isLocked={isLocked} activePanel={activePanel} activeTool={activeTool}
+        cameraPreviewActive={cameraPreviewActive} dockButtonBase={dockButtonBase}
+        onDeselect={onDeselect} onUnlockObject={onUnlockObject} onDuplicateObject={onDuplicateObject}
+        onRequestDeleteObject={onRequestDeleteObject} onSelectTransformGroup={onSelectTransformGroup}
+        onOpenFilters={onOpenDelkaFilters} onTogglePreview={onToggleCameraPreview} onOpenSceneList={onOpenSceneList}
       />
     );
   }

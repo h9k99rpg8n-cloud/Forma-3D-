@@ -92,7 +92,7 @@ export function createSelectionOutlinesManager(params: {
   };
 
   const clearPrimary = (selectedId: string | null, selectedObj: THREE.Object3D | null) => {
-    if (selectedId && selectedObj?.userData.isLight) {
+    if (selectedId && (selectedObj?.userData.isLight || selectedObj?.userData.isCamera)) {
       onHighlightLight?.(selectedId, false);
     }
     if (selectedObj && outlineObj && outlineObj.parent === selectedObj) {
@@ -106,7 +106,7 @@ export function createSelectionOutlinesManager(params: {
   };
 
   const attachPrimary = (selectedId: string, target: THREE.Object3D) => {
-    if (target.userData.isLight) {
+    if (target.userData.isLight || target.userData.isCamera) {
       onHighlightLight?.(selectedId, true);
       return;
     }
@@ -167,7 +167,7 @@ export function createSelectionOutlinesManager(params: {
     for (const id of ids) {
       const target = resolveById(id);
       if (!target || !target.visible) continue;
-      if (target.userData.isLight) continue;
+      if (target.userData.isLight || target.userData.isCamera) continue;
       const lines = new three.LineSegments(unitBoxEdgesGeo, multiLineMat);
       lines.raycast = () => {};
       lines.userData.isSelectionOutline = true;

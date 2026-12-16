@@ -8,6 +8,7 @@ import {
   SceneGroupRecord,
   SceneObjectRecord,
 } from '../types/forma';
+import {CameraRigPool} from './cameraRigFactory';
 import {CutPlaneController} from './cutPlaneController';
 import {DelkaMeshPool} from './delkaFactory';
 import {LightRigPool} from './lightsFactory';
@@ -29,6 +30,7 @@ export function createSceneControllerActions(params: {
   renderer: THREE.WebGLRenderer;
   primitivePool: PrimitiveMeshPool;
   lightPool: LightRigPool;
+  cameraPool: CameraRigPool;
   delkaPool: DelkaMeshPool;
   meshMap: Map<string, THREE.Mesh>;
   meshList: THREE.Mesh[];
@@ -47,7 +49,7 @@ export function createSceneControllerActions(params: {
   isDisposed: () => boolean;
 }) {
   const {
-    three, scene, camera, renderer, primitivePool, lightPool, delkaPool,
+    three, scene, camera, renderer, primitivePool, lightPool, cameraPool, delkaPool,
     meshMap, meshList, groupMap, getHierarchyState, setHierarchyState,
     selectionController, subElementController, cutPlaneController, mirrorController,
     setActiveToolAndSync, syncTransformAttachment, syncEnvironmentLighting,
@@ -61,7 +63,7 @@ export function createSceneControllerActions(params: {
 
   const setSubMeshSafe = (node: THREE.Object3D | null) => {
     const mesh =
-      node && !node.userData.isGroup && !node.userData.isLight && !node.userData.isDelka && !node.userData.isText
+      node && !node.userData.isGroup && !node.userData.isLight && !node.userData.isCamera && !node.userData.isDelka && !node.userData.isText
         ? (node as THREE.Mesh)
         : null;
     subElementController.setActiveMesh(mesh);
@@ -75,7 +77,8 @@ export function createSceneControllerActions(params: {
     if (isLight) syncEnvironmentLighting();
     if (autoSelect) {
       selectionController.selectById(record.id);
-      if (!isLight) setSubMeshSafe(selectionController.getSelectedMesh());
+      if (!isLight && !mesh.userData.isCamera) setSubMeshSafe(selectionController.getSelectedMesh());
+      else setSubMeshSafe(null);
       syncTransformAttachment();
       onSelectObject(record.id);
     }
@@ -123,7 +126,7 @@ export function createSceneControllerActions(params: {
     previewObjectMeshData(objectId: string, meshData: EditableMeshData) {
       if (isDisposed()) return;
       const mesh = meshMap.get(objectId);
-      if (!mesh || mesh.userData.isLight || mesh.userData.isDelka || mesh.userData.isText) return;
+      if (!mesh || mesh.userData.isLight || mesh.userData.isCamera || mesh.userData.isDelka || mesh.userData.isText) return;
       primitivePool.updateMeshGeometry(mesh, {
         id: objectId, name: mesh.name,
         kind: (mesh.userData.kind as PrimitiveKind) || 'cube',
@@ -142,6 +145,9 @@ export function createSceneControllerActions(params: {
     },
     addLightRig(record: SceneObjectRecord, autoSelect = false) {
       if (!isDisposed()) attachCreatedMesh(lightPool.createRig(record), record, autoSelect, true);
+    },
+    addCameraRig(record: SceneObjectRecord, autoSelect = false) {
+      if (!isDisposed()) attachCreatedMesh(cameraPool.createRig(record), record, autoSelect);
     },
     addDelkaMesh(record: SceneObjectRecord, autoSelect = false) {
       if (!isDisposed()) attachCreatedMesh(delkaPool.createMesh(record), record, autoSelect);
@@ -169,6 +175,12 @@ export function createSceneControllerActions(params: {
     },
     setDelkaFilter(objectId: string, filter: DelkaFilterId) {
       if (!isDisposed()) delkaPool.setFilter(objectId, filter);
+    },
+    setCameraFilter(objectId: string, filter: DelkaFilterId) {
+      if (!isDisposed()) {
+        cameraPool.updateRigLiveFilter(objectId, filter);
+        onRequestRender();
+      }
     },
     renameObjectMesh(objectId: string, nextName: string) {
       if (isDisposed()) return;
@@ -201,6 +213,7 @@ export function createSceneControllerActions(params: {
       if (!node) return;
       applyMeshTransformValues(node, position, rotation, scale);
       if (node.userData.isLight) lightPool.updateRigScaleVisuals(objectId);
+      else if (node.userData.isCamera) cameraPool.updateRigScaleVisuals(objectId);
       if (node.userData.isGroup) mirrorController.syncAllVisualPoses(meshMap);
       else mirrorController.syncVisualPoseForMesh(node as THREE.Mesh);
       if (selectionController.getSelectedId() === objectId) {
@@ -212,7 +225,7 @@ export function createSceneControllerActions(params: {
     setObjectColor(objectId: string, colorHex: string) {
       if (isDisposed()) return;
       const mesh = meshMap.get(objectId);
-      if (!mesh || mesh.userData.isDelka) return;
+      if (!mesh || mesh.userData.isDelka || mesh.userData.isCamera) return;
       if (mesh.userData.isLight) lightPool.setRigColor(objectId, colorHex);
       else primitivePool.setMeshColor(mesh, colorHex);
       onRequestRender();
@@ -220,19 +233,19 @@ export function createSceneControllerActions(params: {
     setObjectSurfaceProps(objectId: string, patch: MaterialSurfacePatch) {
       if (isDisposed()) return;
       const mesh = meshMap.get(objectId);
-      if (!mesh || mesh.userData.isLight || mesh.userData.isDelka) return;
+      if (!mesh || mesh.userData.isLight || mesh.userData.isCamera || mesh.userData.isDelka) return;
       primitivePool.setMeshSurfaceProps(mesh, patch);
     },
     setObjectMaterialPreset(objectId: string, presetId: MaterialPresetId | undefined) {
       if (isDisposed()) return;
       const mesh = meshMap.get(objectId);
-      if (!mesh || mesh.userData.isLight || mesh.userData.isDelka) return;
+      if (!mesh || mesh.userData.isLight || mesh.userData.isCamera || mesh.userData.isDelka) return;
       primitivePool.setMeshMaterialPreset(mesh, presetId);
     },
     async setObjectTexture(objectId: string, textureAssetId: string | undefined) {
       if (isDisposed()) return;
       const mesh = meshMap.get(objectId);
-      if (!mesh || mesh.userData.isLight || mesh.userData.isDelka) return;
+      if (!mesh || mesh.userData.isLight || mesh.userData.isCamera || mesh.userData.isDelka) return;
       await primitivePool.setMeshTexture(mesh, textureAssetId);
       onRequestRender();
     },
@@ -255,7 +268,7 @@ export function createSceneControllerActions(params: {
       const nextGroups = groups ?? current.groups;
       setHierarchyState(nextFolders, nextGroups);
       return syncSceneMeshSnapshot({
-        three, scene, primitivePool, lightPool, delkaPool, meshMap, meshList, groupMap,
+        three, scene, primitivePool, lightPool, cameraPool, delkaPool, meshMap, meshList, groupMap,
         selectionController, subElementController, mirrorController, syncTransformAttachment,
         syncEnvironmentLighting, onSelectObject, onRequestRender,
         records, folders: nextFolders, groups: nextGroups, preferredSelectedId,

@@ -5,9 +5,7 @@ import {
   SceneObjectKind,
   SceneObjectRecord,
 } from '../types/forma';
-import {isDelkaKind} from './delkaCatalog';
-import {isLightKind} from './lightCatalog';
-import {isTextKind} from './textCatalog';
+import {isNonMeshSceneKind} from './sceneCameraCatalog';
 
 export interface MirrorLineVisualStyle {
   color: string;
@@ -32,7 +30,7 @@ export const DEFAULT_MIRROR_VISUAL_STYLE: MirrorLineVisualStyle = {
 };
 
 export function isMirrorEligibleKind(kind: SceneObjectKind): boolean {
-  return !isLightKind(kind) && !isDelkaKind(kind) && !isTextKind(kind);
+  return !isNonMeshSceneKind(kind);
 }
 
 export function isMirrorEligibleObject(obj: SceneObjectRecord | null | undefined): boolean {

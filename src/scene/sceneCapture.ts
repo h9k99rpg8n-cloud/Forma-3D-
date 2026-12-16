@@ -7,7 +7,7 @@ interface SceneCaptureParams {
   meshMap: Map<string, THREE.Mesh>;
 }
 
-function hideEditorHelpers(
+export function hideEditorHelpers(
   scene: THREE.Scene,
   meshMap: Map<string, THREE.Mesh>
 ): THREE.Object3D[] {
@@ -31,7 +31,7 @@ function hideEditorHelpers(
   });
 
   meshMap.forEach((mesh) => {
-    if (!mesh.userData.isLight) return;
+    if (!mesh.userData.isLight && !mesh.userData.isCamera) return;
     mesh.traverse((child) => {
       if (child === mesh) return;
       if ((child as THREE.Light).isLight || (child as THREE.Group).isGroup) return;

@@ -9,6 +9,7 @@ export interface CameraRig {
   updateFrame: () => boolean;
   orbitByDelta: (deltaX: number, deltaY: number) => void;
   alignToAxis: (axis: AxisDirection) => void;
+  resetCamera: () => void;
   setInteractionEnabled: (enabled: boolean) => void;
   setSensitivity: (multiplier: number) => void;
   resize: (width: number, height: number) => void;
@@ -16,13 +17,15 @@ export interface CameraRig {
   dispose: () => void;
 }
 
+const DEFAULT_CAMERA_POS: [number, number, number] = [7.5, 5.5, 7.5];
+
 export function createSceneCamera(
   three: typeof THREE,
   width: number,
   height: number
 ): THREE.PerspectiveCamera {
   const camera = new three.PerspectiveCamera(45, width / height, 0.1, 250);
-  camera.position.set(7.5, 5.5, 7.5);
+  camera.position.set(DEFAULT_CAMERA_POS[0], DEFAULT_CAMERA_POS[1], DEFAULT_CAMERA_POS[2]);
   camera.lookAt(0, 0, 0);
   return camera;
 }
@@ -81,16 +84,22 @@ export function createCameraRig(params: {
     distance: number;
     startTime: number;
   } | null = null;
+  let resetAnim: {startTime: number} | null = null;
 
   const spherical = new three.Spherical();
   const offset = new three.Vector3();
   const currentDir = new three.Vector3();
   const scratchStartDir = new three.Vector3();
   const scratchEndDir = new three.Vector3();
+  const resetStartPos = new three.Vector3();
+  const resetStartTarget = new three.Vector3();
+  const resetEndPos = new three.Vector3(DEFAULT_CAMERA_POS[0], DEFAULT_CAMERA_POS[1], DEFAULT_CAMERA_POS[2]);
+  const resetEndTarget = new three.Vector3(0, 0, 0);
   const quatTuple: [number, number, number, number] = [0, 0, 0, 1];
 
   const onControlsStart = () => {
     alignAnim = null;
+    resetAnim = null;
     onRequestRender();
   };
   const onControlsChange = () => {
@@ -100,7 +109,19 @@ export function createCameraRig(params: {
   controls.addEventListener('change', onControlsChange);
 
   const updateFrame = (): boolean => {
-    if (alignAnim) {
+    if (resetAnim) {
+      const elapsed = performance.now() - resetAnim.startTime;
+      const rawT = Math.min(1, elapsed / 240);
+      const t = 1 - Math.pow(1 - rawT, 3);
+      controls.target.lerpVectors(resetStartTarget, resetEndTarget, t);
+      camera.position.lerpVectors(resetStartPos, resetEndPos, t);
+      camera.lookAt(controls.target);
+      if (rawT >= 1) {
+        controls.target.copy(resetEndTarget);
+        camera.position.copy(resetEndPos);
+        resetAnim = null;
+      }
+    } else if (alignAnim) {
       const elapsed = performance.now() - alignAnim.startTime;
       const rawT = Math.min(1, elapsed / 220);
       const t = 1 - Math.pow(1 - rawT, 3);
@@ -115,12 +136,13 @@ export function createCameraRig(params: {
     }
 
     const dampingActive = controls.update();
-    return Boolean(alignAnim) || (controls.enableDamping && dampingActive);
+    return Boolean(resetAnim || alignAnim) || (controls.enableDamping && dampingActive);
   };
 
   const orbitByDelta = (deltaX: number, deltaY: number) => {
     if (!controls.enabled) return;
     alignAnim = null;
+    resetAnim = null;
     const step = 0.012 * sensitivity;
     offset.copy(camera.position).sub(controls.target);
     spherical.setFromVector3(offset);
@@ -135,6 +157,7 @@ export function createCameraRig(params: {
 
   const alignToAxis = (axis: AxisDirection) => {
     if (!controls.enabled) return;
+    resetAnim = null;
     const distance = Math.max(1.5, camera.position.distanceTo(controls.target));
     scratchStartDir.copy(camera.position).sub(controls.target).normalize();
     scratchEndDir.set(
@@ -156,10 +179,19 @@ export function createCameraRig(params: {
     onRequestRender();
   };
 
+  const resetCamera = () => {
+    alignAnim = null;
+    resetStartPos.copy(camera.position);
+    resetStartTarget.copy(controls.target);
+    resetAnim = {startTime: performance.now()};
+    onRequestRender();
+  };
+
   const setInteractionEnabled = (enabled: boolean) => {
     controls.enabled = enabled;
     if (!enabled) {
       alignAnim = null;
+      resetAnim = null;
     }
   };
 
@@ -188,6 +220,7 @@ export function createCameraRig(params: {
     updateFrame,
     orbitByDelta,
     alignToAxis,
+    resetCamera,
     setInteractionEnabled,
     setSensitivity: applySensitivity,
     resize,

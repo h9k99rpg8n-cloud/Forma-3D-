@@ -14,6 +14,7 @@ import {SceneListHeader} from './SceneListHeader';
 import {SceneOutlinerBody} from './SceneOutlinerBody';
 import {MoveTargetNode, SceneOutlinerMoveSheet} from './SceneOutlinerMoveSheet';
 import {SceneOutlinerToolbar} from './SceneOutlinerToolbar';
+import {isCameraKind} from './sceneCameraCatalog';
 import {buildOutlinerRows} from './sceneOutlinerTree';
 import {isTextKind} from './textCatalog';
 import {useOutlinerDragDrop} from './useOutlinerDragDrop';
@@ -97,9 +98,10 @@ export function SceneListSheet(props: SceneListSheetProps) {
   if (!mounted) return null;
 
   const lightCount = objects.filter((item) => isLightKind(item.kind)).length;
+  const cameraCount = objects.filter((item) => isCameraKind(item.kind)).length;
   const delkaCount = objects.filter((item) => isDelkaKind(item.kind)).length;
   const textCount = objects.filter((item) => isTextKind(item.kind)).length;
-  const meshCount = objects.length - lightCount - delkaCount - textCount;
+  const meshCount = objects.length - lightCount - cameraCount - delkaCount - textCount;
   const panelSize = editorSettings.scenePanelSize ?? DEFAULT_SCENE_PANEL_SIZE;
   const desktopWidth = Math.round(296 + (panelSize - 36) * 4);
 
@@ -140,6 +142,7 @@ export function SceneListSheet(props: SceneListSheetProps) {
             objectCount={objects.length}
             meshCount={meshCount}
             lightCount={lightCount}
+            cameraCount={cameraCount}
             textCount={textCount}
             delkaCount={delkaCount}
             groupCount={groups.length}

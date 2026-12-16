@@ -7,6 +7,7 @@ import {
   isDelkaKind,
   normalizeDelkaFilterId,
 } from './delkaCatalog';
+import {isCameraKind} from './sceneCameraCatalog';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 interface DelkaFilterPopoverProps {
@@ -37,7 +38,8 @@ export function DelkaFilterPopover({
   onClose,
   onSelectFilter,
 }: DelkaFilterPopoverProps) {
-  const isOpen = Boolean(open && selectedObject && isDelkaKind(selectedObject.kind));
+  const isCam = Boolean(selectedObject && isCameraKind(selectedObject.kind));
+  const isOpen = Boolean(open && selectedObject && (isDelkaKind(selectedObject.kind) || isCam));
   const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
 
   useEffect(() => {
@@ -51,7 +53,9 @@ export function DelkaFilterPopover({
 
   if (!mounted || !activeObj) return null;
 
-  const activeFilter = normalizeDelkaFilterId(activeObj.delkaFilter);
+  const activeFilter = normalizeDelkaFilterId(
+    isCameraKind(activeObj.kind) ? activeObj.cameraFilter : activeObj.delkaFilter
+  );
 
   return (
     <>
@@ -89,7 +93,7 @@ export function DelkaFilterPopover({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cerrar filtros del Delka"
+              aria-label="Cerrar filtros"
               className="min-w-[40px] min-h-[40px] -mr-1 rounded-xl flex items-center justify-center text-[#9CA3AF] hover:text-white hover:bg-white/10 cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />

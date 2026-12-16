@@ -1,18 +1,16 @@
 import {RefObject, useCallback, useRef, useState} from 'react';
 import {EditableMeshData, SceneObjectRecord, SubElementTarget} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
-import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
-import {isLightKind} from './lightCatalog';
 import {bevelMeshEdge} from './meshBevel';
 import {
   buildMirroredEditableMesh,
   detectEditedPlaneSide,
   findClosestEdgeByMidpoint,
 } from './mirrorGeometry';
+import {isEditablePrimitiveKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
 import {applySubTransformMeshUpdate} from './sceneObjectUpdates';
-import {isTextKind} from './textCatalog';
 
 export interface BevelSession {
   objectId: string;
@@ -95,7 +93,7 @@ export function useEdgeBevelActions(params: {
     (target: SubElementTarget | null) => {
       const id = selectedIdRef.current;
       const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-      if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind) || target?.type !== 'edge') {
+      if (!obj || !isEditablePrimitiveKind(obj.kind) || target?.type !== 'edge') {
         setModelingNotice('Toca primero una arista para biselar.');
         return;
       }

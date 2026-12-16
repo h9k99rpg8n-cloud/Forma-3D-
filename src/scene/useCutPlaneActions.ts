@@ -2,12 +2,10 @@ import {RefObject, useCallback, useRef, useState} from 'react';
 import {generateProjectId} from '../projects/projectService';
 import {EditableMeshData, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
-import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
-import {isLightKind} from './lightCatalog';
 import {bisectEditableMesh} from './meshBisect';
+import {isEditablePrimitiveKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
-import {isTextKind} from './textCatalog';
 
 export interface CutModeSession {
   objectId: string;
@@ -74,7 +72,7 @@ export function useCutPlaneActions(params: {
   const startCutMode = useCallback(() => {
     const id = selectedIdRef.current;
     const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
-    if (!obj || isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind) || obj.visible === false) return;
+    if (!obj || !isEditablePrimitiveKind(obj.kind) || obj.visible === false) return;
     clearSubSessions();
     clearMirrorSession?.();
     controllerRef.current?.setCutPlaneMode(true, 'move');
@@ -103,7 +101,7 @@ export function useCutPlaneActions(params: {
     const obj = objectsRef.current.find((item) => item.id === activeCut.objectId);
     const plane = obj ? controllerRef.current?.getCutPlaneLocalData(obj.id) : null;
     const sourceMesh: EditableMeshData | null =
-      obj && !isLightKind(obj.kind) && !isDelkaKind(obj.kind) && !isTextKind(obj.kind)
+      obj && isEditablePrimitiveKind(obj.kind)
         ? obj.meshData
           ? cloneEditableMeshData(obj.meshData)
           : createDefaultEditableMesh(obj.kind, obj.segments)

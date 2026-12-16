@@ -5,8 +5,8 @@ import {
   SelectionSubMode,
   SubElementTarget,
 } from '../types/forma';
-import {isLightKind} from './lightCatalog';
 import {LightRadiusStripControl} from './LightRadiusStripControl';
+import {isRadiusScalableKind} from './sceneCameraCatalog';
 import {
   degreesToRadians,
   formatAxisDisplay,
@@ -85,7 +85,7 @@ export function InlineTransformStrip(props: InlineTransformStripProps) {
   const rotRad = isSub ? subValues.rotate : selectedObject.rotation ?? [0, 0, 0];
   const scl = isSub ? subValues.scale : selectedObject.scale ?? [1, 1, 1];
   const isLightScale =
-    !isSub && mode === 'scale' && Boolean(selectedObject.kind && isLightKind(selectedObject.kind));
+    !isSub && mode === 'scale' && Boolean(selectedObject.kind && isRadiusScalableKind(selectedObject.kind));
 
   const decimals = mode === 'rotate' ? 1 : 2;
   const displayValues: [number, number, number] =

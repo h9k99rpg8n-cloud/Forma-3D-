@@ -1,4 +1,5 @@
 import {
+  AnimationClipRecord,
   SceneFolderRecord,
   SceneGroupRecord,
   SceneObjectRecord,
@@ -51,7 +52,11 @@ export type HistoryActionType =
   | 'delka_filter'
   | 'light_props'
   | 'text_props'
-  | 'sky';
+  | 'sky'
+  | 'anim_clip'
+  | 'anim_keyframe'
+  | 'anim_move_kf'
+  | 'anim_delete_kf';
 
 export interface HistoryEntry {
   id: string;
@@ -60,6 +65,8 @@ export interface HistoryEntry {
   objects: SceneObjectRecord[];
   folders: SceneFolderRecord[];
   groups: SceneGroupRecord[];
+  animations: AnimationClipRecord[];
+  activeAnimationId: string | null;
   sky: SkySettings;
   targetId: string | null;
   timestamp: number;
@@ -176,5 +183,9 @@ export function buildHistoryLabel(
     case 'delka_filter': return objectName;
     case 'light_props': return `Ajustar luz ${objectName}`;
     case 'text_props': return objectName;
+    case 'anim_clip': return objectName;
+    case 'anim_keyframe': return `Keyframe en ${objectName}`;
+    case 'anim_move_kf': return `Mover keyframe de ${objectName}`;
+    case 'anim_delete_kf': return `Eliminar keyframe de ${objectName}`;
   }
 }

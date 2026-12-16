@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   Sun,
   Type,
+  Volume2,
 } from 'lucide-react';
 import {SkyPresetKind} from '../types/forma';
 import type {ContextualPanelId} from './BottomContextualBar';
@@ -19,6 +20,7 @@ interface SceneDockEmptyItemsProps {
   onOpenAdd: () => void;
   onOpenMedios: () => void;
   onAddText3d: () => void;
+  onAddCamera: () => void;
   onEnterMultiSelect: () => void;
   onOpenSky: () => void;
   onOpenAddLight: () => void;
@@ -29,7 +31,7 @@ interface SceneDockEmptyItemsProps {
 export function SceneDockEmptyItems(props: SceneDockEmptyItemsProps) {
   const {
     activePanel, skyPreset, dockButtonBase,
-    onOpenAdd, onOpenMedios, onAddText3d, onEnterMultiSelect,
+    onOpenAdd, onOpenMedios, onAddText3d, onAddCamera, onEnterMultiSelect,
     onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
   } = props;
 
@@ -56,12 +58,17 @@ export function SceneDockEmptyItems(props: SceneDockEmptyItemsProps) {
         <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Texto 3D</span>
       </button>
 
+      <button type="button" onClick={onAddCamera} aria-label="Cámara" className={`${dockButtonBase} text-white hover:bg-white/8`}>
+        <Camera className="w-[20px] h-[20px] text-sky-300" strokeWidth={1.85} aria-hidden="true" />
+        <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Cámara</span>
+      </button>
+
       <button
-        type="button" disabled aria-disabled="true" title="Cámara · Próximamente"
+        type="button" disabled aria-disabled="true" title="Audio · Próximamente"
         className="min-w-[60px] sm:min-w-[66px] min-h-[54px] px-1.5 py-1 rounded-xl bg-transparent text-white/35 flex flex-col items-center justify-center gap-0.5 cursor-not-allowed shrink-0 select-none"
       >
-        <Camera className="w-[18px] h-[18px]" strokeWidth={1.8} aria-hidden="true" />
-        <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Cámara</span>
+        <Volume2 className="w-[18px] h-[18px]" strokeWidth={1.8} aria-hidden="true" />
+        <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Audio</span>
         <span className="text-[8.5px] leading-none text-white/35 whitespace-nowrap">Próximamente</span>
       </button>
 

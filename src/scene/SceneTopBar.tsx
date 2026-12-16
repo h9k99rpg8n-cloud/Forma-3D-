@@ -1,6 +1,6 @@
 import {memo} from 'react';
-import {ArrowLeft, Boxes, ChevronDown, Layers} from 'lucide-react';
-import {SaveStatus, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
+import {ArrowLeft, Box, Boxes, ChevronDown, Eye, EyeOff, Film, Layers, RotateCcw} from 'lucide-react';
+import {EditorMode, SaveStatus, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
 import {AxisDirection} from './cameraController';
 import {NavigationGizmo} from './NavigationGizmo';
 import {PrimitiveIcon} from './PrimitiveIcon';
@@ -15,6 +15,12 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
   selectedGroup?: SceneGroupRecord | null;
   sceneListOpen: boolean;
   camQuat: [number, number, number, number];
+  editorMode: EditorMode;
+  hasSceneCamera?: boolean;
+  cameraPreviewActive?: boolean;
+  onToggleEditorMode: () => void;
+  onToggleCameraPreview?: () => void;
+  onResetCamera: () => void;
   onBack: () => void;
   onOpenSceneList: () => void;
   onOrbit: (dx: number, dy: number) => void;
@@ -29,6 +35,12 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
     selectedGroup,
     sceneListOpen,
     camQuat,
+    editorMode,
+    hasSceneCamera = false,
+    cameraPreviewActive = false,
+    onToggleEditorMode,
+    onToggleCameraPreview,
+    onResetCamera,
     onBack,
     onOpenSceneList,
     onOrbit,
@@ -49,6 +61,8 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
       : objectCount > 0
         ? `Escena (${objectCount})`
         : 'Escena';
+
+  const isAnimationMode = editorMode === 'animation';
 
   return (
     <div
@@ -101,7 +115,7 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
         </div>
       </div>
 
-      <div className="flex items-start gap-2 shrink-0">
+      <div className="flex items-start gap-2 min-w-0 shrink-0">
         <button
           type="button"
           onPointerDown={stopSceneEventBleed}
@@ -109,7 +123,7 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
           onClick={onOpenSceneList}
           aria-label="Abrir lista de Escena"
           aria-pressed={sceneListOpen}
-          className={`pointer-events-auto min-h-[44px] max-w-[162px] sm:max-w-[210px] px-3 rounded-2xl border shadow-xl flex items-center gap-2 transition-all active:scale-[0.97] cursor-pointer touch-manipulation ${
+          className={`pointer-events-auto min-h-[44px] max-w-[126px] sm:max-w-[200px] px-2.5 sm:px-3 rounded-2xl border shadow-xl flex items-center gap-1.5 sm:gap-2 transition-all active:scale-[0.97] cursor-pointer touch-manipulation ${
             sceneListOpen
               ? 'bg-blue-600 border-blue-400/60 text-white'
               : 'bg-[#141821]/92 border-white/18 text-[#F3F4F6] hover:bg-[#1E2534]'
@@ -132,11 +146,68 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
           />
         </button>
 
-        <NavigationGizmo
-          quaternion={camQuat}
-          onOrbit={onOrbit}
-          onAlignAxis={onAlignAxis}
-        />
+        <div
+          className="flex flex-col items-end gap-1.5 shrink-0"
+          onPointerDown={stopSceneEventBleed}
+          onTouchStart={stopSceneEventBleed}
+        >
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onResetCamera}
+              disabled={cameraPreviewActive}
+              aria-label="Reiniciar cámara de la escena"
+              title="Reiniciar cámara al punto principal"
+              className="pointer-events-auto w-9 h-9 rounded-full bg-[#141821]/88 border border-white/15 shadow-lg flex items-center justify-center text-[#E5E7EB] hover:bg-[#1E2534] hover:text-white active:scale-[0.93] disabled:opacity-35 transition-all cursor-pointer touch-manipulation"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            <NavigationGizmo
+              quaternion={camQuat}
+              onOrbit={onOrbit}
+              onAlignAxis={onAlignAxis}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleEditorMode}
+            aria-pressed={isAnimationMode}
+            className={`pointer-events-auto min-h-[38px] px-3 rounded-2xl border shadow-xl flex items-center gap-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer touch-manipulation ${
+              isAnimationMode
+                ? 'bg-blue-600 border-blue-400/70 text-white'
+                : 'bg-[#141821]/92 border-white/18 text-[#F3F4F6] hover:bg-[#1E2534]'
+            }`}
+          >
+            {isAnimationMode ? (
+              <Box className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Film className="w-4 h-4 shrink-0 text-sky-300" aria-hidden="true" />
+            )}
+            <span>{isAnimationMode ? 'Modelado' : 'Animación'}</span>
+          </button>
+
+          {hasSceneCamera && onToggleCameraPreview && (
+            <button
+              type="button"
+              onClick={onToggleCameraPreview}
+              aria-pressed={cameraPreviewActive}
+              className={`pointer-events-auto min-h-[36px] px-2.5 sm:px-3 rounded-2xl border shadow-xl flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer touch-manipulation ${
+                cameraPreviewActive
+                  ? 'bg-sky-600 border-sky-300/80 text-white'
+                  : 'bg-[#141821]/92 border-white/18 text-[#F3F4F6] hover:bg-[#1E2534]'
+              }`}
+            >
+              {cameraPreviewActive ? (
+                <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Eye className="w-3.5 h-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+              )}
+              <span>Vista previa</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

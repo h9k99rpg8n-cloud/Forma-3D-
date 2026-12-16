@@ -1,8 +1,10 @@
+import {cloneAnimationClips, duplicateAnimationClips} from '../animation/animationSerialization';
 import {cloneEditableMeshData} from '../scene/editableMeshData';
 import {cloneSkySettings, createDefaultSkySettings} from '../scene/skyDefaults';
 import {getTemplateById} from '../templates/templateCatalog';
 import {buildTemplateSceneContent} from '../templates/templateSceneBuilders';
 import {
+  AnimationClipRecord,
   APP_VERSION,
   ProjectRecord,
   SceneFolderRecord,
@@ -49,6 +51,8 @@ export function buildProjectFromTemplate(
     objects: seeded.objects,
     folders: [],
     groups: [],
+    animations: [],
+    activeAnimationId: null,
     sky: seeded.sky ? {...defaultSky, ...seeded.sky} : defaultSky,
   };
 
@@ -65,10 +69,19 @@ export function applyProjectObjectsUpdate(
   sky?: SkySettings,
   thumbnailDataUrl?: string | null,
   folders?: SceneFolderRecord[],
-  groups?: SceneGroupRecord[]
+  groups?: SceneGroupRecord[],
+  animations?: AnimationClipRecord[],
+  activeAnimationId?: string | null
 ): ProjectRecord {
   const nextFolders = folders ?? project.folders ?? [];
   const nextGroups = groups ?? project.groups ?? [];
+  const nextAnimations = animations !== undefined ? cloneAnimationClips(animations) : (project.animations ?? []);
+  const nextActiveAnimId =
+    activeAnimationId === undefined
+      ? (project.activeAnimationId ?? null)
+      : activeAnimationId && nextAnimations.some((a) => a.id === activeAnimationId)
+        ? activeAnimationId
+        : (nextAnimations[0]?.id ?? null);
   const nextSelected =
     selectedObjectId === undefined
       ? (project.selectedObjectId ?? null)
@@ -89,6 +102,8 @@ export function applyProjectObjectsUpdate(
     objects: [...objects],
     folders: [...nextFolders],
     groups: [...nextGroups],
+    animations: nextAnimations,
+    activeAnimationId: nextActiveAnimId,
     objectCount: objects.length,
     sceneSummary: objects.map((obj) => obj.name),
     selectedObjectId: validSelected,
@@ -174,6 +189,12 @@ export function buildDuplicateProject(project: ProjectRecord): ProjectRecord {
       meshData: obj.meshData ? cloneEditableMeshData(obj.meshData) : undefined,
     };
   });
+  const nodeIdMap = new Map<string, string>([...idMap, ...groupIdMap]);
+  const duplicatedAnims = duplicateAnimationClips(
+    project.animations,
+    nodeIdMap,
+    project.activeAnimationId
+  );
   const remappedSelected = project.selectedObjectId
     ? (idMap.get(project.selectedObjectId) ?? groupIdMap.get(project.selectedObjectId) ?? null)
     : null;
@@ -184,6 +205,8 @@ export function buildDuplicateProject(project: ProjectRecord): ProjectRecord {
     objects,
     folders,
     groups,
+    animations: duplicatedAnims.animations,
+    activeAnimationId: duplicatedAnims.activeAnimationId,
     selectedObjectId: remappedSelected,
     objectCount: objects.length > 0 ? objects.length : project.objectCount,
     sky: cloneSkySettings(project.sky),

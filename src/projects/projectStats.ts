@@ -4,6 +4,7 @@ import {
   extractMeshEdges,
 } from '../scene/editableMeshData';
 import {isLightKind} from '../scene/lightCatalog';
+import {isCameraKind} from '../scene/sceneCameraCatalog';
 import {isTextKind} from '../scene/textCatalog';
 import {PrimitiveKind, ProjectRecord} from '../types/forma';
 
@@ -13,6 +14,7 @@ export interface ProjectRealStats {
   faces: number;
   meshCount: number;
   lightCount: number;
+  cameraCount: number;
   totalObjects: number;
 }
 
@@ -25,10 +27,15 @@ export function computeProjectRealStats(
   let faces = 0;
   let meshCount = 0;
   let lightCount = 0;
+  let cameraCount = 0;
 
   for (const obj of objects) {
     if (isLightKind(obj.kind)) {
       lightCount += 1;
+      continue;
+    }
+    if (isCameraKind(obj.kind)) {
+      cameraCount += 1;
       continue;
     }
     meshCount += 1;
@@ -57,6 +64,7 @@ export function computeProjectRealStats(
     faces,
     meshCount,
     lightCount,
+    cameraCount,
     totalObjects: objects.length > 0 ? objects.length : project.objectCount,
   };
 }

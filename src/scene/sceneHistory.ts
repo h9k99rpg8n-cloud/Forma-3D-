@@ -1,4 +1,6 @@
+import {cloneAnimationClips} from '../animation/animationSerialization';
 import {
+  AnimationClipRecord,
   SceneFolderRecord,
   SceneGroupRecord,
   SceneObjectRecord,
@@ -32,7 +34,9 @@ export function createInitialHistoryState(
   initialObjects: SceneObjectRecord[],
   initialSky: SkySettings,
   initialFolders: SceneFolderRecord[] = [],
-  initialGroups: SceneGroupRecord[] = []
+  initialGroups: SceneGroupRecord[] = [],
+  initialAnimations: AnimationClipRecord[] = [],
+  initialActiveAnimationId: string | null = null
 ): SceneHistoryState {
   return {
     entries: [
@@ -43,6 +47,8 @@ export function createInitialHistoryState(
         objects: cloneSceneObjects(initialObjects),
         folders: cloneSceneFolders(initialFolders),
         groups: cloneSceneGroups(initialGroups),
+        animations: cloneAnimationClips(initialAnimations),
+        activeAnimationId: initialActiveAnimationId,
         sky: cloneSkySettings(initialSky),
         targetId: null,
         timestamp: Date.now(),
@@ -60,6 +66,8 @@ export function pushHistoryStep(
     objects: SceneObjectRecord[];
     folders?: SceneFolderRecord[];
     groups?: SceneGroupRecord[];
+    animations?: AnimationClipRecord[];
+    activeAnimationId?: string | null;
     sky: SkySettings;
     targetId: string | null;
   }
@@ -73,6 +81,11 @@ export function pushHistoryStep(
     objects: cloneSceneObjects(params.objects),
     folders: cloneSceneFolders(params.folders ?? current?.folders ?? []),
     groups: cloneSceneGroups(params.groups ?? current?.groups ?? []),
+    animations: cloneAnimationClips(params.animations ?? current?.animations ?? []),
+    activeAnimationId:
+      params.activeAnimationId !== undefined
+        ? params.activeAnimationId
+        : (current?.activeAnimationId ?? null),
     sky: cloneSkySettings(params.sky),
     targetId: params.targetId,
     timestamp: Date.now(),

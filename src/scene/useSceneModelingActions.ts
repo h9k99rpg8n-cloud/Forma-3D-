@@ -1,13 +1,11 @@
 import {RefObject, useCallback, useEffect, useState} from 'react';
 import {EditableMeshData, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
-import {isDelkaKind} from './delkaCatalog';
 import {HistoryActionType} from './historyCommands';
-import {isLightKind} from './lightCatalog';
 import {subdivideEditableMesh, SubdivideLevel, SubdivideMode} from './meshSubdivide';
+import {isEditablePrimitiveKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
 import {applySubTransformMeshUpdate} from './sceneObjectUpdates';
-import {isTextKind} from './textCatalog';
 import {CutModeSession, useCutPlaneActions} from './useCutPlaneActions';
 import {BevelSession, useEdgeBevelActions} from './useEdgeBevelActions';
 import {ExtrudeSession, useExtrudeMergeActions, VertexMergeSession} from './useExtrudeMergeActions';
@@ -75,7 +73,7 @@ export function useSceneModelingActions(params: {
   });
 
   const getEditableMesh = useCallback((obj: SceneObjectRecord): EditableMeshData | null => {
-    if (isLightKind(obj.kind) || isDelkaKind(obj.kind) || isTextKind(obj.kind)) return null;
+    if (!isEditablePrimitiveKind(obj.kind)) return null;
     return obj.meshData
       ? cloneEditableMeshData(obj.meshData)
       : createDefaultEditableMesh(obj.kind, obj.segments);

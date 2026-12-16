@@ -5,6 +5,7 @@ import {HistoryActionType} from './historyCommands';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {getMaterialPreset} from './materialPresets';
+import {isCameraKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
 import {DEFAULT_OBJECT_COLOR, normalizeHexColor} from './transformMath';
 
@@ -39,7 +40,7 @@ export function useSceneTextureActions({
   const setObjectMaterialPreset = useCallback(
     (objectId: string, presetId: MaterialPresetId | undefined) => {
       const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind)) return;
+      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind) || isCameraKind(target.kind)) return;
       if (target.materialPreset === presetId) return;
 
       const currentColor = normalizeHexColor(target.color);
@@ -80,7 +81,7 @@ export function useSceneTextureActions({
   const importObjectTexture = useCallback(
     async (objectId: string, file: File) => {
       const target = objectsRef.current.find((item) => item.id === objectId);
-      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind)) return;
+      if (!target || isLightKind(target.kind) || isDelkaKind(target.kind) || isCameraKind(target.kind)) return;
 
       setTextureBusy(true);
       setTextureError(null);

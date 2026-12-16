@@ -42,6 +42,7 @@ export function SceneBottomHud(props: {
   canRedo: boolean;
   historyStepsCount: number;
   skyPreset: SkyPresetKind;
+  cameraPreviewActive: boolean;
   extrudeSession: ExtrudeSession | null;
   mergeSession: VertexMergeSession | null;
   bevelSession: BevelSession | null;
@@ -55,6 +56,8 @@ export function SceneBottomHud(props: {
   onOpenAdd: () => void;
   onOpenMedios: () => void;
   onAddText3d: () => void;
+  onAddCamera: () => void;
+  onToggleCameraPreview: () => void;
   onEnterMultiSelect: () => void;
   onCreateGroupFromMulti: () => void;
   onCreateModelFromMulti: () => void;
@@ -122,7 +125,7 @@ export function SceneBottomHud(props: {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount, openedGroup, activePanel, activeTool, subMode,
     materialDockOpen, segmentsStripOpen, subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
-    skyPreset, extrudeSession, mergeSession, bevelSession, cutSession, mirror, separateSelectSession, modelingNotice,
+    skyPreset, cameraPreviewActive, extrudeSession, mergeSession, bevelSession, cutSession, mirror, separateSelectSession, modelingNotice,
   } = props;
 
   const transformTarget: TransformStripTarget | null = selectedObject ?? selectedGroup;
@@ -253,8 +256,10 @@ export function SceneBottomHud(props: {
             activePanel={activePanel} activeTool={activeTool} subMode={subMode} subTarget={subTarget}
             materialDockOpen={materialDockOpen} segmentsStripOpen={segmentsStripOpen}
             extrudeActive={Boolean(extrudeSession)}
-            mergeActive={Boolean(mergeSession)} bevelActive={Boolean(bevelSession)} cutSession={cutSession} mirror={mirror} skyPreset={skyPreset}
+            mergeActive={Boolean(mergeSession)} bevelActive={Boolean(bevelSession)} cutSession={cutSession} mirror={mirror}
+            skyPreset={skyPreset} cameraPreviewActive={cameraPreviewActive}
             onOpenAdd={props.onOpenAdd} onOpenMedios={props.onOpenMedios} onAddText3d={props.onAddText3d}
+            onAddCamera={props.onAddCamera} onToggleCameraPreview={props.onToggleCameraPreview}
             onEnterMultiSelect={props.onEnterMultiSelect} onCreateGroupFromMulti={props.onCreateGroupFromMulti}
             onCreateModelFromMulti={props.onCreateModelFromMulti}
             onJoinMulti={props.onJoinMulti} onUnifyMulti={props.onUnifyMulti} onSeparateMulti={props.onSeparateMulti}

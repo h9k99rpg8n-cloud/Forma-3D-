@@ -11,6 +11,7 @@ import {ContextualPanelId} from './BottomContextualBar';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {isSegmentablePrimitiveKind} from './primitiveSegments';
+import {isCameraKind, isNonMeshSceneKind, isRadiusScalableKind} from './sceneCameraCatalog';
 import {isTextKind} from './textCatalog';
 
 const SELECTION_SCOPED_PANELS = new Set<ContextualPanelId>([
@@ -27,6 +28,7 @@ export function useSceneEditorUi(params: {
   separateSelectObjectId?: string | null;
   addPrimitive: (kind: PrimitiveKind) => void;
   addLight: (kind: LightKind) => void;
+  addCamera: () => void;
   addText3d: () => void;
   deselectObject: () => void;
   clearSubUi: () => void;
@@ -35,7 +37,7 @@ export function useSceneEditorUi(params: {
 }) {
   const {
     selectedObject, selectedGroup, selectedLocked, multiSelectMode, separateSelectObjectId = null,
-    addPrimitive, addLight, addText3d, deselectObject, clearSubUi,
+    addPrimitive, addLight, addCamera, addText3d, deselectObject, clearSubUi,
     clearModelingSessions, clearSeparateSession,
   } = params;
 
@@ -95,21 +97,18 @@ export function useSceneEditorUi(params: {
     }
 
     if (prevId !== selectedId) {
-      const nextIsLight = Boolean(selectedObject && isLightKind(selectedObject.kind));
+      const nextStartsInMove = Boolean(selectedObject && isRadiusScalableKind(selectedObject.kind));
       setSubMode('object');
       setMaterialDockOpen(false);
       setNumericStripOpen(false);
       setSegmentsStripOpen(false);
-      if (nextIsLight) setActiveTool('move');
+      if (nextStartsInMove) setActiveTool('move');
       clearSubUi();
       clearModelingSessions?.();
       setActivePanelState((prev) => (SELECTION_SCOPED_PANELS.has(prev) ? null : prev));
     } else if (
       selectedGroup ||
-      (selectedObject &&
-        (isLightKind(selectedObject.kind) ||
-          isDelkaKind(selectedObject.kind) ||
-          isTextKind(selectedObject.kind)))
+      (selectedObject && isNonMeshSceneKind(selectedObject.kind))
     ) {
       if (subMode !== 'object') {
         setSubMode('object');
@@ -165,7 +164,7 @@ export function useSceneEditorUi(params: {
   );
 
   const handleEnterMaterialMode = useCallback(() => {
-    if (!selectedObject || selectedLocked || isDelkaKind(selectedObject.kind)) return;
+    if (!selectedObject || selectedLocked || isDelkaKind(selectedObject.kind) || isCameraKind(selectedObject.kind)) return;
     setSegmentsStripOpen(false);
     if (isLightKind(selectedObject.kind)) {
       setActivePanelState((prev) => (prev === 'material' ? null : 'material'));
@@ -238,30 +237,21 @@ export function useSceneEditorUi(params: {
     [addPrimitive, clearToolStrips]
   );
 
-  const handleSelectLight = useCallback(
-    (kind: LightKind) => {
-      addLight(kind);
-      setActivePanelState(null);
-      setMaterialDockOpen(false);
-      setActiveTool('move');
-      setSubMode('object');
-      setNumericStripOpen(false);
-      setSegmentsStripOpen(false);
-      clearSubUi();
-      clearModelingSessions?.();
-    },
-    [addLight, clearModelingSessions, clearSubUi]
-  );
+  const enterMoveAfterAdd = useCallback(() => {
+    setActivePanelState(null);
+    setMaterialDockOpen(false);
+    setActiveTool('move');
+    setSubMode('object');
+    setNumericStripOpen(false);
+    setSegmentsStripOpen(false);
+    clearSubUi();
+    clearModelingSessions?.();
+  }, [clearModelingSessions, clearSubUi]);
 
-  const handleAddText3d = useCallback(() => {
-    addText3d();
-    clearToolStrips();
-  }, [addText3d, clearToolStrips]);
-
-  const handleDeselect = useCallback(() => {
-    clearToolStrips();
-    deselectObject();
-  }, [clearToolStrips, deselectObject]);
+  const handleSelectLight = useCallback((kind: LightKind) => { addLight(kind); enterMoveAfterAdd(); }, [addLight, enterMoveAfterAdd]);
+  const handleAddCamera = useCallback(() => { addCamera(); enterMoveAfterAdd(); }, [addCamera, enterMoveAfterAdd]);
+  const handleAddText3d = useCallback(() => { addText3d(); clearToolStrips(); }, [addText3d, clearToolStrips]);
+  const handleDeselect = useCallback(() => { clearToolStrips(); deselectObject(); }, [clearToolStrips, deselectObject]);
 
   const togglePanel = useCallback(
     (panel: Exclude<ContextualPanelId, null>) => {
@@ -274,9 +264,9 @@ export function useSceneEditorUi(params: {
   return {
     activePanel, setActivePanel, exiting, setExiting,
     activeTool, subMode, materialDockOpen, numericStripOpen, segmentsStripOpen,
-    setSegmentsStripOpen, toggleSegmentsStrip,
+    setSegmentsStripOpen, toggleSegmentsStrip, clearToolStrips,
     handleResetSessionUi, handleSelectSubMode, handleEnterMaterialMode, handleExitMaterialMode,
     handleSelectTransformGroup, resetTool, handleSelectPrimitive, handleSelectLight,
-    handleAddText3d, handleDeselect, togglePanel,
+    handleAddCamera, handleAddText3d, handleDeselect, togglePanel,
   };
 }

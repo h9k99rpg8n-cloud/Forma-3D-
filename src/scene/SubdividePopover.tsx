@@ -2,15 +2,13 @@ import {ArrowLeft, Grid2x2Plus, X} from 'lucide-react';
 import {CSSProperties, useEffect, useState} from 'react';
 import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {SceneObjectRecord} from '../types/forma';
-import {isDelkaKind} from './delkaCatalog';
-import {isLightKind} from './lightCatalog';
 import {SubdivideLevel, SubdivideMode} from './meshSubdivide';
+import {isNonMeshSceneKind} from './sceneCameraCatalog';
 import {
   getCachedSubdividePreviewUrls,
   renderSubdivideCubitoPreviews,
   SubdividePreviewKey,
 } from './subdividePreviewRenderer';
-import {isTextKind} from './textCatalog';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 interface SubdividePopoverProps {
@@ -43,11 +41,7 @@ export function SubdividePopover({
   );
 
   const isOpen = Boolean(
-    open &&
-      selectedObject &&
-      !isLightKind(selectedObject.kind) &&
-      !isDelkaKind(selectedObject.kind) &&
-      !isTextKind(selectedObject.kind)
+    open && selectedObject && !isNonMeshSceneKind(selectedObject.kind)
   );
   const {mounted, closing, latestData: activeObj} = useAnimatedPresence(isOpen, selectedObject, 150);
 

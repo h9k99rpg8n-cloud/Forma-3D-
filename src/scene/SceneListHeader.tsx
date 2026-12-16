@@ -5,6 +5,7 @@ interface SceneListHeaderProps {
   objectCount: number;
   meshCount: number;
   lightCount: number;
+  cameraCount?: number;
   textCount: number;
   delkaCount: number;
   groupCount: number;
@@ -19,6 +20,7 @@ export function SceneListHeader({
   objectCount,
   meshCount,
   lightCount,
+  cameraCount = 0,
   textCount,
   delkaCount,
   groupCount,
@@ -46,6 +48,7 @@ export function SceneListHeader({
             </h2>
             <p className="text-xs font-mono-tabular text-[#9CA3AF] truncate">
               {objectCount} {objectCount === 1 ? 'objeto' : 'objetos'} · {meshCount} mallas · {lightCount} luces
+              {cameraCount > 0 ? ` · ${cameraCount} ${cameraCount === 1 ? 'cámara' : 'cámaras'}` : ''}
               {textCount > 0 ? ` · ${textCount} ${textCount === 1 ? 'texto' : 'textos'}` : ''}
               {delkaCount > 0 ? ` · ${delkaCount} ${delkaCount === 1 ? 'Delka' : 'Delkas'}` : ''}
               {groupCount > 0 ? ` · ${groupCount} grupos` : ''}
