@@ -3,9 +3,9 @@ import {EditableMeshData, SceneObjectRecord, SubElementTarget} from '../types/fo
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
 import {HistoryActionType} from './historyCommands';
 import {bevelMeshEdge} from './meshBevel';
+import {resolveActiveMirrorPlanes} from './mirrorCatalog';
 import {
-  buildMirroredEditableMesh,
-  detectEditedPlaneSide,
+  buildMultiPlaneMirroredMesh,
   findClosestEdgeByMidpoint,
 } from './mirrorGeometry';
 import {isEditablePrimitiveKind} from './sceneCameraCatalog';
@@ -54,9 +54,9 @@ export function useEdgeBevelActions(params: {
       const res = bevelMeshEdge(baseMesh, edge, amount, segments);
       if (!res.ok) return res;
       const obj = objectsRef.current.find((item) => item.id === objectId);
-      if (obj?.mirrorEnabled && obj.mirrorPlane) {
-        const side = detectEditedPlaneSide(baseMesh, edge, obj.mirrorPlane);
-        const mirroredMesh = buildMirroredEditableMesh(res.meshData, obj.mirrorPlane, side);
+      const planes = obj ? resolveActiveMirrorPlanes(obj) : [];
+      if (planes.length > 0) {
+        const mirroredMesh = buildMultiPlaneMirroredMesh(res.meshData, planes, edge);
         const ax = res.meshData.vertices[res.previewEdge[0] * 3] ?? 0;
         const ay = res.meshData.vertices[res.previewEdge[0] * 3 + 1] ?? 0;
         const az = res.meshData.vertices[res.previewEdge[0] * 3 + 2] ?? 0;

@@ -6,7 +6,8 @@ import {
   DEFAULT_MIRROR_SHOW_PLANE_TINT,
   sanitizeMirrorVisualStyle,
 } from '../scene/mirrorCatalog';
-import {EditorSettings, ScaleAccessibilityMode} from '../types/forma';
+import {DEFAULT_EDITOR_SHORTCUTS, sanitizeShortcuts} from '../scene/shortcutsCatalog';
+import {EditorSettings, ScaleAccessibilityMode, SelectionOutlineThickness} from '../types/forma';
 
 const SETTINGS_DB_NAME = 'forma3d_editor_settings_db';
 const SETTINGS_STORE = 'settings';
@@ -16,6 +17,9 @@ const FALLBACK_STORAGE_KEY = 'forma3d_editor_settings_fallback_v1';
 export const DEFAULT_CUT_PLANE_COLOR = '#EF4444';
 export const DEFAULT_CUT_PLANE_OPACITY = 0.34;
 export const DEFAULT_SCENE_PANEL_SIZE = 56;
+export const DEFAULT_SELECTION_OUTLINE_COLOR = '#FB923C';
+export const DEFAULT_SELECTION_OUTLINE_THICKNESS: SelectionOutlineThickness = 'thin';
+export const DEFAULT_GIZMO_SIZE = 0.95;
 export {
   DEFAULT_MIRROR_LINE_COLOR,
   DEFAULT_MIRROR_LINE_OPACITY,
@@ -37,6 +41,13 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   mirrorShowPlaneTint: DEFAULT_MIRROR_SHOW_PLANE_TINT,
   scenePanelSize: DEFAULT_SCENE_PANEL_SIZE,
   showCameraPip: false,
+  showSelectionOutline: true,
+  selectionOutlineColor: DEFAULT_SELECTION_OUTLINE_COLOR,
+  selectionOutlineThickness: DEFAULT_SELECTION_OUTLINE_THICKNESS,
+  showGizmos: true,
+  showNavGizmo: true,
+  gizmoSize: DEFAULT_GIZMO_SIZE,
+  shortcuts: DEFAULT_EDITOR_SHORTCUTS.map((r) => ({...r})),
 };
 
 export function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined): EditorSettings {
@@ -68,6 +79,24 @@ export function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined
       ? Math.round(rawPanel)
       : DEFAULT_SCENE_PANEL_SIZE;
   const showCameraPip = typeof raw?.showCameraPip === 'boolean' ? raw.showCameraPip : false;
+  const showSelectionOutline =
+    typeof raw?.showSelectionOutline === 'boolean' ? raw.showSelectionOutline : true;
+  const selectionOutlineColor =
+    typeof raw?.selectionOutlineColor === 'string' &&
+    /^#[0-9a-fA-F]{6}$/.test(raw.selectionOutlineColor)
+      ? raw.selectionOutlineColor.toUpperCase()
+      : DEFAULT_SELECTION_OUTLINE_COLOR;
+  const selectionOutlineThickness: SelectionOutlineThickness =
+    raw?.selectionOutlineThickness === 'thick' ? 'thick' : 'thin';
+  const showGizmos = typeof raw?.showGizmos === 'boolean' ? raw.showGizmos : true;
+  const showNavGizmo = typeof raw?.showNavGizmo === 'boolean' ? raw.showNavGizmo : true;
+  const rawGizmoSize =
+    raw?.gizmoSize === undefined || raw?.gizmoSize === null ? NaN : Number(raw.gizmoSize);
+  const gizmoSize = Number.isFinite(rawGizmoSize)
+    ? Math.min(1.65, Math.max(0.55, Math.round(rawGizmoSize * 100) / 100))
+    : DEFAULT_GIZMO_SIZE;
+  const shortcuts = sanitizeShortcuts(raw?.shortcuts);
+
   return {
     showGrid,
     cameraSensitivity,
@@ -81,6 +110,13 @@ export function sanitizeSettings(raw: Partial<EditorSettings> | null | undefined
     mirrorShowPlaneTint: mirrorStyle.showPlaneTint,
     scenePanelSize,
     showCameraPip,
+    showSelectionOutline,
+    selectionOutlineColor,
+    selectionOutlineThickness,
+    showGizmos,
+    showNavGizmo,
+    gizmoSize,
+    shortcuts,
   };
 }
 

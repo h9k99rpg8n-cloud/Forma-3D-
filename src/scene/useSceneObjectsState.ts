@@ -287,7 +287,7 @@ export function useSceneObjectsState(params: {
     canUndo: history.canUndo, canRedo: history.canRedo,
     historyEntries: history.historyEntries, historyCursor: history.historyCursor, historyNotice: history.historyNotice,
     addPrimitive, ...lightActions, ...cameraActions, ...textActions, ...transformOps, ...segmentsActions,
-    undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, recordStep: history.recordStep, flushSave,
+    commitObjects, undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, recordStep: history.recordStep, flushSave,
     ...delkaActions, ...textureActions, ...surfacePropsActions, ...skyState, ...subState,
     ...modeling, ...combine,
     modelingNotice: combine.combineNotice ?? modeling.modelingNotice,

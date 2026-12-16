@@ -1,4 +1,4 @@
-import {Boxes, Layers, Plus} from 'lucide-react';
+import {Bone, Boxes, Layers, Plus} from 'lucide-react';
 import {PointerEvent, RefObject, useRef} from 'react';
 import {PrimitiveIcon} from '../scene/PrimitiveIcon';
 import {stopSceneEventBleed} from '../scene/usePopoverHost';
@@ -15,6 +15,8 @@ interface AnimationTimelinePanelProps {
   selectedObject: SceneObjectRecord | null;
   selectedGroup: SceneGroupRecord | null;
   selectedLocked: boolean;
+  boneTrackId?: string | null;
+  boneTrackLabel?: string | null;
   selectedKeyframeId: string | null;
   canUndo: boolean;
   canRedo: boolean;
@@ -40,6 +42,8 @@ export function AnimationTimelinePanel({
   selectedObject,
   selectedGroup,
   selectedLocked,
+  boneTrackId = null,
+  boneTrackLabel = null,
   selectedKeyframeId,
   canUndo,
   canRedo,
@@ -69,19 +73,22 @@ export function AnimationTimelinePanel({
   } | null>(null);
 
   const selectedTarget = selectedGroup ?? selectedObject;
+  const isBoneTrack = Boolean(boneTrackId && selectedObject && !selectedGroup);
+  const trackNodeId = isBoneTrack ? boneTrackId : (selectedTarget?.id ?? null);
+  const trackNodeName = isBoneTrack ? (boneTrackLabel ?? selectedTarget?.name ?? 'Hueso') : (selectedTarget?.name ?? 'Sin objeto');
   const targetVisible = selectedObject
     ? selectedObject.visible !== false
     : selectedGroup
       ? selectedGroup.visible !== false
       : false;
-  const canKeyframe = Boolean(selectedTarget && targetVisible && !selectedLocked);
+  const canKeyframe = Boolean(selectedTarget && trackNodeId && targetVisible && !selectedLocked);
   const duration = clampAnimationDuration(activeAnimation?.duration ?? DEFAULT_ANIMATION_DURATION);
   const pxPerSec = DEFAULT_TIMELINE_PX_PER_SEC;
   const clipWidthPx = duration * pxPerSec;
   const canvasWidthPx = Math.max(260, Math.ceil(clipWidthPx + 28));
 
   const trackKeyframes: AnimationKeyframe[] =
-    selectedTarget && activeAnimation ? (activeAnimation.tracks[selectedTarget.id] ?? []) : [];
+    trackNodeId && activeAnimation ? (activeAnimation.tracks[trackNodeId] ?? []) : [];
 
   const activeSelectedKeyframe =
     (selectedKeyframeId ? trackKeyframes.find((k) => k.id === selectedKeyframeId) : undefined) ??
@@ -134,14 +141,14 @@ export function AnimationTimelinePanel({
 
   const handleKfPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     const drag = kfDragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId || !selectedTarget) return;
+    if (!drag || drag.pointerId !== e.pointerId || !trackNodeId) return;
     stopSceneEventBleed(e);
     const dx = e.clientX - drag.startX;
     if (!drag.moved && Math.abs(dx) < 5) return;
     drag.moved = true;
     const nextT = Math.max(0, Math.min(duration, drag.origTime + dx / pxPerSec));
     drag.lastTime = nextT;
-    onPreviewMoveKeyframe(selectedTarget.id, drag.keyframeId, nextT);
+    onPreviewMoveKeyframe(trackNodeId, drag.keyframeId, nextT);
   };
 
   const handleKfPointerUp = (kf: AnimationKeyframe, e: PointerEvent<HTMLButtonElement>) => {
@@ -153,8 +160,8 @@ export function AnimationTimelinePanel({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     kfDragRef.current = null;
-    if (drag.moved && selectedTarget) {
-      onCommitMoveKeyframe(selectedTarget.id, selectedTarget.name, drag.keyframeId, drag.lastTime);
+    if (drag.moved && trackNodeId) {
+      onCommitMoveKeyframe(trackNodeId, trackNodeName, drag.keyframeId, drag.lastTime);
     } else {
       onSelectKeyframe(kf);
     }
@@ -180,14 +187,14 @@ export function AnimationTimelinePanel({
         canRedo={canRedo}
         isPlaying={isPlaying}
         canKeyframe={canKeyframe}
-        hasSelectedKeyframe={Boolean(activeSelectedKeyframe && selectedTarget)}
+        hasSelectedKeyframe={Boolean(activeSelectedKeyframe && trackNodeId)}
         onUndo={onUndo}
         onRedo={onRedo}
         onTogglePlayback={onTogglePlayback}
         onAddKeyframe={onAddKeyframe}
         onDeleteSelectedKeyframe={() => {
-          if (activeSelectedKeyframe && selectedTarget) {
-            onDeleteKeyframe(selectedTarget.id, selectedTarget.name, activeSelectedKeyframe.id);
+          if (activeSelectedKeyframe && trackNodeId) {
+            onDeleteKeyframe(trackNodeId, trackNodeName, activeSelectedKeyframe.id);
           }
         }}
       />
@@ -195,7 +202,7 @@ export function AnimationTimelinePanel({
       {/* Synchronized Timeline Ruler & Track Area */}
       <div className="relative overflow-x-auto no-scrollbar">
         <div className="flex min-w-full w-max items-stretch">
-          {/* Sticky Left Column: Time readout + Selected object row */}
+          {/* Sticky Left Column: Time readout + Selected object/bone row */}
           <div className="sticky left-0 z-20 w-[124px] sm:w-[152px] shrink-0 bg-[#121620] border-r border-white/10">
             <div className="h-7 px-2.5 flex items-center border-b border-white/10 bg-[#0F131C]">
               <span
@@ -207,7 +214,9 @@ export function AnimationTimelinePanel({
             </div>
 
             <div className="h-[52px] px-2.5 flex items-center gap-2">
-              {selectedGroup ? (
+              {isBoneTrack ? (
+                <Bone className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+              ) : selectedGroup ? (
                 <Boxes className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
               ) : selectedObject ? (
                 <PrimitiveIcon
@@ -218,7 +227,7 @@ export function AnimationTimelinePanel({
                 <Layers className="w-4 h-4 text-[#6B7280] shrink-0" aria-hidden="true" />
               )}
               <span className="text-xs sm:text-sm font-medium text-[#F3F4F6] truncate">
-                {selectedTarget ? selectedTarget.name : 'Sin objeto'}
+                {selectedTarget ? trackNodeName : 'Sin objeto'}
               </span>
             </div>
           </div>

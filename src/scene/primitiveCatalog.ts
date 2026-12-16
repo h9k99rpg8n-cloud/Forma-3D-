@@ -10,6 +10,7 @@ export const PRIMITIVE_CATALOG: PrimitiveDefinition[] = [
   {kind: 'cube', label: 'Cubo', blenderBaseName: 'Cubo'},
   {kind: 'uv_sphere', label: 'Esfera UV', blenderBaseName: 'Esfera'},
   {kind: 'cylinder', label: 'Cilindro', blenderBaseName: 'Cilindro'},
+  {kind: 'prism', label: 'Prisma', blenderBaseName: 'Prisma'},
   {kind: 'capsule', label: 'Cápsula', blenderBaseName: 'Cápsula'},
   {kind: 'cone', label: 'Cono', blenderBaseName: 'Cono'},
   {kind: 'torus', label: 'Toroide', blenderBaseName: 'Toroide'},
@@ -51,6 +52,8 @@ export function getDefaultSpawnPosition(kind: PrimitiveKind): [number, number, n
       return [0, 0.75, 0];
     case 'cylinder':
       return [0, 0.8, 0];
+    case 'prism':
+      return [0, 0.75, 0];
     case 'capsule':
       return [0, 0.85, 0];
     case 'cone':

@@ -1,3 +1,4 @@
+import {cloneObjectBones} from '../bones/boneTypes';
 import {
   AnimationClipRecord,
   SceneFolderRecord,
@@ -6,7 +7,7 @@ import {
   SkySettings,
 } from '../types/forma';
 import {cloneEditableMeshData} from './editableMeshData';
-import {cloneMirrorPlane} from './mirrorCatalog';
+import {cloneMirrorPlane, normalizeMirrorAxes, normalizeMirrorPivot} from './mirrorCatalog';
 import {ObjectTransformPayload} from './transformController';
 import {normalizeHexColor} from './transformMath';
 
@@ -56,7 +57,11 @@ export type HistoryActionType =
   | 'anim_clip'
   | 'anim_keyframe'
   | 'anim_move_kf'
-  | 'anim_delete_kf';
+  | 'anim_delete_kf'
+  | 'bone_add'
+  | 'bone_transform'
+  | 'bone_edit'
+  | 'bone_delete';
 
 export interface HistoryEntry {
   id: string;
@@ -89,7 +94,10 @@ export function cloneSceneObjects(objects: SceneObjectRecord[]): SceneObjectReco
     locked: Boolean(item.locked),
     meshData: item.meshData ? cloneEditableMeshData(item.meshData) : undefined,
     mirrorEnabled: item.mirrorEnabled ? true : undefined,
+    mirrorAxes: item.mirrorEnabled ? normalizeMirrorAxes(item.mirrorAxes) : undefined,
+    mirrorPivot: item.mirrorEnabled ? normalizeMirrorPivot(item.mirrorPivot) : undefined,
     mirrorPlane: cloneMirrorPlane(item.mirrorPlane),
+    bones: cloneObjectBones(item.bones),
   }));
 }
 
@@ -187,5 +195,9 @@ export function buildHistoryLabel(
     case 'anim_keyframe': return `Keyframe en ${objectName}`;
     case 'anim_move_kf': return `Mover keyframe de ${objectName}`;
     case 'anim_delete_kf': return `Eliminar keyframe de ${objectName}`;
+    case 'bone_add': return `Agregar hueso en ${objectName}`;
+    case 'bone_transform': return `Mover/rotar hueso en ${objectName}`;
+    case 'bone_edit': return `Ajustar huesos en ${objectName}`;
+    case 'bone_delete': return `Eliminar hueso en ${objectName}`;
   }
 }

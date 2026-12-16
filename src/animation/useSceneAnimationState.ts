@@ -1,4 +1,5 @@
 import {MutableRefObject, RefObject, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {makeBoneTrackId} from '../bones/boneTypes';
 import {
   AnimationClipRecord,
   EditorMode,
@@ -25,6 +26,15 @@ export function buildAnimationBasePoseMap(
       rotation: obj.rotation ? [...obj.rotation] : [0, 0, 0],
       scale: obj.scale ? [...obj.scale] : [1, 1, 1],
     };
+    if (obj.bones && obj.bones.length > 0) {
+      for (const bone of obj.bones) {
+        map[makeBoneTrackId(obj.id, bone.id)] = {
+          position: [...bone.position],
+          rotation: [...bone.rotation],
+          scale: [1, 1, 1],
+        };
+      }
+    }
   }
   for (const grp of groups) {
     map[grp.id] = {

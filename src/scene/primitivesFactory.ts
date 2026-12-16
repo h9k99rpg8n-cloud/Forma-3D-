@@ -1,9 +1,8 @@
 import type * as THREE from 'three';
-import {loadObjectTextureBlob} from '../storage/textureAssetStore';
 import {MaterialPresetId, PrimitiveKind, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
 import {EditableMeshTopology, syncGeometryPositions} from './editableMeshGeometry';
-import {isMaterialPresetId} from './materialPresets';
+import {getMaterialPreset, isMaterialPresetId} from './materialPresets';
 import {
   clearProceduralPixelCache,
   createProceduralTexturesForPreset,
@@ -12,13 +11,14 @@ import {
 import {
   applyPresetToMeshMaterial,
   applySurfacePropsToMeshMaterial,
-  loadDownscaledTextureSource,
   MeshSurfacePropsPatch,
 } from './primitiveMaterialHelpers';
 import {attachEditableGeometryToMesh, attachTextGeometryToMesh} from './primitiveTextAttach';
-import {cloneMirrorPlane} from './mirrorCatalog';
+import {applyMeshTextureAsset, disposeMaterialTextureMap} from './primitiveTextureLoader';
+import {syncMeshMirrorUserData} from './mirrorCatalog';
 import {refreshMeshMirrorSymmetry} from './mirrorGeometry';
 import {isTextKind} from './textCatalog';
+import {createToonGradientMap} from './threeMaterialFactory';
 import {normalizeHexColor} from './transformMath';
 
 export interface PrimitiveMeshPool {
@@ -46,11 +46,19 @@ export function createPrimitiveMeshPool(
     flatShading: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
 
-  const activeMaterials = new Set<THREE.MeshPhysicalMaterial>();
+  const activeMaterials = new Set<THREE.Material>();
   const activeGeometries = new Set<THREE.BufferGeometry>();
   const activeTextures = new Set<THREE.Texture>();
   const presetTexturesCache = new Map<MaterialPresetId, ProceduralMaterialTextures>();
+  let toonGradientMap: THREE.DataTexture | null = null;
   let poolDisposed = false;
+
+  const getToonGradientMap = (): THREE.DataTexture => {
+    if (!toonGradientMap) {
+      toonGradientMap = createToonGradientMap(three);
+    }
+    return toonGradientMap;
+  };
 
   const getPresetTextures = (id: MaterialPresetId): ProceduralMaterialTextures => {
     let cached = presetTexturesCache.get(id);
@@ -66,7 +74,9 @@ export function createPrimitiveMeshPool(
     const used = new Set<MaterialPresetId>();
     activeMaterials.forEach((mat) => {
       const id = mat.userData?.materialPreset as MaterialPresetId | undefined;
-      if (id && isMaterialPresetId(id)) used.add(id);
+      if (id && isMaterialPresetId(id) && getMaterialPreset(id)?.hasProceduralTextures) {
+        used.add(id);
+      }
     });
     for (const [id, pack] of presetTexturesCache.entries()) {
       if (!used.has(id)) {
@@ -76,119 +86,72 @@ export function createPrimitiveMeshPool(
     }
   };
 
-  const disposeMaterialTexture = (mat: THREE.MeshPhysicalMaterial | undefined) => {
-    if (!mat || !mat.map) return;
-    const prev = mat.map;
-    mat.map = null;
-    mat.needsUpdate = true;
-    if (activeTextures.has(prev)) {
-      activeTextures.delete(prev);
-      prev.dispose();
-    }
-  };
-
   const setMeshColor = (mesh: THREE.Mesh, colorHex: string | undefined) => {
-    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
-    if (!mat) return;
     const normalized = normalizeHexColor(colorHex);
-    mat.color.set(normalized);
+    mesh.userData.colorHex = normalized;
+    const mat = mesh.material as THREE.Material | undefined;
+    if (!mat) return;
+    if ('color' in mat && (mat as THREE.MeshBasicMaterial).color) {
+      (mat as THREE.MeshBasicMaterial).color.set(normalized);
+    }
     applySurfacePropsToMeshMaterial({mesh, mat, baseColorHex: normalized});
   };
 
   const setMeshSurfaceProps = (mesh: THREE.Mesh, patch: MeshSurfacePropsPatch) => {
-    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
+    const mat = mesh.material as THREE.Material | undefined;
     if (!mat || poolDisposed) return;
     applySurfacePropsToMeshMaterial({mesh, mat, patch});
     onRequestRender?.();
   };
 
   const setMeshMaterialPreset = (mesh: THREE.Mesh, presetId: MaterialPresetId | undefined) => {
-    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
+    const mat = mesh.material as THREE.Material | undefined;
     if (!mat || poolDisposed) return;
-    applyPresetToMeshMaterial({mesh, mat, presetId, activeTextures, getPresetTextures});
+    applyPresetToMeshMaterial({
+      three,
+      mesh,
+      mat,
+      presetId,
+      activeMaterials,
+      activeTextures,
+      getPresetTextures,
+      getToonGradientMap,
+    });
     pruneUnusedPresets();
     onRequestRender?.();
   };
 
-  const restorePresetAlbedoIfNeeded = (mesh: THREE.Mesh, mat: THREE.MeshPhysicalMaterial) => {
-    const activePreset = mesh.userData.materialPreset as MaterialPresetId | undefined;
-    if (activePreset && isMaterialPresetId(activePreset)) {
-      mat.map = getPresetTextures(activePreset).map;
-      mat.needsUpdate = true;
-    }
-  };
-
-  const setMeshTexture = async (mesh: THREE.Mesh, textureAssetId: string | undefined): Promise<void> => {
-    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
-    if (!mat || poolDisposed) return;
-
-    const cleanId = textureAssetId?.trim() || undefined;
-    const nextToken = (Number(mesh.userData.texLoadToken) || 0) + 1;
-    mesh.userData.texLoadToken = nextToken;
-    mesh.userData.textureAssetId = cleanId;
-
-    if (!cleanId) {
-      mesh.userData.loadedTextureAssetId = undefined;
-      disposeMaterialTexture(mat);
-      restorePresetAlbedoIfNeeded(mesh, mat);
-      onRequestRender?.();
-      return;
-    }
-
-    if (mesh.userData.loadedTextureAssetId === cleanId && mat.map) return;
-
-    const loaded = await loadObjectTextureBlob(cleanId);
-    if (poolDisposed || mesh.userData.texLoadToken !== nextToken) return;
-    if (!loaded) {
-      mesh.userData.loadedTextureAssetId = undefined;
-      disposeMaterialTexture(mat);
-      restorePresetAlbedoIfNeeded(mesh, mat);
-      onRequestRender?.();
-      return;
-    }
-
-    try {
-      const source = await loadDownscaledTextureSource(loaded.blob, 1024);
-      if (poolDisposed || mesh.userData.texLoadToken !== nextToken) return;
-      const tex = new three.Texture(source);
-      tex.colorSpace = three.SRGBColorSpace;
-      tex.wrapS = three.ClampToEdgeWrapping;
-      tex.wrapT = three.ClampToEdgeWrapping;
-      tex.flipY = true;
-      tex.userData = {mimeType: loaded.mimeType};
-      tex.needsUpdate = true;
-
-      disposeMaterialTexture(mat);
-      activeTextures.add(tex);
-      mat.map = tex;
-      mat.needsUpdate = true;
-      mesh.userData.loadedTextureAssetId = cleanId;
-      onRequestRender?.();
-    } catch {
-      if (!poolDisposed && mesh.userData.texLoadToken === nextToken) {
-        mesh.userData.loadedTextureAssetId = undefined;
-      }
-    }
-  };
+  const setMeshTexture = (mesh: THREE.Mesh, textureAssetId: string | undefined): Promise<void> =>
+    applyMeshTextureAsset({
+      three,
+      mesh,
+      textureAssetId,
+      activeTextures,
+      getPresetTextures,
+      isPoolDisposed: () => poolDisposed,
+      onRequestRender,
+    });
 
   const createMesh = (record: SceneObjectRecord): THREE.Mesh => {
     const isText = isTextKind(record.kind);
     const baseMat = !isText && record.kind === 'plane'
       ? basePlaneMaterial
-      : !isText && record.kind === 'cube'
+      : !isText && (record.kind === 'cube' || record.kind === 'prism')
         ? baseFlatMaterial
         : baseSolidMaterial;
     const material = baseMat.clone();
-    material.color.set(normalizeHexColor(record.color));
+    const colorHex = normalizeHexColor(record.color);
+    material.color.set(colorHex);
     activeMaterials.add(material);
 
     const mesh = new three.Mesh(undefined, material);
     mesh.name = record.name;
     mesh.userData.objectId = record.id;
     mesh.userData.kind = record.kind;
+    mesh.userData.colorHex = colorHex;
     if (isText) attachTextGeometryToMesh({three, mesh, record, activeGeometries});
     else {
-      mesh.userData.mirrorPlane = record.mirrorEnabled && record.mirrorPlane ? cloneMirrorPlane(record.mirrorPlane) : undefined;
+      syncMeshMirrorUserData(mesh, record);
       attachEditableGeometryToMesh({
         three, mesh, kind: record.kind as PrimitiveKind, activeGeometries,
         meshData: record.meshData, segments: record.segments,
@@ -203,10 +166,16 @@ export function createPrimitiveMeshPool(
     if (record.scale) mesh.scale.set(record.scale[0], record.scale[1], record.scale[2]);
     if (record.materialPreset) setMeshMaterialPreset(mesh, record.materialPreset);
     applySurfacePropsToMeshMaterial({
-      mesh, mat: material, baseColorHex: record.color,
+      mesh,
+      mat: mesh.material as THREE.Material,
+      baseColorHex: record.color,
       patch: {
-        roughness: record.roughness, opacity: record.opacity,
-        emissiveIntensity: record.emissiveIntensity, emissiveColor: record.emissiveColor,
+        roughness: record.roughness,
+        metalness: record.metalness,
+        clearcoat: record.clearcoat,
+        opacity: record.opacity,
+        emissiveIntensity: record.emissiveIntensity,
+        emissiveColor: record.emissiveColor,
       },
     });
     if (record.textureAssetId) void setMeshTexture(mesh, record.textureAssetId);
@@ -256,9 +225,13 @@ export function createPrimitiveMeshPool(
 
   const disposeMesh = (mesh: THREE.Mesh) => {
     mesh.userData.texLoadToken = (Number(mesh.userData.texLoadToken) || 0) + 1;
-    const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
-    disposeMaterialTexture(mat);
-    if (mat) { mat.roughnessMap = null; mat.normalMap = null; }
+    const mat = mesh.material as THREE.Material | undefined;
+    disposeMaterialTextureMap(mat, activeTextures);
+    if (mat && 'roughnessMap' in mat) {
+      const std = mat as THREE.MeshStandardMaterial;
+      std.roughnessMap = null;
+      std.normalMap = null;
+    }
     if (mat && activeMaterials.has(mat)) { mat.dispose(); activeMaterials.delete(mat); }
     const geo = mesh.geometry;
     if (geo && activeGeometries.has(geo)) { geo.dispose(); activeGeometries.delete(geo); }
@@ -269,6 +242,8 @@ export function createPrimitiveMeshPool(
     presetTexturesCache.forEach((pack) => pack.dispose());
     presetTexturesCache.clear();
     clearProceduralPixelCache();
+    toonGradientMap?.dispose();
+    toonGradientMap = null;
     activeTextures.forEach((tex) => tex.dispose());
     activeTextures.clear();
     activeGeometries.forEach((geo) => geo.dispose());

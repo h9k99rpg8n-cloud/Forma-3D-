@@ -63,7 +63,7 @@ export function MaterialPresetsPopover({
     if (!clean) return MATERIAL_PRESETS;
     return MATERIAL_PRESETS.filter((preset) => {
       const hay = normalizeMaterialSearchText(
-        `${preset.name} ${preset.searchKeywords}`
+        `${preset.name} ${preset.threeLabel} ${preset.searchKeywords}`
       );
       return hay.includes(clean);
     });
@@ -202,6 +202,9 @@ export function MaterialPresetsPopover({
 
                     <span className="text-base font-semibold text-[#F3F4F6] whitespace-nowrap leading-tight">
                       {preset.name}
+                    </span>
+                    <span className="text-base text-[#9CA3AF] whitespace-nowrap leading-tight">
+                      {preset.threeLabel}
                     </span>
                   </button>
                 );

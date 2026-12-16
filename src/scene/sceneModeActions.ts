@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import {ObjectMirrorPlane} from '../types/forma';
+import {MirrorAxis, ObjectMirrorPlane} from '../types/forma';
 import {CutPlaneController} from './cutPlaneController';
 import {MirrorController} from './mirrorController';
 import {SelectionController} from './selectionController';
@@ -31,6 +31,7 @@ export function createSceneModeActions(params: {
       node &&
         !node.userData.isGroup &&
         !node.userData.isLight &&
+        !node.userData.isCamera &&
         !node.userData.isDelka &&
         !node.userData.isText
     );
@@ -52,6 +53,9 @@ export function createSceneModeActions(params: {
         subElementController.setEnabled(true);
         syncTransformAttachment();
       }
+    },
+    snapCutPlaneAxis(axis: MirrorAxis) {
+      if (!isDisposed()) cutPlaneController.snapToAxis(axis);
     },
     getCutPlaneLocalData(objectId: string) {
       if (isDisposed()) return null;

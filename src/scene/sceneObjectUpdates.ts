@@ -36,7 +36,10 @@ export {
 export type {LightPropsPatch};
 
 export type MaterialSurfacePatch = Partial<
-  Pick<SceneObjectRecord, 'roughness' | 'opacity' | 'emissiveIntensity' | 'emissiveColor'>
+  Pick<
+    SceneObjectRecord,
+    'roughness' | 'metalness' | 'clearcoat' | 'opacity' | 'emissiveIntensity' | 'emissiveColor'
+  >
 >;
 
 export function buildNewPrimitiveRecord(
@@ -152,6 +155,18 @@ export function sanitizeSurfacePropsPatch(patch: MaterialSurfacePatch): Material
     next.roughness =
       typeof patch.roughness === 'number'
         ? clampNumber(patch.roughness, 0, 1, 2)
+        : undefined;
+  }
+  if ('metalness' in patch) {
+    next.metalness =
+      typeof patch.metalness === 'number'
+        ? clampNumber(patch.metalness, 0, 1, 2)
+        : undefined;
+  }
+  if ('clearcoat' in patch) {
+    next.clearcoat =
+      typeof patch.clearcoat === 'number'
+        ? clampNumber(patch.clearcoat, 0, 1, 2)
         : undefined;
   }
   if ('opacity' in patch) {

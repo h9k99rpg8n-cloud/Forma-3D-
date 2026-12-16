@@ -1,7 +1,9 @@
 import {AnimationWorkspaceHud} from '../animation/AnimationWorkspaceHud';
 import {useAnimationTransformBridge} from '../animation/useAnimationTransformBridge';
 import {useSceneAnimationState} from '../animation/useSceneAnimationState';
+import {useObjectBonesState} from '../bones/useObjectBonesState';
 import {EditorSettings, SaveStatus, SceneGroupRecord, TransformToolMode} from '../types/forma';
+import {normalizeMirrorAxes} from './mirrorCatalog';
 import {ModelExportFormat, ModelExportResult} from './modelExporter';
 import {isCameraKind} from './sceneCameraCatalog';
 import {DeleteConfirmTarget} from './SceneDeleteConfirmModal';
@@ -20,6 +22,7 @@ interface SceneEditorOverlaysLayerProps {
   session: ReturnType<typeof useSceneViewportSession>;
   anim: ReturnType<typeof useSceneAnimationState>;
   animTransform: ReturnType<typeof useAnimationTransformBridge>;
+  bones: ReturnType<typeof useObjectBonesState>;
   deleteTarget: DeleteConfirmTarget | null;
   selectedGroupChildCount: number;
   openedGroup: SceneGroupRecord | null;
@@ -35,32 +38,17 @@ interface SceneEditorOverlaysLayerProps {
 }
 
 export function SceneEditorOverlaysLayer({
-  projectName,
-  saveStatus,
-  editorSettings,
-  state,
-  ui,
-  session,
-  anim,
-  animTransform,
-  deleteTarget,
-  selectedGroupChildCount,
-  openedGroup,
-  cameraPreviewActive,
-  onToggleCameraPreview,
-  onCloseDeleteModal,
-  onRequestDeleteNode,
-  onSelectTransformGroup,
-  onExportModel,
-  onChangeSettings,
-  onBackFromError,
-  onBackFromContextLost,
+  projectName, saveStatus, editorSettings, state, ui, session, anim, animTransform, bones,
+  deleteTarget, selectedGroupChildCount, openedGroup, cameraPreviewActive,
+  onToggleCameraPreview, onCloseDeleteModal, onRequestDeleteNode, onSelectTransformGroup,
+  onExportModel, onChangeSettings, onBackFromError, onBackFromContextLost,
 }: SceneEditorOverlaysLayerProps) {
   return (
     <>
       {session.ready && anim.editorMode === 'animation' && (
         <AnimationWorkspaceHud
           anim={anim}
+          bones={bones}
           selectedObject={state.selectedObject}
           selectedGroup={state.selectedGroup}
           selectedLocked={state.selectedLocked}
@@ -108,11 +96,26 @@ export function SceneEditorOverlaysLayer({
           cutSession={state.cutSession}
           mirror={{
             session: state.mirrorSession,
+            activeAxes: state.selectedObject?.mirrorEnabled ? (normalizeMirrorAxes(state.selectedObject.mirrorAxes) ?? []) : [],
             onStart: () => { ui.resetTool(); state.startMirrorPlacement(); },
+            onEnterFreePlane: () => { ui.resetTool(); state.enterFreeMirrorPlane(); },
+            onToggleAxis: (axis) => { ui.resetTool(); state.toggleMirrorAxis(axis); },
             onSetTool: state.setMirrorLineTool,
             onAccept: () => { ui.resetTool(); state.acceptMirrorPlacement(); },
             onCancel: () => { ui.resetTool(); state.cancelMirrorPlacement(); },
             onDisable: (id) => { ui.resetTool(); state.disableMirror(id); },
+          }}
+          bones={{
+            open: ui.boneDockOpen,
+            eligible: bones.canEditSelectedBones,
+            bones: bones.selectedObjectBones,
+            selectedBone: bones.selectedBone,
+            onEnter: ui.handleEnterBoneMode,
+            onExit: ui.handleExitBoneMode,
+            onSelectBone: bones.setSelectedBoneId,
+            onAddBone: (parentId) => state.selectedObject && bones.addBoneToObject(state.selectedObject.id, parentId ?? null),
+            onUpdateBoneRadius: (r) => state.selectedObject && bones.selectedBone && bones.updateBoneProps(state.selectedObject.id, bones.selectedBone.id, {radius: r}),
+            onDeleteBone: (boneId) => state.selectedObject && bones.deleteBoneFromObject(state.selectedObject.id, boneId),
           }}
           separateSelectSession={state.separateSelectSession}
           modelingNotice={state.modelingNotice}
@@ -168,6 +171,7 @@ export function SceneEditorOverlaysLayer({
           onStartCut={() => { ui.resetTool(); state.startCutMode(); }}
           onSetCutTool={state.setCutPlaneTool}
           onApplyCut={() => { ui.resetTool(); state.applyCutPlane(); }}
+          onApplyCutByAxis={(axis) => { ui.resetTool(); state.applyCutByAxis(axis); }}
           onCancelCut={() => { ui.resetTool(); state.cancelCutMode(); }}
           onOpenMaterial={ui.handleEnterMaterialMode}
           onExitMaterial={ui.handleExitMaterialMode}

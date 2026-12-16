@@ -3,7 +3,12 @@ import {PrimitiveKind, SceneObjectKind, SceneObjectRecord} from '../types/forma'
 export const MIN_PRIMITIVE_SEGMENTS = 3;
 export const MAX_PRIMITIVE_SEGMENTS = 64;
 
-export type SegmentablePrimitiveKind = 'uv_sphere' | 'cylinder' | 'cone' | 'torus';
+export type SegmentablePrimitiveKind =
+  | 'uv_sphere'
+  | 'cylinder'
+  | 'prism'
+  | 'cone'
+  | 'torus';
 
 export function isSegmentablePrimitiveKind(
   kind: SceneObjectKind
@@ -11,12 +16,18 @@ export function isSegmentablePrimitiveKind(
   return (
     kind === 'uv_sphere' ||
     kind === 'cylinder' ||
+    kind === 'prism' ||
     kind === 'cone' ||
     kind === 'torus'
   );
 }
 
+export function getSegmentsControlLabel(kind: SceneObjectKind): string {
+  return kind === 'prism' ? 'Lados' : 'Segmentos';
+}
+
 export function getDefaultPrimitiveSegments(kind: SceneObjectKind): number {
+  if (kind === 'prism') return 3;
   return kind === 'torus' ? 18 : 16;
 }
 

@@ -1,7 +1,13 @@
+import {sanitizeObjectBones} from '../bones/boneTypes';
 import {isDelkaFilterId} from '../scene/delkaCatalog';
 import {sanitizeEditableMeshData} from '../scene/editableMeshData';
 import {isMaterialPresetId} from '../scene/materialPresets';
-import {isMirrorEligibleKind, normalizeMirrorPlane} from '../scene/mirrorCatalog';
+import {
+  isMirrorEligibleKind,
+  normalizeMirrorAxes,
+  normalizeMirrorPivot,
+  normalizeMirrorPlane,
+} from '../scene/mirrorCatalog';
 import {sanitizeObjectSegments} from '../scene/primitiveSegments';
 import {
   MAX_TEXT_DEPTH,
@@ -20,6 +26,7 @@ const VALID_KINDS: SceneObjectKind[] = [
   'cube',
   'uv_sphere',
   'cylinder',
+  'prism',
   'capsule',
   'cone',
   'torus',
@@ -85,6 +92,8 @@ export function sanitizeSceneObjectRecord(
     color: hexOrUndef(raw.color),
     materialPreset: isMaterialPresetId(raw.materialPreset) ? raw.materialPreset : undefined,
     roughness: numOrUndef(raw.roughness, 0, 1),
+    metalness: numOrUndef(raw.metalness, 0, 1),
+    clearcoat: numOrUndef(raw.clearcoat, 0, 1),
     opacity: numOrUndef(raw.opacity, 0.05, 1),
     emissiveIntensity: numOrUndef(raw.emissiveIntensity, 0, 3),
     emissiveColor: hexOrUndef(raw.emissiveColor),
@@ -123,7 +132,15 @@ export function sanitizeSceneObjectRecord(
     meshData: sanitizeEditableMeshData(raw.meshData),
     mirrorEnabled:
       isMirrorEligibleKind(raw.kind as SceneObjectKind) && raw.mirrorEnabled === true
-        ? Boolean(normalizeMirrorPlane(raw.mirrorPlane))
+        ? Boolean(normalizeMirrorPlane(raw.mirrorPlane) || normalizeMirrorAxes(raw.mirrorAxes))
+        : undefined,
+    mirrorAxes:
+      isMirrorEligibleKind(raw.kind as SceneObjectKind)
+        ? normalizeMirrorAxes(raw.mirrorAxes)
+        : undefined,
+    mirrorPivot:
+      isMirrorEligibleKind(raw.kind as SceneObjectKind)
+        ? normalizeMirrorPivot(raw.mirrorPivot)
         : undefined,
     mirrorPlane:
       isMirrorEligibleKind(raw.kind as SceneObjectKind)
@@ -145,5 +162,15 @@ export function sanitizeSceneObjectRecord(
       raw.kind === 'camera_scene' && isDelkaFilterId(raw.cameraFilter)
         ? raw.cameraFilter
         : undefined,
+    bones: isEditableKindForBones(raw.kind as SceneObjectKind)
+      ? sanitizeObjectBones(raw.bones)
+      : undefined,
   };
+}
+
+function isEditableKindForBones(kind: SceneObjectKind): boolean {
+  return (
+    kind === 'cube' || kind === 'uv_sphere' || kind === 'cylinder' || kind === 'prism' ||
+    kind === 'capsule' || kind === 'cone' || kind === 'torus' || kind === 'plane'
+  );
 }

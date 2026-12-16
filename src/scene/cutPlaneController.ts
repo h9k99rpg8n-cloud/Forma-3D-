@@ -1,8 +1,11 @@
 import type * as THREE from 'three';
 
+import {MirrorAxis} from '../types/forma';
+
 export interface CutPlaneController {
   activateForMesh: (mesh: THREE.Mesh | null) => void;
   deactivate: () => void;
+  snapToAxis: (axis: MirrorAxis) => void;
   setStyle: (colorHex: string, opacity: number) => void;
   isActive: () => boolean;
   getPlaneObject: () => THREE.Object3D | null;
@@ -62,6 +65,7 @@ export function createCutPlaneController(params: {
   scene.add(root);
 
   let active = false;
+  let currentMesh: THREE.Mesh | null = null;
   const worldBox = new three.Box3();
   const center = new three.Vector3();
   const sizeVec = new three.Vector3();
@@ -70,7 +74,14 @@ export function createCutPlaneController(params: {
   const invTargetMat = new three.Matrix4();
   const normalMat = new three.Matrix3();
 
+  const applyAxisRotation = (axis: MirrorAxis) => {
+    if (axis === 'x') root.rotation.set(0, 0, -Math.PI / 2);
+    else if (axis === 'z') root.rotation.set(Math.PI / 2, 0, 0);
+    else root.rotation.set(0, 0, 0);
+  };
+
   const activateForMesh = (mesh: THREE.Mesh | null) => {
+    currentMesh = mesh;
     if (!mesh) {
       active = false;
       root.visible = false;
@@ -90,15 +101,29 @@ export function createCutPlaneController(params: {
     planeMesh.scale.set(span, 1, span);
     borderLines.scale.set(span, 1, span);
     root.position.copy(center);
-    root.rotation.set(0, 0, 0);
+    applyAxisRotation('y');
     root.scale.set(1, 1, 1);
     root.visible = true;
     active = true;
     onRequestRender();
   };
 
+  const snapToAxis = (axis: MirrorAxis) => {
+    if (!active) return;
+    if (currentMesh) {
+      currentMesh.updateMatrixWorld(true);
+      worldBox.setFromObject(currentMesh);
+      if (!worldBox.isEmpty()) worldBox.getCenter(center);
+      else center.copy(currentMesh.position);
+      root.position.copy(center);
+    }
+    applyAxisRotation(axis);
+    onRequestRender();
+  };
+
   const deactivate = () => {
     active = false;
+    currentMesh = null;
     root.visible = false;
     onRequestRender();
   };
@@ -152,6 +177,7 @@ export function createCutPlaneController(params: {
   return {
     activateForMesh,
     deactivate,
+    snapToAxis,
     setStyle,
     isActive: () => active,
     getPlaneObject: () => (active ? root : null),

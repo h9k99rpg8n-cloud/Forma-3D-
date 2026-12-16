@@ -22,11 +22,12 @@ export function attachEditableGeometryToMesh(params: {
   activeGeometries.add(geometry);
   mesh.geometry = geometry;
   mesh.userData.topology = topology;
-  const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
-  if (mat && !mesh.userData.isText) {
+  const mat = mesh.material as (THREE.Material & {flatShading?: boolean}) | undefined;
+  if (mat && !mesh.userData.isText && 'flatShading' in mat) {
     const shouldFlatShade =
       (kind === 'plane' && data.faces.length <= 1) ||
-      (kind === 'cube' && data.faces.length <= 6);
+      (kind === 'cube' && data.faces.length <= 6) ||
+      (kind === 'prism' && data.faces.length <= 14);
     if (mat.flatShading !== shouldFlatShade) {
       mat.flatShading = shouldFlatShade;
       mat.needsUpdate = true;

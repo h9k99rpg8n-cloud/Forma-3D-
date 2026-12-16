@@ -2,7 +2,8 @@ import {MutableRefObject, RefObject, useCallback, useRef, useState} from 'react'
 import {EditableMeshData, PrimitiveKind, SceneObjectRecord, SkySettings} from '../types/forma';
 import {createDefaultEditableMesh} from './editableMeshData';
 import {HistoryActionType} from './historyCommands';
-import {buildMirroredEditableMesh} from './mirrorGeometry';
+import {resolveActiveMirrorPlanes} from './mirrorCatalog';
+import {buildMultiPlaneMirroredMesh} from './mirrorGeometry';
 import {
   clampPrimitiveSegments,
   getObjectSegments,
@@ -15,8 +16,9 @@ function buildSegmentedMeshForRecord(
   segments: number
 ): EditableMeshData {
   const baseMesh = createDefaultEditableMesh(record.kind as PrimitiveKind, segments);
-  if (record.mirrorEnabled && record.mirrorPlane) {
-    return buildMirroredEditableMesh(baseMesh, record.mirrorPlane, 1);
+  const planes = resolveActiveMirrorPlanes(record);
+  if (planes.length > 0) {
+    return buildMultiPlaneMirroredMesh(baseMesh, planes);
   }
   return baseMesh;
 }

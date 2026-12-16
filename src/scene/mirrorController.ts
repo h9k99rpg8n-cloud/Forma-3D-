@@ -4,6 +4,7 @@ import {
   DEFAULT_MIRROR_VISUAL_STYLE,
   isMirrorEligibleKind,
   MirrorLineVisualStyle,
+  resolveActiveMirrorPlanes,
   sanitizeMirrorVisualStyle,
 } from './mirrorCatalog';
 import {buildMirrorVisualGroup, createMirrorPoseHelper} from './mirrorVisualBuilder';
@@ -20,6 +21,11 @@ export interface MirrorController {
   syncVisualPoseForMesh: (mesh: THREE.Mesh) => void;
   syncAllVisualPoses: (meshMap: Map<string, THREE.Mesh>) => void;
   dispose: () => void;
+}
+
+interface ActiveMirrorVisualEntry {
+  planes: Array<{holder: THREE.Group; plane: ObjectMirrorPlane}>;
+  disposables: THREE.BufferGeometry[];
 }
 
 export function createMirrorController(params: {
@@ -71,10 +77,7 @@ export function createMirrorController(params: {
   scene.add(activeGroup);
 
   let placementDisposables: THREE.BufferGeometry[] = [];
-  const activeVisuals = new Map<
-    string,
-    {holder: THREE.Group; disposables: THREE.BufferGeometry[]; plane: ObjectMirrorPlane}
-  >();
+  const activeVisuals = new Map<string, ActiveMirrorVisualEntry>();
 
   const clearPlacementVisuals = () => {
     placementRoot.clear();
@@ -93,34 +96,34 @@ export function createMirrorController(params: {
   const rebuildActiveVisuals = () => {
     clearActiveVisuals();
     for (const rec of cachedRecords) {
-      if (
-        !rec.mirrorEnabled ||
-        !rec.mirrorPlane ||
-        rec.visible === false ||
-        !isMirrorEligibleKind(rec.kind)
-      ) {
-        continue;
-      }
+      if (rec.visible === false || !isMirrorEligibleKind(rec.kind)) continue;
       if (placementActive && placementTargetId === rec.id) continue;
+      const planes = resolveActiveMirrorPlanes(rec);
+      if (planes.length === 0) continue;
       const mesh = cachedMeshMap.get(rec.id);
       if (!mesh || !mesh.visible) continue;
+
       const span = poseHelper.computeMeshSpan(mesh);
-      const built = buildMirrorVisualGroup({
-        three,
-        lineMat,
-        planeMat,
-        borderMat,
-        style: currentStyle,
-        span,
-        withPlacementGuides: false,
-      });
-      poseHelper.positionGroupOnLocalPlane(built.group, mesh, rec.mirrorPlane);
-      activeGroup.add(built.group);
-      activeVisuals.set(rec.id, {
-        holder: built.group,
-        disposables: built.disposables,
-        plane: rec.mirrorPlane,
-      });
+      const entryPlanes: Array<{holder: THREE.Group; plane: ObjectMirrorPlane}> = [];
+      const disposables: THREE.BufferGeometry[] = [];
+
+      for (const plane of planes) {
+        const built = buildMirrorVisualGroup({
+          three,
+          lineMat,
+          planeMat,
+          borderMat,
+          style: currentStyle,
+          span,
+          withPlacementGuides: false,
+        });
+        poseHelper.positionGroupOnLocalPlane(built.group, mesh, plane);
+        activeGroup.add(built.group);
+        entryPlanes.push({holder: built.group, plane});
+        disposables.push(...built.disposables);
+      }
+
+      activeVisuals.set(rec.id, {planes: entryPlanes, disposables});
     }
   };
 
@@ -226,13 +229,19 @@ export function createMirrorController(params: {
     const id = mesh.userData.objectId as string | undefined;
     if (!id) return;
     const entry = activeVisuals.get(id);
-    if (entry) poseHelper.positionGroupOnLocalPlane(entry.holder, mesh, entry.plane);
+    if (!entry) return;
+    for (const item of entry.planes) {
+      poseHelper.positionGroupOnLocalPlane(item.holder, mesh, item.plane);
+    }
   };
 
   const syncAllVisualPoses = (meshMap: Map<string, THREE.Mesh>) => {
     activeVisuals.forEach((entry, id) => {
       const mesh = meshMap.get(id);
-      if (mesh) poseHelper.positionGroupOnLocalPlane(entry.holder, mesh, entry.plane);
+      if (!mesh) return;
+      for (const item of entry.planes) {
+        poseHelper.positionGroupOnLocalPlane(item.holder, mesh, item.plane);
+      }
     });
   };
 

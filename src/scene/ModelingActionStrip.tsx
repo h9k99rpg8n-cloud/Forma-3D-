@@ -1,6 +1,9 @@
-import {Check, FlipHorizontal2, GitMerge, Scissors, X} from 'lucide-react';
+import {Check, FlipHorizontal2, GitMerge, X} from 'lucide-react';
+import {MirrorAxis} from '../types/forma';
 import {BevelActionStrip} from './BevelActionStrip';
 import {VertexMergePositionMode} from './meshVertexMerge';
+import {formatMirrorAxesSummary} from './mirrorCatalog';
+import {MirrorCutAxisStrip} from './MirrorCutAxisStrip';
 import {
   BevelSession,
   CutModeSession,
@@ -16,7 +19,11 @@ interface ModelingActionStripProps {
   bevelSession: BevelSession | null;
   cutSession: CutModeSession | null;
   mirrorSession: MirrorModeSession | null;
+  activeMirrorAxes: MirrorAxis[];
   activeMirrorName: string | null;
+  onApplyCutByAxis: (axis: MirrorAxis) => void;
+  onToggleMirrorAxis: (axis: MirrorAxis) => void;
+  onAdjustActiveMirror: () => void;
   onDisableActiveMirror: () => void;
   modelingNotice: string | null;
   onChangeExtrudeDistance: (distance: number) => void;
@@ -36,7 +43,11 @@ export function ModelingActionStrip({
   bevelSession,
   cutSession,
   mirrorSession,
+  activeMirrorAxes,
   activeMirrorName,
+  onApplyCutByAxis,
+  onToggleMirrorAxis,
+  onAdjustActiveMirror,
   onDisableActiveMirror,
   modelingNotice,
   onChangeExtrudeDistance,
@@ -52,6 +63,11 @@ export function ModelingActionStrip({
   if (!extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirrorSession && !activeMirrorName && !modelingNotice) {
     return null;
   }
+
+  const axesLabel =
+    activeMirrorAxes.length > 0
+      ? formatMirrorAxesSummary({mirrorEnabled: true, mirrorAxes: activeMirrorAxes})
+      : 'Mitad';
 
   return (
     <div
@@ -174,24 +190,25 @@ export function ModelingActionStrip({
         </div>
       )}
 
-      {cutSession && (
-        <div className="px-3.5 py-1.5 rounded-full bg-[#141821]/88 border border-red-400/45 text-base font-medium text-red-200 shadow-lg flex items-center gap-1.5">
-          <Scissors className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
-          <span>Mueve o rota el plano para cortar {cutSession.objectName}</span>
-        </div>
-      )}
-
-      {mirrorSession && (
-        <div className="px-3.5 py-1.5 rounded-full bg-[#141821]/90 border border-sky-400/50 text-base font-medium text-sky-100 shadow-lg flex items-center gap-1.5 max-w-[92vw] text-center">
-          <FlipHorizontal2 className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
-          <span>Coloca la línea del espejo en {mirrorSession.objectName} y pulsa Aceptar</span>
-        </div>
-      )}
+      <MirrorCutAxisStrip
+        cutSession={cutSession}
+        mirrorSession={mirrorSession}
+        activeMirrorAxes={activeMirrorAxes}
+        onApplyCutByAxis={onApplyCutByAxis}
+        onToggleMirrorAxis={onToggleMirrorAxis}
+      />
 
       {!mirrorSession && !cutSession && activeMirrorName && (
         <div className="px-3 py-1 rounded-full bg-[#141821]/88 border border-sky-400/40 text-base font-medium text-sky-200 shadow-lg inline-flex items-center gap-2 max-w-[92vw]">
           <FlipHorizontal2 className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
-          <span className="truncate">Espejo activo en {activeMirrorName}</span>
+          <span className="truncate">Espejo ({axesLabel}) en {activeMirrorName}</span>
+          <button
+            type="button"
+            onClick={onAdjustActiveMirror}
+            className="px-2.5 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 text-sky-100 font-semibold cursor-pointer forma-press shrink-0"
+          >
+            Ejes
+          </button>
           <button
             type="button"
             onClick={onDisableActiveMirror}

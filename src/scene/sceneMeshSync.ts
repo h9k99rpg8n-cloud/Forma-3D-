@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type {BoneSceneController} from '../bones/boneSceneController';
 import {
   SceneFolderRecord,
   SceneGroupRecord,
@@ -13,7 +14,7 @@ import {
 } from './hierarchyMath';
 import {isLightKind} from './lightCatalog';
 import {LightRigPool} from './lightsFactory';
-import {cloneMirrorPlane} from './mirrorCatalog';
+import {syncMeshMirrorUserData} from './mirrorCatalog';
 import {MirrorController} from './mirrorController';
 import {PrimitiveMeshPool} from './primitivesFactory';
 import {isCameraKind} from './sceneCameraCatalog';
@@ -71,6 +72,7 @@ export function syncSceneMeshSnapshot(params: {
   selectionController: SelectionController;
   subElementController?: SubElementController;
   mirrorController?: MirrorController;
+  boneController?: BoneSceneController;
   syncTransformAttachment: () => void;
   syncEnvironmentLighting: () => void;
   onSelectObject: (objectId: string | null) => void;
@@ -82,7 +84,7 @@ export function syncSceneMeshSnapshot(params: {
 }): string | null {
   const {
     three, scene, primitivePool, lightPool, cameraPool, delkaPool, meshMap, meshList, groupMap,
-    selectionController, subElementController, mirrorController,
+    selectionController, subElementController, mirrorController, boneController,
     syncTransformAttachment, syncEnvironmentLighting, onSelectObject, onRequestRender,
     records, folders, groups, preferredSelectedId,
   } = params;
@@ -136,10 +138,7 @@ export function syncSceneMeshSnapshot(params: {
         record.rotation ?? [0, 0, 0],
         record.scale ?? [1, 1, 1]
       );
-      if (!isTextKind(record.kind)) {
-        mesh.userData.mirrorPlane =
-          record.mirrorEnabled && record.mirrorPlane ? cloneMirrorPlane(record.mirrorPlane) : undefined;
-      }
+      syncMeshMirrorUserData(mesh, record);
       primitivePool.updateMeshGeometry(mesh, record);
       primitivePool.setMeshColor(mesh, record.color);
       primitivePool.setMeshMaterialPreset(mesh, record.materialPreset);
@@ -171,6 +170,7 @@ export function syncSceneMeshSnapshot(params: {
   subElementController?.setActiveMesh(getEditableSubMesh(selectionController.getSelectedMesh()));
   subElementController?.syncAfterMeshMutation();
   mirrorController?.syncActiveMirrors(records, meshMap);
+  boneController?.syncRecords(records);
   primitivePool.pruneUnusedPresets?.();
   syncTransformAttachment();
   syncEnvironmentLighting();

@@ -1,20 +1,23 @@
-import {RefObject, useEffect, useRef, useState} from 'react';
+import {MutableRefObject, RefObject, useEffect, useRef, useState} from 'react';
+import {BoneControllerPayload} from '../bones/boneSceneController';
 import {
-  ScaleAccessibilityMode,
-  SceneFolderRecord,
-  SceneGroupRecord,
-  SceneObjectRecord,
-  SelectionSubMode,
-  SkySettings,
-  SubElementTarget,
-  SubTransformPayload,
-  TransformToolMode,
+  ScaleAccessibilityMode, SceneFolderRecord, SceneGroupRecord, SceneObjectRecord,
+  SelectionSubMode, SkySettings, SubElementTarget, SubTransformPayload, TransformToolMode,
 } from '../types/forma';
 import {GraphicsCapabilities} from './graphicsProbe';
 import {MirrorLineVisualStyle} from './mirrorCatalog';
 import {LightPropsPatch} from './sceneObjectUpdates';
 import {mountSceneEngine, SceneEngineController} from './SceneEngine';
+import {SelectionOutlineStyle} from './selectionOutlines';
 import {ObjectTransformPayload} from './transformController';
+
+export interface SceneBoneCallbacks {
+  onSelectBone?: (objectId: string, boneId: string) => void;
+  onBoneRestLive?: (payload: BoneControllerPayload) => void;
+  onBoneRestCommit?: (payload: BoneControllerPayload) => void;
+  onBoneAnimLive?: (payload: BoneControllerPayload) => void;
+  onBoneAnimCommit?: (payload: BoneControllerPayload) => void;
+}
 
 export function useSceneViewportSession(params: {
   projectId: string;
@@ -31,6 +34,9 @@ export function useSceneViewportSession(params: {
   cutPlaneColor: string;
   cutPlaneOpacity: number;
   mirrorStyle: MirrorLineVisualStyle;
+  selectionOutlineStyle: SelectionOutlineStyle;
+  showGizmos: boolean;
+  gizmoSize: number;
   interactionEnabled: boolean;
   activeTool: TransformToolMode;
   subMode: SelectionSubMode;
@@ -48,38 +54,17 @@ export function useSceneViewportSession(params: {
   onLightPropsLive: (objectId: string, patch: LightPropsPatch) => void;
   onLightPropsCommit: (objectId: string, patch: LightPropsPatch) => void;
   onSkyAssetMissing?: (fileName?: string) => void;
+  boneCallbacksRef?: MutableRefObject<SceneBoneCallbacks>;
   onResetSessionUi: () => void;
 }) {
   const {
-    projectId,
-    mountRef,
-    controllerRef,
-    initialObjectsRef,
-    initialFoldersRef,
-    initialGroupsRef,
-    initialSelectedRef,
-    initialSkyRef,
-    gridVisible,
-    cameraSensitivity,
-    scaleMode,
-    cutPlaneColor,
-    cutPlaneOpacity,
-    mirrorStyle,
-    interactionEnabled,
-    activeTool,
-    subMode,
-    bevelActive,
-    onSelectObject,
-    onTransformLive,
-    onTransformCommit,
-    onSubSelectChange,
-    onSubTransformLive,
-    onSubTransformCommit,
-    onBevelDragDelta,
-    onLightPropsLive,
-    onLightPropsCommit,
-    onSkyAssetMissing,
-    onResetSessionUi,
+    projectId, mountRef, controllerRef,
+    initialObjectsRef, initialFoldersRef, initialGroupsRef, initialSelectedRef, initialSkyRef,
+    gridVisible, cameraSensitivity, scaleMode, cutPlaneColor, cutPlaneOpacity, mirrorStyle,
+    selectionOutlineStyle, showGizmos, gizmoSize, interactionEnabled, activeTool, subMode, bevelActive,
+    onSelectObject, onTransformLive, onTransformCommit, onSubSelectChange, onSubTransformLive,
+    onSubTransformCommit, onBevelDragDelta, onLightPropsLive, onLightPropsCommit,
+    onSkyAssetMissing, boneCallbacksRef, onResetSessionUi,
   } = params;
 
   const [progress, setProgress] = useState(0);
@@ -123,6 +108,9 @@ export function useSceneViewportSession(params: {
     cutPlaneColor,
     cutPlaneOpacity,
     mirrorStyle,
+    selectionOutlineStyle,
+    showGizmos,
+    gizmoSize,
   });
   settingsRef.current = {
     gridVisible,
@@ -131,6 +119,9 @@ export function useSceneViewportSession(params: {
     cutPlaneColor,
     cutPlaneOpacity,
     mirrorStyle,
+    selectionOutlineStyle,
+    showGizmos,
+    gizmoSize,
   };
 
   useEffect(() => {
@@ -179,6 +170,9 @@ export function useSceneViewportSession(params: {
       initialCutPlaneColor: settingsRef.current.cutPlaneColor,
       initialCutPlaneOpacity: settingsRef.current.cutPlaneOpacity,
       initialMirrorStyle: settingsRef.current.mirrorStyle,
+      initialSelectionOutline: settingsRef.current.selectionOutlineStyle,
+      initialShowGizmos: settingsRef.current.showGizmos,
+      initialGizmoSize: settingsRef.current.gizmoSize,
       onProgress: ({progress: nextProgress, status}) => {
         if (cancelled) return;
         setProgress(nextProgress);
@@ -196,6 +190,11 @@ export function useSceneViewportSession(params: {
       onLightPropsLive: (id, patch) => !cancelled && lightPreviewRef.current(id, patch),
       onLightPropsCommit: (id, patch) => !cancelled && lightCommitRef.current(id, patch),
       onSkyAssetMissing: (fileName) => !cancelled && skyMissingRef.current?.(fileName),
+      onSelectBone: (oid, bid) => !cancelled && boneCallbacksRef?.current.onSelectBone?.(oid, bid),
+      onBoneRestLive: (p) => !cancelled && boneCallbacksRef?.current.onBoneRestLive?.(p),
+      onBoneRestCommit: (p) => !cancelled && boneCallbacksRef?.current.onBoneRestCommit?.(p),
+      onBoneAnimLive: (p) => !cancelled && boneCallbacksRef?.current.onBoneAnimLive?.(p),
+      onBoneAnimCommit: (p) => !cancelled && boneCallbacksRef?.current.onBoneAnimCommit?.(p),
       onContextLost: (lost) => !cancelled && setContextLost(lost),
       isCancelled: () => cancelled,
     })
@@ -257,6 +256,18 @@ export function useSceneViewportSession(params: {
   useEffect(() => {
     controllerRef.current?.setMirrorStyle(mirrorStyle);
   }, [mirrorStyle, ready, controllerRef]);
+
+  useEffect(() => {
+    controllerRef.current?.setSelectionOutlineStyle(selectionOutlineStyle);
+  }, [selectionOutlineStyle, ready, controllerRef]);
+
+  useEffect(() => {
+    controllerRef.current?.setGizmosVisible(showGizmos);
+  }, [showGizmos, ready, controllerRef]);
+
+  useEffect(() => {
+    controllerRef.current?.setGizmoSize(gizmoSize);
+  }, [gizmoSize, ready, controllerRef]);
 
   return {progress, statusText, loadError, ready, contextLost, graphicsInfo, camQuat};
 }

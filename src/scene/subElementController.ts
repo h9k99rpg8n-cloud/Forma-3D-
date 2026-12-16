@@ -2,7 +2,11 @@ import type * as THREE from 'three';
 import {SelectionSubMode, SubElementTarget, SubTransformPayload, TransformToolMode} from '../types/forma';
 import {cloneEditableMeshData, computeVerticesCentroid, getVertexIndicesForSubTarget} from './editableMeshData';
 import {applySubTransformMatrix, EditableMeshTopology, syncGeometryPositions} from './editableMeshGeometry';
-import {applyMirrorSymmetryToVertices, MirrorSymmetryMap} from './mirrorGeometry';
+import {
+  applyMirrorSymmetryToVertices,
+  MirrorSymmetryMap,
+  MultiPlaneMirrorSymmetry,
+} from './mirrorGeometry';
 import {createSubElementOverlay} from './subElementOverlay';
 import {bindSubElementTapPicker} from './subElementPointer';
 
@@ -160,7 +164,10 @@ export function createSubElementController(params: {
       scale: scl,
       outVertices: topo.data.vertices,
     });
-    const mirrorSym = activeMesh.userData.mirrorSymmetry as MirrorSymmetryMap | undefined;
+    const mirrorSym = activeMesh.userData.mirrorSymmetry as
+      | MultiPlaneMirrorSymmetry
+      | MirrorSymmetryMap
+      | undefined;
     if (mirrorSym) {
       applyMirrorSymmetryToVertices(topo.data.vertices, snap.indices, mirrorSym);
     }
@@ -286,8 +293,7 @@ export function createSubElementController(params: {
       tapPicker.dispose();
       if (subPivot.parent) subPivot.parent.remove(subPivot);
       overlay.dispose();
-      activeMesh = null;
-      selectedTarget = null;
+      activeMesh = null; selectedTarget = null;
     },
   };
 }

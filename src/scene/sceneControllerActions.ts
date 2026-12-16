@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type {BoneEditMode, BoneSceneController} from '../bones/boneSceneController';
 import {
   DelkaFilterId,
   EditableMeshData,
@@ -41,6 +42,7 @@ export function createSceneControllerActions(params: {
   subElementController: SubElementController;
   cutPlaneController: CutPlaneController;
   mirrorController: MirrorController;
+  boneController?: BoneSceneController;
   setActiveToolAndSync: (tool: 'select' | 'move' | 'rotate' | 'scale') => void;
   syncTransformAttachment: () => void;
   syncEnvironmentLighting: () => void;
@@ -51,7 +53,7 @@ export function createSceneControllerActions(params: {
   const {
     three, scene, camera, renderer, primitivePool, lightPool, cameraPool, delkaPool,
     meshMap, meshList, groupMap, getHierarchyState, setHierarchyState,
-    selectionController, subElementController, cutPlaneController, mirrorController,
+    selectionController, subElementController, cutPlaneController, mirrorController, boneController,
     setActiveToolAndSync, syncTransformAttachment, syncEnvironmentLighting,
     onSelectObject, onRequestRender, isDisposed,
   } = params;
@@ -119,6 +121,7 @@ export function createSceneControllerActions(params: {
         three, scene, meshMap, groupMap, delkaPool, lightPool, objects, folders, groups,
       });
       mirrorController.syncActiveMirrors(objects, meshMap);
+      boneController?.syncVisualPoses();
       selectionController.syncOutline();
       syncTransformAttachment();
       onRequestRender();
@@ -216,6 +219,7 @@ export function createSceneControllerActions(params: {
       else if (node.userData.isCamera) cameraPool.updateRigScaleVisuals(objectId);
       if (node.userData.isGroup) mirrorController.syncAllVisualPoses(meshMap);
       else mirrorController.syncVisualPoseForMesh(node as THREE.Mesh);
+      boneController?.syncVisualPoses();
       if (selectionController.getSelectedId() === objectId) {
         selectionController.syncOutline();
         if (!node.userData.isGroup) subElementController.syncAfterMeshMutation();
@@ -269,10 +273,15 @@ export function createSceneControllerActions(params: {
       setHierarchyState(nextFolders, nextGroups);
       return syncSceneMeshSnapshot({
         three, scene, primitivePool, lightPool, cameraPool, delkaPool, meshMap, meshList, groupMap,
-        selectionController, subElementController, mirrorController, syncTransformAttachment,
+        selectionController, subElementController, mirrorController, boneController, syncTransformAttachment,
         syncEnvironmentLighting, onSelectObject, onRequestRender,
         records, folders: nextFolders, groups: nextGroups, preferredSelectedId,
       });
+    },
+    setBoneContext(ctx: {mode: BoneEditMode; objectId: string | null; boneId: string | null}) { if (!isDisposed()) boneController?.setBoneContext(ctx); },
+    syncObjectBones(records: SceneObjectRecord[]) { if (!isDisposed()) boneController?.syncRecords(records); },
+    previewBoneAnimTransform(objectId: string, boneId: string, pos: [number, number, number], rot: [number, number, number], scl: [number, number, number]) {
+      if (!isDisposed()) boneController?.previewBoneAnimTransform(objectId, boneId, pos, rot, scl);
     },
     captureThumbnail() {
       return isDisposed() ? null : captureSceneThumbnail({scene, camera, renderer, meshMap});

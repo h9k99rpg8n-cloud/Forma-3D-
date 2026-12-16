@@ -24,20 +24,28 @@ const GUIDE_ITEMS = [
     detail: 'Arrastra con 1 dedo para orbitar, pellizca para acercar/alejar y usa 2 dedos para desplazar la vista.',
   },
   {
-    title: 'Modelado, Segmentos y Espejo',
-    detail: 'Ajusta Segmentos (3 a 64) en esfera, cilindro, cono o toroide, subdivide, corta con el plano personalizable, activa Espejo o edita vértices, aristas y caras (extruir y fusionar).',
+    title: 'Modelado, Prisma y Subdivisión 2.0',
+    detail: 'Crea cubos, esferas, cilindros o Prisma (ajusta sus Lados de 3 a 64). En Subdividir elige Simple, Redondeada o Suave Blender, nivel y cantidad; corta o refleja en X/Y/Z y edita caras, aristas y vértices.',
   },
   {
-    title: 'Luces y Materiales',
-    detail: 'Las luces tienen un puntito central tocable (entran en Mover al tocarlas) con rayo rotable y escalable por Radio. Los materiales usan física real de Three.js.',
+    title: 'Luces y Materiales de Three.js',
+    detail: 'Las luces tienen puntito central tocable y radio rotable/escalable. Materiales incluye Estándar, Físico PBR, Phong, Lambert, Toon, Básico, Normales, Cristal, Cromo, Tela, Tornasol, Metalidad y Barniz.',
   },
   {
     title: 'Cámara activa, Vista previa y Cuadrito',
     detail: 'Agrega una Cámara desde la escena: muévela, rótala y escala su Radio, usa Vista previa bajo el gizmo, activa el Cuadrito en Ajustes, aplica filtros o anímala con keyframes.',
   },
   {
+    title: 'Huesos en Modelado y Animación',
+    detail: 'En Modelado toca Huesos para crear, mover, rotar o eliminar huesos dentro de tu objeto. En Animación abre el editor completo con jerarquía, radio de influencia y keyframes por hueso.',
+  },
+  {
     title: 'Animación y Línea de tiempo',
-    detail: 'Toca Animación debajo del gizmo para abrir la línea de tiempo, crear clips con +, guardar keyframes de posición, rotación y escala, mover diamantes con el dedo o reiniciar la vista.',
+    detail: 'Toca Animación debajo del gizmo para abrir la línea de tiempo, crear clips con +, guardar keyframes de objetos, cámaras o huesos, mover diamantes con el dedo o reiniciar la vista.',
+  },
+  {
+    title: 'Ajustes en 4 botones y Atajos',
+    detail: 'Personaliza el contorno de selección, el tamaño y visibilidad de los gizmos, separa Espejo y Cortar en Accesibilidad y crea Atajos visuales como tocar con 2 dedos para agregar una luz.',
   },
   {
     title: 'Proyectos y Respaldo',

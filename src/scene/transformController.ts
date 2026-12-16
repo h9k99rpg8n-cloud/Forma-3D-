@@ -4,31 +4,19 @@ import type {
   TransformControlsGizmo,
 } from 'three/addons/controls/TransformControls.js';
 import {ScaleAccessibilityMode, TransformToolMode} from '../types/forma';
-import {computeLocalObjectBounds} from './selectionOutlines';
+import {
+  applyTransformScaleStep,
+  buildTransformPayload,
+  captureTransformScaleAnchor,
+  clampGizmoSize,
+  ObjectTransformPayload,
+  ScaleDragAnchor,
+  TransformController,
+} from './transformControllerHelpers';
 import {widenTouchPickers} from './transformGizmoSetup';
-import {DEFAULT_LIGHT_RADIUS, MAX_LIGHT_RADIUS, MIN_LIGHT_RADIUS} from './transformMath';
+import {DEFAULT_LIGHT_RADIUS} from './transformMath';
 
-export interface ObjectTransformPayload {
-  id: string;
-  mode: Exclude<TransformToolMode, 'select'>;
-  position: [number, number, number];
-  rotation: [number, number, number];
-  scale: [number, number, number];
-}
-
-export interface TransformController {
-  setEnabled: (enabled: boolean) => void;
-  setScaleMode: (mode: ScaleAccessibilityMode) => void;
-  setModeAndTarget: (tool: TransformToolMode, target: THREE.Object3D | null) => void;
-  isInteracting: () => boolean;
-  dispose: () => void;
-}
-
-interface ScaleDragAnchor {
-  startPos: THREE.Vector3;
-  startScale: THREE.Vector3;
-  min: THREE.Vector3;
-}
+export type {ObjectTransformPayload, TransformController};
 
 export function createTransformController(params: {
   three: typeof THREE;
@@ -37,6 +25,8 @@ export function createTransformController(params: {
   camera: THREE.Camera;
   domElement: HTMLElement;
   initialScaleMode?: ScaleAccessibilityMode;
+  initialGizmosVisible?: boolean;
+  initialGizmoSize?: number;
   onDraggingChanged: (dragging: boolean) => void;
   onObjectChanged: (mesh: THREE.Mesh) => void;
   onTransformLive?: (payload: ObjectTransformPayload) => void;
@@ -44,23 +34,17 @@ export function createTransformController(params: {
   onSubDragStart?: () => void;
   onSubPivotChanged?: (mode: Exclude<TransformToolMode, 'select'>) => void;
   onSubDragEnd?: (mode: Exclude<TransformToolMode, 'select'>) => void;
+  onBoneDragStart?: () => void;
+  onBonePivotChanged?: (mode: Exclude<TransformToolMode, 'select'>) => void;
+  onBoneDragEnd?: () => void;
   onRequestRender: () => void;
 }): TransformController {
   const {
-    three,
-    TransformControlsCtor,
-    scene,
-    camera,
-    domElement,
-    initialScaleMode = 'both',
-    onDraggingChanged,
-    onObjectChanged,
-    onTransformLive,
-    onTransformCommit,
-    onSubDragStart,
-    onSubPivotChanged,
-    onSubDragEnd,
-    onRequestRender,
+    three, TransformControlsCtor, scene, camera, domElement,
+    initialScaleMode = 'both', initialGizmosVisible = true, initialGizmoSize = 0.95,
+    onDraggingChanged, onObjectChanged, onTransformLive, onTransformCommit,
+    onSubDragStart, onSubPivotChanged, onSubDragEnd,
+    onBoneDragStart, onBonePivotChanged, onBoneDragEnd, onRequestRender,
   } = params;
 
   const controls = new TransformControlsCtor(camera, domElement);
@@ -70,11 +54,12 @@ export function createTransformController(params: {
   controls.showXZ = false;
   controls.showXYZE = false;
   controls.showE = false;
-  controls.setSize(0.95);
+  controls.setSize(clampGizmoSize(initialGizmoSize));
   controls.setSpace('world');
   controls.enabled = false;
 
   const helper = controls.getHelper();
+  helper.renderOrder = 10000;
   const gizmoChild = helper.children.find(
     (child) => (child as TransformControlsGizmo).isTransformControlsGizmo
   ) as TransformControlsGizmo | undefined;
@@ -84,6 +69,7 @@ export function createTransformController(params: {
   scene.add(helper);
 
   let interactable = true;
+  let gizmosVisible = initialGizmosVisible;
   let scaleMode: ScaleAccessibilityMode = initialScaleMode;
   let activeTool: TransformToolMode = 'select';
   let activeMesh: THREE.Object3D | null = null;
@@ -91,28 +77,20 @@ export function createTransformController(params: {
   let lastLightScale = DEFAULT_LIGHT_RADIUS;
   let scaleDragAnchor: ScaleDragAnchor | null = null;
   const localShift = new three.Vector3();
-
-  const buildPayload = (
-    mesh: THREE.Object3D,
-    mode: Exclude<TransformToolMode, 'select'>
-  ): ObjectTransformPayload => ({
-    id: String(mesh.userData.objectId ?? ''),
-    mode,
-    position: [mesh.position.x, mesh.position.y, mesh.position.z],
-    rotation: [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z],
-    scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
-  });
-
   const tempGroupBounds = new three.Box3();
+
   const applyModeAndAttachment = () => {
     const isRadiusRig = Boolean(activeMesh?.userData.isLight || activeMesh?.userData.isCamera);
     const scaleBlockedForLight =
-      activeTool === 'scale' &&
-      isRadiusRig &&
-      !activeMesh?.userData.supportsRadiusScale;
+      activeTool === 'scale' && isRadiusRig && !activeMesh?.userData.supportsRadiusScale;
+    const scaleBlockedForBone =
+      activeTool === 'scale' && Boolean(activeMesh?.userData.isBonePivot);
     const isLocked = Boolean(activeMesh?.userData.effectiveLocked);
 
-    if (!interactable || activeTool === 'select' || !activeMesh || scaleBlockedForLight || isLocked) {
+    if (
+      !gizmosVisible || !interactable || activeTool === 'select' ||
+      !activeMesh || scaleBlockedForLight || scaleBlockedForBone || isLocked
+    ) {
       controls.detach();
       controls.enabled = false;
       onRequestRender();
@@ -131,19 +109,13 @@ export function createTransformController(params: {
     onRequestRender();
   };
 
-  const captureScaleAnchor = (obj: THREE.Object3D) => {
-    if (!computeLocalObjectBounds(three, obj, tempGroupBounds)) return null;
-    return {
-      startPos: obj.position.clone(),
-      startScale: obj.scale.clone(),
-      min: tempGroupBounds.min.clone(),
-    };
-  };
-
   const handleDraggingChanged = (event: {value: unknown}) => {
     const dragging = Boolean(event.value);
     if (dragging && activeMesh) {
-      if (activeMesh.userData.isSubPivot) {
+      if (activeMesh.userData.isBonePivot) {
+        scaleDragAnchor = null;
+        onBoneDragStart?.();
+      } else if (activeMesh.userData.isSubPivot) {
         scaleDragAnchor = null;
         onSubDragStart?.();
       } else {
@@ -151,7 +123,7 @@ export function createTransformController(params: {
         const isRadiusRig = Boolean(activeMesh.userData.isLight || activeMesh.userData.isCamera);
         scaleDragAnchor =
           activeTool === 'scale' && !isRadiusRig
-            ? captureScaleAnchor(activeMesh)
+            ? captureTransformScaleAnchor(three, activeMesh, tempGroupBounds)
             : null;
       }
     }
@@ -160,16 +132,12 @@ export function createTransformController(params: {
       scaleDragAnchor = null;
       lastDragEndTime = performance.now();
       if (
-        activeMesh &&
-        activeTool !== 'select' &&
-        !activeMesh.userData.isCutPlane &&
-        !activeMesh.userData.isMirrorPlane
+        activeMesh && activeTool !== 'select' &&
+        !activeMesh.userData.isCutPlane && !activeMesh.userData.isMirrorPlane
       ) {
-        if (activeMesh.userData.isSubPivot) {
-          onSubDragEnd?.(activeTool);
-        } else {
-          onTransformCommit(buildPayload(activeMesh, activeTool));
-        }
+        if (activeMesh.userData.isBonePivot) onBoneDragEnd?.();
+        else if (activeMesh.userData.isSubPivot) onSubDragEnd?.(activeTool);
+        else onTransformCommit(buildTransformPayload(activeMesh, activeTool));
       }
     }
     onRequestRender();
@@ -182,43 +150,14 @@ export function createTransformController(params: {
       return;
     }
     if (controls.mode === 'scale') {
-      const isRadiusRig = Boolean(activeMesh.userData.isLight || activeMesh.userData.isCamera);
-      if (isRadiusRig && activeMesh.userData.supportsRadiusScale) {
-        const dx = Math.abs(activeMesh.scale.x - lastLightScale);
-        const dy = Math.abs(activeMesh.scale.y - lastLightScale);
-        const dz = Math.abs(activeMesh.scale.z - lastLightScale);
-        const chosen =
-          dx >= dy && dx >= dz
-            ? activeMesh.scale.x
-            : dy >= dz
-              ? activeMesh.scale.y
-              : activeMesh.scale.z;
-        const clamped = Math.min(MAX_LIGHT_RADIUS, Math.max(MIN_LIGHT_RADIUS, chosen));
-        lastLightScale = clamped;
-        activeMesh.scale.set(clamped, clamped, clamped);
-      } else {
-        activeMesh.scale.x = Math.min(25, Math.max(0.01, activeMesh.scale.x));
-        activeMesh.scale.y = Math.min(25, Math.max(0.01, activeMesh.scale.y));
-        activeMesh.scale.z = Math.min(25, Math.max(0.01, activeMesh.scale.z));
-
-        if (
-          scaleMode === 'single' &&
-          scaleDragAnchor &&
-          !activeMesh.userData.isSubPivot
-        ) {
-          const dx = activeMesh.scale.x - scaleDragAnchor.startScale.x;
-          const dy = activeMesh.scale.y - scaleDragAnchor.startScale.y;
-          const dz = activeMesh.scale.z - scaleDragAnchor.startScale.z;
-          localShift
-            .set(
-              -scaleDragAnchor.min.x * dx,
-              -scaleDragAnchor.min.y * dy,
-              -scaleDragAnchor.min.z * dz
-            )
-            .applyQuaternion(activeMesh.quaternion);
-          activeMesh.position.copy(scaleDragAnchor.startPos).add(localShift);
-        }
-      }
+      lastLightScale = applyTransformScaleStep({
+        activeMesh, lastLightScale, scaleMode, scaleDragAnchor, localShift,
+      });
+    }
+    if (activeMesh.userData.isBonePivot) {
+      if (activeTool !== 'select') onBonePivotChanged?.(activeTool);
+      onRequestRender();
+      return;
     }
     if (activeMesh.userData.isSubPivot) {
       if (activeTool !== 'select') onSubPivotChanged?.(activeTool);
@@ -227,14 +166,12 @@ export function createTransformController(params: {
     }
     onObjectChanged(activeMesh as THREE.Mesh);
     if (onTransformLive && activeTool !== 'select') {
-      onTransformLive(buildPayload(activeMesh, activeTool));
+      onTransformLive(buildTransformPayload(activeMesh, activeTool));
     }
     onRequestRender();
   };
 
-  const handleChange = () => {
-    onRequestRender();
-  };
+  const handleChange = () => onRequestRender();
 
   const handlePointerCancel = () => {
     scaleDragAnchor = null;
@@ -271,9 +208,20 @@ export function createTransformController(params: {
       }
       applyModeAndAttachment();
     },
-    setScaleMode: (mode: ScaleAccessibilityMode) => {
-      scaleMode = mode;
+    setGizmosVisible: (visible: boolean) => {
+      gizmosVisible = visible;
+      if (!visible && controls.dragging) {
+        scaleDragAnchor = null;
+        controls.reset();
+        onDraggingChanged(false);
+      }
+      applyModeAndAttachment();
     },
+    setGizmoSize: (size: number) => {
+      controls.setSize(clampGizmoSize(size));
+      onRequestRender();
+    },
+    setScaleMode: (mode: ScaleAccessibilityMode) => { scaleMode = mode; },
     setModeAndTarget: (tool: TransformToolMode, mesh: THREE.Object3D | null) => {
       if (controls.dragging) {
         scaleDragAnchor = null;
@@ -285,9 +233,7 @@ export function createTransformController(params: {
       applyModeAndAttachment();
     },
     isInteracting: () =>
-      controls.dragging ||
-      controls.axis !== null ||
-      performance.now() - lastDragEndTime < 140,
+      controls.dragging || controls.axis !== null || performance.now() - lastDragEndTime < 140,
     dispose,
   };
 }

@@ -1,12 +1,20 @@
 import {EditableMeshData} from '../types/forma';
 import {cloneEditableMeshData} from './editableMeshData';
+import {
+  getDefaultSubdivideAmount,
+  resolveSimpleCutsForAmount,
+  simpleGridSubdivide,
+  subdivideEditableMeshBlender,
+} from './meshBlenderSubdivide';
 import {subdivideEditableMeshCatmullClark} from './meshCatmullClark';
 
-export const MAX_SUBDIV_VERTICES = 6000;
-export const MAX_SUBDIV_FACES = 6000;
+export const MAX_SUBDIV_VERTICES = 14000;
+export const MAX_SUBDIV_FACES = 14000;
 
-export type SubdivideMode = 'simple' | 'rounded';
+export type SubdivideMode = 'simple' | 'rounded' | 'blender';
 export type SubdivideLevel = 1 | 2 | 3;
+
+export {getDefaultSubdivideAmount, resolveSimpleCutsForAmount};
 
 export type SubdivideResult =
   | {
@@ -20,7 +28,7 @@ export type SubdivideResult =
       reason: string;
     };
 
-function simpleSinglePass(source: EditableMeshData): SubdivideResult {
+export function simpleSinglePass(source: EditableMeshData): SubdivideResult {
   const input = cloneEditableMeshData(source);
   const baseVCount = Math.floor(input.vertices.length / 3);
   if (baseVCount < 3 || input.faces.length === 0) {
@@ -146,9 +154,19 @@ export function subdivideEditableMeshSimple(
 export function subdivideEditableMesh(
   source: EditableMeshData,
   mode: SubdivideMode,
-  level: SubdivideLevel = 1
+  level: SubdivideLevel = 1,
+  amount?: number
 ): SubdivideResult {
-  return mode === 'rounded'
-    ? subdivideEditableMeshCatmullClark(source, level)
-    : subdivideEditableMeshSimple(source, level);
+  const effectiveAmount = amount ?? getDefaultSubdivideAmount(mode, level);
+  if (mode === 'blender') {
+    return subdivideEditableMeshBlender(source, level, effectiveAmount);
+  }
+  if (mode === 'rounded') {
+    return subdivideEditableMeshCatmullClark(source, level, effectiveAmount);
+  }
+  if (amount === undefined) {
+    return subdivideEditableMeshSimple(source, level);
+  }
+  const cuts = resolveSimpleCutsForAmount(level, effectiveAmount);
+  return simpleGridSubdivide(source, cuts);
 }

@@ -3,14 +3,20 @@ import {MaterialPresetId, PrimitiveKind} from '../types/forma';
 import {isMaterialPresetId} from './materialPresets';
 import {ProceduralMaterialTextures} from './materialProceduralTextures';
 import {
-  applyPresetConfigToPhysicalMaterial,
-  applySurfaceOverridesToPhysicalMaterial,
+  applyPresetConfigToMaterial,
+  applySurfaceOverridesToMaterial,
+  createThreeMaterialForPreset,
+  getDefaultClearcoat,
+  getDefaultMetalness,
   getDefaultRoughness,
+  getExpectedThreeClass,
+  isMaterialMatchingClass,
   MeshSurfacePropsPatch,
 } from './threeMaterialFactory';
+import {DEFAULT_OBJECT_COLOR, normalizeHexColor} from './transformMath';
 
 export type {MeshSurfacePropsPatch};
-export {getDefaultRoughness};
+export {getDefaultClearcoat, getDefaultMetalness, getDefaultRoughness};
 
 export async function loadDownscaledTextureSource(
   blob: Blob,
@@ -46,7 +52,7 @@ export async function loadDownscaledTextureSource(
 
 export function applySurfacePropsToMeshMaterial(params: {
   mesh: THREE.Mesh;
-  mat: THREE.MeshPhysicalMaterial;
+  mat: THREE.Material;
   patch?: MeshSurfacePropsPatch;
   baseColorHex?: string;
 }): void {
@@ -55,35 +61,97 @@ export function applySurfacePropsToMeshMaterial(params: {
   const next: MeshSurfacePropsPatch = patch ? {...prev, ...patch} : {...prev};
   mesh.userData.surfaceProps = next;
 
-  applySurfaceOverridesToPhysicalMaterial({
+  applySurfaceOverridesToMaterial({
     mat,
     surface: next,
     kind: mesh.userData.kind as PrimitiveKind | undefined,
     presetId: mesh.userData.materialPreset as MaterialPresetId | undefined,
-    baseColorHex,
+    baseColorHex: baseColorHex ?? (mesh.userData.colorHex as string | undefined),
   });
 }
 
 export function applyPresetToMeshMaterial(params: {
+  three: typeof THREE;
   mesh: THREE.Mesh;
-  mat: THREE.MeshPhysicalMaterial;
+  mat: THREE.Material;
   presetId: MaterialPresetId | undefined;
+  activeMaterials: Set<THREE.Material>;
   activeTextures: Set<THREE.Texture>;
   getPresetTextures: (id: MaterialPresetId) => ProceduralMaterialTextures;
+  getToonGradientMap: () => THREE.DataTexture;
 }): void {
-  const {mesh, mat, presetId, activeTextures, getPresetTextures} = params;
-  const cleanPresetId = isMaterialPresetId(presetId) ? presetId : undefined;
-  mesh.userData.materialPreset = cleanPresetId;
-  mat.userData.materialPreset = cleanPresetId;
-
-  applyPresetConfigToPhysicalMaterial({
+  const {
+    three,
+    mesh,
     mat,
+    presetId,
+    activeMaterials,
+    activeTextures,
+    getPresetTextures,
+    getToonGradientMap,
+  } = params;
+  const cleanPresetId = isMaterialPresetId(presetId) ? presetId : undefined;
+  const targetClass = getExpectedThreeClass(cleanPresetId);
+  const kind = mesh.userData.kind as PrimitiveKind | undefined;
+
+  let activeMat = mat;
+  if (!isMaterialMatchingClass(mat, targetClass)) {
+    const colorFromMat =
+      'color' in mat && (mat as THREE.MeshBasicMaterial).color
+        ? `#${(mat as THREE.MeshBasicMaterial).color.getHexString().toUpperCase()}`
+        : undefined;
+    const preservedColor = normalizeHexColor(
+      (mesh.userData.colorHex as string | undefined) ?? colorFromMat ?? DEFAULT_OBJECT_COLOR
+    );
+    const hasCustomMap = Boolean(mesh.userData.loadedTextureAssetId);
+    const customMap =
+      hasCustomMap && 'map' in mat ? ((mat as THREE.MeshBasicMaterial).map ?? null) : null;
+    const flat =
+      'flatShading' in mat
+        ? Boolean((mat as THREE.MeshStandardMaterial).flatShading)
+        : kind === 'plane' || kind === 'cube';
+
+    const nextMat = createThreeMaterialForPreset({
+      three,
+      presetId: cleanPresetId,
+      colorHex: preservedColor,
+      side: mat.side,
+      flatShading: flat,
+      polygonOffset: mat.polygonOffset,
+      polygonOffsetFactor: mat.polygonOffsetFactor,
+      polygonOffsetUnits: mat.polygonOffsetUnits,
+      customMap,
+      getToonGradientMap,
+    });
+    if ('roughnessMap' in mat) {
+      const oldStd = mat as THREE.MeshStandardMaterial;
+      oldStd.roughnessMap = null;
+      oldStd.normalMap = null;
+    }
+    if ('map' in mat) {
+      (mat as THREE.MeshBasicMaterial).map = null;
+    }
+    if (activeMaterials.has(mat)) {
+      activeMaterials.delete(mat);
+      mat.dispose();
+    }
+    activeMaterials.add(nextMat);
+    mesh.material = nextMat;
+    activeMat = nextMat;
+  }
+
+  mesh.userData.materialPreset = cleanPresetId;
+  activeMat.userData.materialPreset = cleanPresetId;
+
+  applyPresetConfigToMaterial({
+    mat: activeMat,
     presetId: cleanPresetId,
-    kind: mesh.userData.kind as PrimitiveKind | undefined,
+    kind,
     hasCustomMap: Boolean(mesh.userData.loadedTextureAssetId),
     activeTextures,
     getPresetTextures,
+    getToonGradientMap,
   });
 
-  applySurfacePropsToMeshMaterial({mesh, mat});
+  applySurfacePropsToMeshMaterial({mesh, mat: activeMat});
 }

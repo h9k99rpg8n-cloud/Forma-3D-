@@ -1,4 +1,6 @@
-import {ArrowLeft, CircleDashed, Copy, FlipHorizontal2, Grid2x2Plus, LockOpen, Palette, Scissors, Trash2} from 'lucide-react';
+import {ArrowLeft, Bone, CircleDashed, Copy, FlipHorizontal2, Grid2x2Plus, LockOpen, Palette, Scissors, Trash2} from 'lucide-react';
+import {BoneDockControls, BoneModelingDockItems} from '../bones/BoneModelingDockItems';
+import {isBoneEligibleKind} from '../bones/boneTypes';
 import {SceneObjectRecord, SelectionSubMode, SubElementTarget, TransformToolMode} from '../types/forma';
 import {CameraDockItems} from './CameraDockItems';
 import {CutDockItems} from './CutDockItems';
@@ -9,7 +11,7 @@ import {LightDockExtraItems} from './LightDockExtraItems';
 import {MaterialDockItems} from './MaterialDockItems';
 import {MirrorDockControls, MirrorDockItems} from './MirrorDockItems';
 import {PrimitiveIcon} from './PrimitiveIcon';
-import {isSegmentablePrimitiveKind} from './primitiveSegments';
+import {getSegmentsControlLabel, isSegmentablePrimitiveKind} from './primitiveSegments';
 import {isCameraKind} from './sceneCameraCatalog';
 import {SubModeDockItems} from './SubModeDockItems';
 import {isTextKind} from './textCatalog';
@@ -31,6 +33,7 @@ export function SelectedDockItems(props: {
   bevelActive: boolean;
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
+  bones: BoneDockControls;
   dockButtonBase: string;
   onDeselect: () => void;
   onUnlockObject: (objectId: string) => void;
@@ -66,7 +69,7 @@ export function SelectedDockItems(props: {
 }) {
   const {
     selectedObject, isLocked, activePanel, activeTool, subMode, subTarget,
-    materialDockOpen, segmentsStripOpen, extrudeActive, mergeActive, bevelActive, cutSession, mirror, dockButtonBase,
+    materialDockOpen, segmentsStripOpen, extrudeActive, mergeActive, bevelActive, cutSession, mirror, bones, dockButtonBase,
     onDeselect, onUnlockObject, onDuplicateObject, onRequestDeleteObject,
     onSelectSubMode, onSelectTransformGroup, onStartExtrude, onStartMerge, onStartBevel, onSubdivide, onToggleSegments,
     onStartCut, onSetCutTool, onApplyCut, onCancelCut,
@@ -106,7 +109,8 @@ export function SelectedDockItems(props: {
   if (!isLocked && mirror.session && !isLight && !isText && subMode === 'object') {
     return (
       <MirrorDockItems
-        mirrorSession={mirror.session} dockButtonBase={dockButtonBase}
+        mirrorSession={mirror.session} activeAxes={mirror.activeAxes} dockButtonBase={dockButtonBase}
+        onEnterFreePlane={mirror.onEnterFreePlane}
         onCancelMirror={mirror.onCancel} onSetMirrorTool={mirror.onSetTool}
         onAcceptMirror={mirror.onAccept} onDisableMirror={mirror.onDisable}
       />
@@ -129,6 +133,15 @@ export function SelectedDockItems(props: {
         onExitMaterial={onExitMaterial} onOpenMaterialPresets={onOpenMaterialPresets}
         onOpenColor={onOpenMaterialColor} onOpenTexture={onOpenMaterialTexture}
         onOpenSurface={onOpenMaterialSurface} onOpenSceneList={onOpenSceneList}
+      />
+    );
+  }
+
+  if (!isLocked && bones.open && bones.eligible && subMode === 'object') {
+    return (
+      <BoneModelingDockItems
+        selectedObject={selectedObject} activeTool={activeTool} bones={bones}
+        dockButtonBase={dockButtonBase} onSelectTransformGroup={onSelectTransformGroup} onOpenSceneList={onOpenSceneList}
       />
     );
   }
@@ -162,6 +175,7 @@ export function SelectedDockItems(props: {
   const lockedCls = isLocked ? 'opacity-35 cursor-not-allowed' : '';
   const mirrorOn = Boolean(selectedObject.mirrorEnabled);
   const canEditSegments = !isLight && isSegmentablePrimitiveKind(selectedObject.kind);
+  const segmentsLabel = getSegmentsControlLabel(selectedObject.kind);
 
   return (
     <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">
@@ -189,12 +203,12 @@ export function SelectedDockItems(props: {
               type="button"
               disabled={isLocked}
               onClick={onToggleSegments}
-              aria-label="Segmentos"
+              aria-label={segmentsLabel}
               aria-pressed={segmentsStripOpen}
               className={`${dockButtonBase} ${lockedCls} ${segmentsStripOpen ? 'bg-teal-500/20 text-teal-300' : 'text-white hover:bg-white/8'}`}
             >
               <CircleDashed className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
-              <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Segmentos</span>
+              <span className="text-[10px] font-medium leading-tight whitespace-nowrap">{segmentsLabel}</span>
             </button>
           )}
 
@@ -226,6 +240,20 @@ export function SelectedDockItems(props: {
             <FlipHorizontal2 className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Espejo</span>
           </button>
+
+          {isBoneEligibleKind(selectedObject.kind) && (
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={bones.onEnter}
+              aria-label="Huesos del objeto"
+              aria-pressed={bones.bones.length > 0}
+              className={`${dockButtonBase} ${lockedCls} ${bones.bones.length > 0 ? 'bg-amber-500/18 text-amber-300' : 'text-white hover:bg-white/8'}`}
+            >
+              <Bone className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+              <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Huesos</span>
+            </button>
+          )}
         </>
       )}
 

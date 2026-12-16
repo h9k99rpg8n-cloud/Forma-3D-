@@ -118,14 +118,34 @@ export async function exportSceneToModel(params: {
         tempMaterials.push(std);
         exportMat = std;
       } else {
-        const srcMat = src.material as
-          | THREE.MeshPhysicalMaterial
-          | THREE.MeshStandardMaterial
-          | undefined;
-        const cloned = srcMat
-          ? srcMat.clone()
-          : new three.MeshPhysicalMaterial({color: '#9CA3AF'});
-        if (cloned.map || cloned.normalMap || cloned.roughnessMap) {
+        const srcMat = src.material as THREE.Material | undefined;
+        let cloned: THREE.Material;
+        if (
+          srcMat &&
+          (srcMat.type === 'MeshPhysicalMaterial' ||
+            srcMat.type === 'MeshStandardMaterial' ||
+            srcMat.type === 'MeshBasicMaterial')
+        ) {
+          cloned = srcMat.clone();
+        } else {
+          const fallbackColor =
+            srcMat && 'color' in srcMat && (srcMat as THREE.MeshBasicMaterial).color
+              ? (srcMat as THREE.MeshBasicMaterial).color.clone()
+              : new three.Color('#9CA3AF');
+          const fallbackMap =
+            srcMat && 'map' in srcMat ? (srcMat as THREE.MeshBasicMaterial).map : null;
+          cloned = new three.MeshStandardMaterial({
+            color: fallbackColor,
+            map: fallbackMap,
+            roughness: 0.65,
+            metalness: 0.05,
+            side: srcMat?.side ?? three.FrontSide,
+            transparent: Boolean(srcMat?.transparent),
+            opacity: srcMat?.opacity ?? 1,
+          });
+        }
+        const maybeStd = cloned as Partial<THREE.MeshStandardMaterial>;
+        if (maybeStd.map || maybeStd.normalMap || maybeStd.roughnessMap) {
           hasTextures = true;
         }
         tempMaterials.push(cloned);

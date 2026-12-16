@@ -52,6 +52,25 @@ function TorusSvgIcon({className = 'w-5 h-5'}: {className?: string}) {
   );
 }
 
+function PrismSvgIcon({className = 'w-5 h-5'}: {className?: string}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <polygon points="12,3.5 4.5,8 12,11.5 19.5,8" />
+      <path d="M4.5 8v8L12 20.5 19.5 16V8" />
+      <line x1="12" y1="11.5" x2="12" y2="20.5" />
+    </svg>
+  );
+}
+
 export function getLightSvgSrc(kind: LightKind): string {
   return LIGHT_SVG_SRC[kind];
 }
@@ -75,6 +94,10 @@ export function PrimitiveIcon({kind, className = 'w-5 h-5'}: PrimitiveIconProps)
 
   if (kind === 'torus') {
     return <TorusSvgIcon className={className} />;
+  }
+
+  if (kind === 'prism') {
+    return <PrismSvgIcon className={className} />;
   }
 
   const Icon = MESH_ICONS[kind] ?? Box;

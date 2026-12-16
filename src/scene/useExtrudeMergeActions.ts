@@ -4,7 +4,8 @@ import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshDa
 import {HistoryActionType} from './historyCommands';
 import {extrudeMeshFace} from './meshExtrude';
 import {findNearestVertexIndex, mergeMeshVertices, VertexMergePositionMode} from './meshVertexMerge';
-import {buildMirroredEditableMesh, detectEditedPlaneSide, findClosestFaceByCentroid} from './mirrorGeometry';
+import {resolveActiveMirrorPlanes} from './mirrorCatalog';
+import {buildMultiPlaneMirroredMesh, findClosestFaceByCentroid} from './mirrorGeometry';
 import {isEditablePrimitiveKind} from './sceneCameraCatalog';
 import {SceneEngineController} from './SceneEngine';
 import {applySubTransformMeshUpdate} from './sceneObjectUpdates';
@@ -83,9 +84,10 @@ export function useExtrudeMergeActions(params: {
       const res = extrudeMeshFace(baseMesh, faceIndex, dist);
       if (!res) return null;
       const obj = objectsRef.current.find((item) => item.id === objectId);
-      if (obj?.mirrorEnabled && obj.mirrorPlane) {
-        const side = detectEditedPlaneSide(baseMesh, baseMesh.faces[faceIndex] ?? [], obj.mirrorPlane);
-        const mirroredMesh = buildMirroredEditableMesh(res.meshData, obj.mirrorPlane, side);
+      const planes = obj ? resolveActiveMirrorPlanes(obj) : [];
+      if (planes.length > 0) {
+        const editedVerts = baseMesh.faces[faceIndex] ?? [];
+        const mirroredMesh = buildMultiPlaneMirroredMesh(res.meshData, planes, editedVerts);
         const targetFaceIdx = findClosestFaceByCentroid(mirroredMesh, res.centroid);
         return {
           meshData: mirroredMesh, extrudedFaceIndex: targetFaceIdx,
@@ -207,9 +209,9 @@ export function useExtrudeMergeActions(params: {
 
       let finalMesh = res.meshData;
       let finalVertexIdx = res.mergedVertexIndex;
-      if (obj.mirrorEnabled && obj.mirrorPlane) {
-        const side = detectEditedPlaneSide(meshData, [mergeSession.sourceIndex, targetIndex], obj.mirrorPlane);
-        finalMesh = buildMirroredEditableMesh(res.meshData, obj.mirrorPlane, side);
+      const planes = resolveActiveMirrorPlanes(obj);
+      if (planes.length > 0) {
+        finalMesh = buildMultiPlaneMirroredMesh(res.meshData, planes, [mergeSession.sourceIndex, targetIndex]);
         finalVertexIdx = findClosestVertexIndex(finalMesh.vertices, res.centroid);
       }
 

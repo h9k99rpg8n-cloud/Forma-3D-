@@ -1,6 +1,9 @@
 import {useState} from 'react';
-import {InlineTransformStrip, TransformStripTarget} from '../scene/InlineTransformStrip';
+import {AnimationBoneEditorPanel} from '../bones/AnimationBoneEditorPanel';
+import {makeBoneTrackId} from '../bones/boneTypes';
+import {useObjectBonesState} from '../bones/useObjectBonesState';
 import {ContextualPanelId} from '../scene/BottomContextualBar';
+import {InlineTransformStrip, TransformStripTarget} from '../scene/InlineTransformStrip';
 import {AnimationClipRecord, SceneGroupRecord, SceneObjectRecord, TransformToolMode} from '../types/forma';
 import {AnimationBottomDock} from './AnimationBottomDock';
 import {AnimationClipsPopover} from './AnimationClipsPopover';
@@ -12,6 +15,7 @@ import {useSceneAnimationState} from './useSceneAnimationState';
 
 interface AnimationWorkspaceHudProps {
   anim: ReturnType<typeof useSceneAnimationState>;
+  bones: ReturnType<typeof useObjectBonesState>;
   selectedObject: SceneObjectRecord | null;
   selectedGroup: SceneGroupRecord | null;
   selectedLocked: boolean;
@@ -41,6 +45,7 @@ interface AnimationWorkspaceHudProps {
 
 export function AnimationWorkspaceHud({
   anim,
+  bones,
   selectedObject,
   selectedGroup,
   selectedLocked,
@@ -69,30 +74,55 @@ export function AnimationWorkspaceHud({
       ? selectedGroup.visible !== false
       : false;
 
-  const baseTargetPose: ObjectTransformTuple | null = selectedTarget
-    ? {
-        position: [...selectedTarget.position],
-        rotation: selectedTarget.rotation ? [...selectedTarget.rotation] : [0, 0, 0],
-        scale: selectedTarget.scale ? [...selectedTarget.scale] : [1, 1, 1],
-      }
-    : null;
+  const activeBone =
+    !selectedGroup && selectedObject && bones.canEditSelectedBones ? bones.selectedBone : null;
+  const boneTrackId =
+    selectedObject && activeBone ? makeBoneTrackId(selectedObject.id, activeBone.id) : null;
+  const boneTrackLabel =
+    selectedObject && activeBone ? `${selectedObject.name} · ${activeBone.name}` : null;
 
+  const baseTargetPose: ObjectTransformTuple | null =
+    selectedObject && activeBone
+      ? {
+          position: [...activeBone.position],
+          rotation: [...activeBone.rotation],
+          scale: [1, 1, 1],
+        }
+      : selectedTarget
+        ? {
+            position: [...selectedTarget.position],
+            rotation: selectedTarget.rotation ? [...selectedTarget.rotation] : [0, 0, 0],
+            scale: selectedTarget.scale ? [...selectedTarget.scale] : [1, 1, 1],
+          }
+        : null;
+
+  const liveBoneMatch =
+    selectedObject &&
+    activeBone &&
+    bones.liveBoneAnimPose?.objectId === selectedObject.id &&
+    bones.liveBoneAnimPose?.boneId === activeBone.id
+      ? bones.liveBoneAnimPose
+      : null;
+
+  const trackKeyForEval = boneTrackId ?? selectedTarget?.id ?? null;
   const currentEvaluatedPose =
-    selectedTarget && baseTargetPose
-      ? liveAnimPose?.id === selectedTarget.id
-        ? liveAnimPose
-        : (evaluateTrackAtTime(
-            anim.activeAnimation?.tracks[selectedTarget.id],
-            anim.currentTime
-          ) ?? baseTargetPose)
+    trackKeyForEval && baseTargetPose
+      ? liveBoneMatch
+        ? liveBoneMatch
+        : !boneTrackId && liveAnimPose?.id === trackKeyForEval
+          ? liveAnimPose
+          : (evaluateTrackAtTime(
+              anim.activeAnimation?.tracks[trackKeyForEval],
+              anim.currentTime
+            ) ?? baseTargetPose)
       : null;
 
   const activeStripTarget: TransformStripTarget | null =
     selectedTarget && currentEvaluatedPose
       ? {
-          id: selectedTarget.id,
-          name: selectedTarget.name,
-          kind: selectedObject?.kind,
+          id: boneTrackId ?? selectedTarget.id,
+          name: boneTrackLabel ?? selectedTarget.name,
+          kind: activeBone ? undefined : selectedObject?.kind,
           position: currentEvaluatedPose.position,
           rotation: currentEvaluatedPose.rotation,
           scale: currentEvaluatedPose.scale,
@@ -104,11 +134,20 @@ export function AnimationWorkspaceHud({
     Boolean(activeStripTarget && targetVisible) &&
     !selectedLocked &&
     stripMode !== null &&
+    !(activeBone && stripMode === 'scale') &&
     numericStripOpen &&
     activePanel === null;
 
   const handleAddKeyframe = () => {
     if (!selectedTarget || !targetVisible || selectedLocked) return;
+    if (selectedObject && activeBone && boneTrackId && boneTrackLabel) {
+      anim.addKeyframeAtCurrentTime(boneTrackId, boneTrackLabel, {
+        position: [...activeBone.position],
+        rotation: [...activeBone.rotation],
+        scale: [1, 1, 1],
+      });
+      return;
+    }
     anim.addKeyframeAtCurrentTime(selectedTarget.id, selectedTarget.name, {
       position: [...selectedTarget.position],
       rotation: selectedTarget.rotation ? [...selectedTarget.rotation] : [0, 0, 0],
@@ -117,6 +156,9 @@ export function AnimationWorkspaceHud({
   };
 
   const suggestedName = `Animación ${anim.animations.length + 1}`;
+  const showBoneEditor = Boolean(
+    bones.boneEditorOpen && bones.canEditSelectedBones && selectedObject && activePanel === null
+  );
 
   return (
     <>
@@ -128,6 +170,26 @@ export function AnimationWorkspaceHud({
           paddingRight: 'calc(max(env(safe-area-inset-right, 0px), 6px) + 0.65rem)',
         }}
       >
+        {showBoneEditor && selectedObject && (
+          <AnimationBoneEditorPanel
+            selectedObject={selectedObject}
+            selectedBone={activeBone}
+            selectedBoneId={bones.selectedBoneId}
+            activeTool={activeTool}
+            onSelectBone={bones.setSelectedBoneId}
+            onSelectTransformGroup={onSelectTransformGroup}
+            onAddBone={(parentId) => bones.addBoneToObject(selectedObject.id, parentId ?? null)}
+            onUpdateBoneProps={(boneId, patch) =>
+              bones.updateBoneProps(selectedObject.id, boneId, patch)
+            }
+            onDeleteBone={(boneId) => bones.deleteBoneFromObject(selectedObject.id, boneId)}
+            onResetBonePose={(boneId) => bones.resetBoneAnimPose(selectedObject.id, boneId)}
+            onResetSkeletonPose={() => bones.resetSkeletonAnimPose(selectedObject.id)}
+            onAddBoneKeyframe={handleAddKeyframe}
+            onClose={() => bones.setBoneEditorOpen(false)}
+          />
+        )}
+
         {canShowStrip && stripMode && activeStripTarget && (
           <div className="w-full flex justify-center">
             <InlineTransformStrip
@@ -136,9 +198,27 @@ export function AnimationWorkspaceHud({
               subTarget={null}
               subValues={null}
               selectedObject={activeStripTarget}
-              onPreviewTransform={onPreviewAnimTransform}
-              onCommitNumericTransform={onCommitAnimNumericTransform}
-              onResetGroup={onResetAnimTransformGroup}
+              onPreviewTransform={(_id, pos, rot, scl) => {
+                if (selectedObject && activeBone) {
+                  bones.previewBoneAnimNumeric(selectedObject.id, activeBone.id, pos, rot, scl);
+                } else {
+                  onPreviewAnimTransform(_id, pos, rot, scl);
+                }
+              }}
+              onCommitNumericTransform={(id, mode, vals) => {
+                if (selectedObject && activeBone) {
+                  bones.commitBoneAnimNumeric(selectedObject.id, activeBone.id, mode, vals);
+                } else {
+                  onCommitAnimNumericTransform(id, mode, vals);
+                }
+              }}
+              onResetGroup={(id, mode) => {
+                if (selectedObject && activeBone) {
+                  bones.resetBoneAnimPose(selectedObject.id, activeBone.id, mode);
+                } else {
+                  onResetAnimTransformGroup(id, mode);
+                }
+              }}
               onPreviewSubTransform={() => {}}
               onCommitNumericSubTransform={() => {}}
               onResetSubGroup={() => {}}
@@ -162,6 +242,8 @@ export function AnimationWorkspaceHud({
           selectedObject={selectedObject}
           selectedGroup={selectedGroup}
           selectedLocked={selectedLocked}
+          boneTrackId={boneTrackId}
+          boneTrackLabel={boneTrackLabel}
           selectedKeyframeId={anim.selectedKeyframeId}
           canUndo={canUndo}
           canRedo={canRedo}
@@ -190,8 +272,11 @@ export function AnimationWorkspaceHud({
           activeTool={activeTool}
           animationsCount={anim.animations.length}
           clipsModalOpen={clipsOpen}
+          bonesEditorOpen={showBoneEditor}
+          boneSelected={Boolean(activeBone)}
           sceneListOpen={activePanel === 'scene'}
           onSelectTransformGroup={onSelectTransformGroup}
+          onToggleBonesEditor={() => bones.setBoneEditorOpen(!bones.boneEditorOpen)}
           onOpenClipsModal={() => setClipsOpen(true)}
           onOpenSceneList={onOpenSceneList}
         />

@@ -77,7 +77,8 @@ export function AddPrimitiveSheet({
 
         <div className="grid grid-cols-2 gap-2.5">
           {PRIMITIVE_CATALOG.map((item, idx) => {
-            const isFullWidth = idx === PRIMITIVE_CATALOG.length - 1;
+            const isFullWidth =
+              PRIMITIVE_CATALOG.length % 2 === 1 && idx === PRIMITIVE_CATALOG.length - 1;
             return (
               <button
                 key={item.kind}

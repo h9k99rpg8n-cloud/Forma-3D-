@@ -30,7 +30,9 @@ export function MaterialDockItems({
   const hasCustomSurface =
     (selectedObject.emissiveIntensity ?? 0) > 0.001 ||
     (selectedObject.opacity ?? 1) < 0.999 ||
-    typeof selectedObject.roughness === 'number';
+    typeof selectedObject.roughness === 'number' ||
+    typeof selectedObject.metalness === 'number' ||
+    typeof selectedObject.clearcoat === 'number';
 
   return (
     <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">

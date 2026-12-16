@@ -178,6 +178,8 @@ export function createDefaultEditableMesh(
       return createPlaneMeshData();
     case 'cylinder':
       return createCylinderMeshData(seg);
+    case 'prism':
+      return createCylinderMeshData(seg, 0.72, 0.75);
     case 'uv_sphere':
       return createUvSphereMeshData(0.75, seg, computeSphereHeightSegments(seg));
     case 'capsule':

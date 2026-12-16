@@ -1,9 +1,11 @@
 import type {AnimationBasePoseMap, ObjectTransformTuple} from '../animation/animationTypes';
+import type {BoneControllerPayload, BoneEditMode} from '../bones/boneSceneController';
 import {
   AnimationClipRecord,
   DelkaFilterId,
   EditableMeshData,
   MaterialPresetId,
+  MirrorAxis,
   ObjectMirrorPlane,
   ScaleAccessibilityMode,
   SceneFolderRecord,
@@ -20,6 +22,7 @@ import {GraphicsCapabilities} from './graphicsProbe';
 import {MirrorLineVisualStyle} from './mirrorCatalog';
 import type {ModelExportFormat, ModelExportResult} from './modelExporter';
 import {LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
+import {SelectionOutlineStyle} from './selectionOutlines';
 import {TextPropsPatch} from './textCatalog';
 import {ObjectTransformPayload} from './transformController';
 
@@ -38,6 +41,9 @@ export interface SceneEngineController {
   setScaleMode: (mode: ScaleAccessibilityMode) => void;
   setCutPlaneStyle: (colorHex: string, opacity: number) => void;
   setMirrorStyle: (style: Partial<MirrorLineVisualStyle>) => void;
+  setSelectionOutlineStyle: (style: Partial<SelectionOutlineStyle>) => void;
+  setGizmosVisible: (visible: boolean) => void;
+  setGizmoSize: (size: number) => void;
   getGraphicsInfo: () => GraphicsCapabilities;
   setToolMode: (tool: TransformToolMode) => void;
   setSubMode: (mode: SelectionSubMode) => void;
@@ -46,6 +52,7 @@ export interface SceneEngineController {
   setExtraSelectedFaces: (faceIndices: number[]) => void;
   previewObjectMeshData: (objectId: string, meshData: EditableMeshData) => void;
   setCutPlaneMode: (active: boolean, tool?: 'move' | 'rotate') => void;
+  snapCutPlaneAxis: (axis: MirrorAxis) => void;
   getCutPlaneLocalData: (
     objectId: string
   ) => {point: [number, number, number]; normal: [number, number, number]} | null;
@@ -121,6 +128,15 @@ export interface SceneEngineController {
   stopAnimationPlayback: () => number;
   restoreAnimationBasePoses: (basePoses: AnimationBasePoseMap) => void;
   getNodeTransform: (objectId: string) => ObjectTransformTuple | null;
+  setBoneContext: (ctx: {mode: BoneEditMode; objectId: string | null; boneId: string | null}) => void;
+  syncObjectBones: (records: SceneObjectRecord[]) => void;
+  previewBoneAnimTransform: (
+    objectId: string,
+    boneId: string,
+    position: [number, number, number],
+    rotation: [number, number, number],
+    scale: [number, number, number]
+  ) => void;
   dispose: () => void;
 }
 
@@ -137,6 +153,9 @@ export interface MountSceneEngineParams {
   initialCutPlaneColor?: string;
   initialCutPlaneOpacity?: number;
   initialMirrorStyle?: Partial<MirrorLineVisualStyle>;
+  initialSelectionOutline?: Partial<SelectionOutlineStyle>;
+  initialShowGizmos?: boolean;
+  initialGizmoSize?: number;
   onProgress: (update: SceneProgressUpdate) => void;
   onCameraQuaternion: (q: [number, number, number, number]) => void;
   onSelectObject: (objectId: string | null) => void;
@@ -152,6 +171,11 @@ export interface MountSceneEngineParams {
   onLightPropsLive?: (objectId: string, patch: LightPropsPatch) => void;
   onLightPropsCommit?: (objectId: string, patch: LightPropsPatch) => void;
   onSkyAssetMissing?: (fileName?: string) => void;
+  onSelectBone?: (objectId: string, boneId: string) => void;
+  onBoneRestLive?: (payload: BoneControllerPayload) => void;
+  onBoneRestCommit?: (payload: BoneControllerPayload) => void;
+  onBoneAnimLive?: (payload: BoneControllerPayload) => void;
+  onBoneAnimCommit?: (payload: BoneControllerPayload) => void;
   onContextLost: (lost: boolean) => void;
   isCancelled: () => boolean;
 }

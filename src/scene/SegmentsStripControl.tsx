@@ -5,6 +5,7 @@ import {
   clampPrimitiveSegments,
   getDefaultPrimitiveSegments,
   getObjectSegments,
+  getSegmentsControlLabel,
   MAX_PRIMITIVE_SEGMENTS,
   MIN_PRIMITIVE_SEGMENTS,
 } from './primitiveSegments';
@@ -25,6 +26,8 @@ export function SegmentsStripControl({
 }: SegmentsStripControlProps) {
   const currentSegments = getObjectSegments(selectedObject);
   const defaultSegments = getDefaultPrimitiveSegments(selectedObject.kind);
+  const label = getSegmentsControlLabel(selectedObject.kind);
+  const lowerLabel = label.toLowerCase();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(currentSegments));
   const latestSliderRef = useRef(currentSegments);
@@ -58,7 +61,7 @@ export function SegmentsStripControl({
   return (
     <div
       role="region"
-      aria-label={`Segmentos de ${selectedObject.name}`}
+      aria-label={`${label} de ${selectedObject.name}`}
       onPointerDown={stopSceneEventBleed}
       onTouchStart={stopSceneEventBleed}
       className="pointer-events-auto max-w-full rounded-full sm:rounded-2xl bg-[#141821]/92 border border-white/15 shadow-2xl px-2.5 py-1.5 backdrop-blur-md animate-forma-fade overflow-x-auto no-scrollbar"
@@ -66,7 +69,7 @@ export function SegmentsStripControl({
       <div className="flex items-center gap-2 min-w-max">
         <span className="inline-flex items-center gap-1.5 pl-1 text-base font-semibold text-teal-300">
           <CircleDashed className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Segmentos</span>
+          <span>{label}</span>
         </span>
 
         <input
@@ -75,7 +78,7 @@ export function SegmentsStripControl({
           max={MAX_PRIMITIVE_SEGMENTS}
           step={1}
           value={currentSegments}
-          aria-label="Cantidad de segmentos"
+          aria-label={`Cantidad de ${lowerLabel}`}
           onChange={(e) => {
             const next = Number(e.target.value);
             latestSliderRef.current = next;
@@ -95,7 +98,7 @@ export function SegmentsStripControl({
             autoComplete="off"
             autoCorrect="off"
             value={editing ? draft : String(currentSegments)}
-            aria-label="Número de segmentos"
+            aria-label={`Número de ${lowerLabel}`}
             onFocus={() => {
               setEditing(true);
               setDraft(String(currentSegments));
@@ -127,7 +130,7 @@ export function SegmentsStripControl({
           <button
             type="button"
             onClick={() => onCommitSegments(selectedObject.id, defaultSegments)}
-            aria-label={`Restablecer segmentos a ${defaultSegments}`}
+            aria-label={`Restablecer ${lowerLabel} a ${defaultSegments}`}
             title={`Restablecer a ${defaultSegments}`}
             className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/12 text-[#D1D5DB] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
           >
@@ -138,7 +141,7 @@ export function SegmentsStripControl({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar segmentos"
+          aria-label={`Cerrar ${lowerLabel}`}
           className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/12 text-[#D1D5DB] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
         >
           <X className="w-4 h-4" aria-hidden="true" />

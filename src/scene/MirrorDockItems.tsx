@@ -1,9 +1,13 @@
-import {Check, EyeOff, Move, RotateCw, X} from 'lucide-react';
+import {Check, EyeOff, Move, RotateCw, SlidersHorizontal, X} from 'lucide-react';
+import {MirrorAxis} from '../types/forma';
 import {MirrorModeSession} from './useMirrorActions';
 
 export interface MirrorDockControls {
   session: MirrorModeSession | null;
+  activeAxes: MirrorAxis[];
   onStart: () => void;
+  onEnterFreePlane: () => void;
+  onToggleAxis: (axis: MirrorAxis) => void;
   onSetTool: (tool: 'move' | 'rotate') => void;
   onAccept: () => void;
   onCancel: () => void;
@@ -12,7 +16,9 @@ export interface MirrorDockControls {
 
 interface MirrorDockItemsProps {
   mirrorSession: MirrorModeSession;
+  activeAxes: MirrorAxis[];
   dockButtonBase: string;
+  onEnterFreePlane: () => void;
   onCancelMirror: () => void;
   onSetMirrorTool: (tool: 'move' | 'rotate') => void;
   onAcceptMirror: () => void;
@@ -21,23 +27,82 @@ interface MirrorDockItemsProps {
 
 export function MirrorDockItems({
   mirrorSession,
+  activeAxes,
   dockButtonBase,
+  onEnterFreePlane,
   onCancelMirror,
   onSetMirrorTool,
   onAcceptMirror,
   onDisableMirror,
 }: MirrorDockItemsProps) {
+  if (mirrorSession.mode === 'axes') {
+    const hasActiveMirror = activeAxes.length > 0 || mirrorSession.isRepositioning;
+    return (
+      <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">
+        <button
+          type="button"
+          onClick={onCancelMirror}
+          aria-label="Cerrar selector de ejes"
+          className={`${dockButtonBase} text-[#D1D5DB] hover:bg-white/8 active:scale-[0.95]`}
+        >
+          <X className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+          <span className="text-[10px] font-medium leading-tight whitespace-nowrap">
+            Cerrar
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onEnterFreePlane}
+          aria-label="Colocar línea de espejo libre"
+          className={`${dockButtonBase} text-white hover:bg-white/8 active:scale-[0.95]`}
+        >
+          <SlidersHorizontal className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+          <span className="text-[10px] font-medium leading-tight whitespace-nowrap">
+            Plano libre
+          </span>
+        </button>
+
+        {hasActiveMirror && (
+          <button
+            type="button"
+            onClick={() => onDisableMirror(mirrorSession.objectId)}
+            aria-label="Desactivar espejo"
+            className={`${dockButtonBase} text-rose-300 hover:bg-rose-500/15 active:scale-[0.95]`}
+          >
+            <EyeOff className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-tight whitespace-nowrap">
+              Desactivar
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onAcceptMirror}
+          aria-label="Listo con ejes de espejo"
+          className={`${dockButtonBase} bg-sky-500/25 text-sky-200 hover:bg-sky-500/35 active:scale-[0.95]`}
+        >
+          <Check className="w-[20px] h-[20px]" strokeWidth={2.1} aria-hidden="true" />
+          <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">
+            Listo
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">
       <button
         type="button"
         onClick={onCancelMirror}
-        aria-label="Cancelar espejo"
+        aria-label="Volver a ejes de espejo"
         className={`${dockButtonBase} text-[#D1D5DB] hover:bg-white/8 active:scale-[0.95]`}
       >
         <X className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
         <span className="text-[10px] font-medium leading-tight whitespace-nowrap">
-          Cancelar
+          Ejes
         </span>
       </button>
 

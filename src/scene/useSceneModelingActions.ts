@@ -80,12 +80,16 @@ export function useSceneModelingActions(params: {
   }, []);
 
   const subdivideSelectedObject = useCallback(
-    (mode: SubdivideMode = 'simple', level: SubdivideLevel = 1): boolean => {
+    (
+      mode: SubdivideMode = 'simple',
+      level: SubdivideLevel = 1,
+      amount?: number
+    ): boolean => {
       const id = selectedIdRef.current;
       const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
       const meshData = obj ? getEditableMesh(obj) : null;
       if (!obj || !meshData) return false;
-      const res = subdivideEditableMesh(meshData, mode, level);
+      const res = subdivideEditableMesh(meshData, mode, level, amount);
       if (!res.ok) {
         setModelingNotice(res.reason);
         return false;
@@ -95,14 +99,20 @@ export function useSceneModelingActions(params: {
       controllerRef.current?.previewObjectMeshData(obj.id, res.meshData);
       const nextObjects = applySubTransformMeshUpdate(objectsRef.current, obj.id, res.meshData);
       commitObjects(nextObjects, obj.id);
-      const modeLabel = mode === 'rounded' ? 'Redondeada' : 'Simple';
+      const modeLabel =
+        mode === 'blender'
+          ? 'Suave Blender'
+          : mode === 'rounded'
+            ? 'Redondeada'
+            : 'Simple';
+      const pctSuffix = amount !== undefined ? ` · ${amount}%` : '';
       recordStep({
         actionType: 'subdivide',
-        objectName: `${obj.name} (${modeLabel} nivel ${level})`,
+        objectName: `${obj.name} (${modeLabel} nivel ${level}${pctSuffix})`,
         objects: nextObjects,
         targetId: obj.id,
       });
-      setModelingNotice(`${modeLabel} · Nivel ${level} · ${res.meshData.faces.length} caras`);
+      setModelingNotice(`${modeLabel} · Nivel ${level}${pctSuffix} · ${res.meshData.faces.length} caras`);
       return true;
     },
     [clearSubSessions, commitObjects, controllerRef, getEditableMesh, objectsRef, recordStep, selectedIdRef]
@@ -124,8 +134,11 @@ export function useSceneModelingActions(params: {
     startCutMode: cut.startCutMode,
     setCutPlaneTool: cut.setCutPlaneTool,
     applyCutPlane: cut.applyCutPlane,
+    applyCutByAxis: cut.applyCutByAxis,
     cancelCutMode: cut.cancelCutMode,
     startMirrorPlacement: mirror.startMirrorPlacement,
+    enterFreeMirrorPlane: mirror.enterFreeMirrorPlane,
+    toggleMirrorAxis: mirror.toggleMirrorAxis,
     setMirrorLineTool: mirror.setMirrorLineTool,
     acceptMirrorPlacement: mirror.acceptMirrorPlacement,
     cancelMirrorPlacement: mirror.cancelMirrorPlacement,

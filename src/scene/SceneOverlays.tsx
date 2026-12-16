@@ -98,7 +98,11 @@ interface SceneOverlaysProps {
   onToggleMultiSelectId: (id: string) => void;
   onCreateGroupFromSelection: () => void;
   onCreateModelFromSelection: () => void;
-  onApplySubdivide: (mode: SubdivideMode, level: SubdivideLevel) => boolean;
+  onApplySubdivide: (
+    mode: SubdivideMode,
+    level: SubdivideLevel,
+    amount?: number
+  ) => boolean;
   separatePickerOpen: boolean;
   separateTargetObject: SceneObjectRecord | null;
   onCloseSeparatePicker: () => void;

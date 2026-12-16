@@ -1,10 +1,10 @@
 import type * as THREE from 'three';
-import {createSelectionOutlinesManager} from './selectionOutlines';
+import {createSelectionOutlinesManager, SelectionOutlineStyle} from './selectionOutlines';
 
 export interface SelectionController {
   setEnabled: (enabled: boolean) => void;
   setSubModeActive: (active: boolean) => void;
-  setOutlineVisible: (visible: boolean) => void;
+  setOutlineStyle: (style: Partial<SelectionOutlineStyle>) => void;
   setOpenedGroupId: (groupId: string | null) => void;
   setMultiSelectMode: (active: boolean) => void;
   setMultiSelectedIds: (ids: string[]) => void;
@@ -32,6 +32,7 @@ export function createSelectionController(params: {
   getGroupById?: (groupId: string) => THREE.Group | undefined;
   isGizmoBusy: () => boolean;
   onHighlightLight?: (objectId: string, selected: boolean) => void;
+  onTryPickExtra?: (raycaster: THREE.Raycaster) => boolean;
   onSelectChange: (objectId: string | null) => void;
   onRequestRender: () => void;
 }): SelectionController {
@@ -43,6 +44,7 @@ export function createSelectionController(params: {
     getGroupById,
     isGizmoBusy,
     onHighlightLight,
+    onTryPickExtra,
     onSelectChange,
     onRequestRender,
   } = params;
@@ -179,6 +181,9 @@ export function createSelectionController(params: {
     ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
     raycaster.setFromCamera(ndc, camera);
+    if (onTryPickExtra?.(raycaster)) {
+      return;
+    }
     const visibleMeshes = getSelectableMeshes().filter((mesh) => isObjectChainVisible(mesh));
     const hits = raycaster.intersectObjects(visibleMeshes, true);
 
@@ -236,9 +241,11 @@ export function createSelectionController(params: {
     setSubModeActive: (active: boolean) => {
       subModeActive = active;
       if (active) tapCandidate = null;
+      outlines.setSubModeSuppressed(active, selectedObj);
+      onRequestRender();
     },
-    setOutlineVisible: (visible: boolean) => {
-      outlines.setOutlineVisible(visible);
+    setOutlineStyle: (style: Partial<SelectionOutlineStyle>) => {
+      outlines.setStyle(style, selectedObj);
       onRequestRender();
     },
     setOpenedGroupId: (groupId: string | null) => {

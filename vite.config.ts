@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.6.1.1';
+const APP_VERSION = packageJson.version?.trim() || '0.6.5';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version}: Cámara activa con vista previa, cuadrito en vivo, filtros y correcciones de animación.`,
+      summary: `Forma-3D ${version}: llegan los Huesos para modelado y animación con deformación por partes.`,
       highlights: [
-        'Cámara activa en escena: puntito tocable en modo Mover, rotar y escalar por Radio, con Audio visible en Próximamente.',
-        'Vista previa y Cuadrito de cámara: entra a la vista de cámara debajo de los gizmos o activa el cuadrito en vivo desde Ajustes.',
-        'Animación y filtros: anima posición, rotación y escala de la cámara, aplica filtros en tiempo real y corregimos el botón Animación y la barra de tiempo.',
+        'Huesos en Modelado: toca Huesos en cualquier objeto o modelo para crear, mover, rotar y eliminar huesos antes de animar.',
+        'Editor de huesos en Animación: jerarquía padre/hijo, radio de influencia, largo y keyframes en la misma línea de tiempo para mover solo esa parte del objeto.',
+        'Correcciones y optimización WebGL2 para iPhone 11 y Safari 27 sin recargas innecesarias, manteniendo animaciones anteriores y botones Próximamente.',
       ],
     },
     null,

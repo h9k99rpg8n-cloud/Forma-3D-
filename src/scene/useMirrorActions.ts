@@ -1,14 +1,18 @@
 import {RefObject, useCallback, useRef, useState} from 'react';
-import {EditableMeshData, PrimitiveKind, SceneObjectRecord} from '../types/forma';
-import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
+import {MirrorAxis, SceneObjectRecord} from '../types/forma';
 import {HistoryActionType} from './historyCommands';
-import {cloneMirrorPlane, isMirrorEligibleObject} from './mirrorCatalog';
-import {buildMirroredEditableMesh} from './mirrorGeometry';
+import {isMirrorEligibleObject} from './mirrorCatalog';
+import {
+  buildFreeMirrorAcceptResult,
+  buildMirrorAxisToggleResult,
+  buildMirrorDisableResult,
+} from './mirrorRecordOps';
 import {SceneEngineController} from './SceneEngine';
 
 export interface MirrorModeSession {
   objectId: string;
   objectName: string;
+  mode: 'axes' | 'free';
   tool: 'move' | 'rotate';
   isRepositioning: boolean;
 }
@@ -57,19 +61,71 @@ export function useMirrorActions(params: {
     const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
     if (!obj || obj.visible === false || !isMirrorEligibleObject(obj)) return;
     clearSubSessions();
-    const existing = obj.mirrorEnabled && obj.mirrorPlane ? obj.mirrorPlane : undefined;
-    controllerRef.current?.setMirrorPlacementMode(true, 'move', existing);
+    controllerRef.current?.setMirrorPlacementMode(false);
     setMirrorState({
       objectId: obj.id,
       objectName: obj.name,
+      mode: 'axes',
       tool: 'move',
-      isRepositioning: Boolean(existing),
+      isRepositioning: Boolean(obj.mirrorEnabled),
     });
   }, [clearSubSessions, controllerRef, objectsRef, selectedIdRef, setMirrorState]);
 
+  const enterFreeMirrorPlane = useCallback(() => {
+    const session = mirrorSessionRef.current;
+    if (!session) return;
+    const obj = objectsRef.current.find((item) => item.id === session.objectId);
+    if (!obj || obj.visible === false || !isMirrorEligibleObject(obj)) return;
+    const existing = obj.mirrorEnabled && obj.mirrorPlane ? obj.mirrorPlane : undefined;
+    controllerRef.current?.setMirrorPlacementMode(true, 'move', existing);
+    setMirrorState({
+      ...session,
+      mode: 'free',
+      tool: 'move',
+      isRepositioning: Boolean(obj.mirrorEnabled),
+    });
+  }, [controllerRef, objectsRef, setMirrorState]);
+
+  const toggleMirrorAxis = useCallback(
+    (axis: MirrorAxis) => {
+      const session = mirrorSessionRef.current;
+      const id = session?.objectId ?? selectedIdRef.current;
+      const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
+      if (!obj || obj.visible === false || !isMirrorEligibleObject(obj)) return;
+
+      if (session?.mode === 'free') {
+        controllerRef.current?.setMirrorPlacementMode(false);
+        controllerRef.current?.setToolMode('select');
+      }
+
+      const {nextObjects, nextAxes, turnAllOff, wasMirrorOn} =
+        buildMirrorAxisToggleResult(objectsRef.current, obj, axis);
+
+      if (session) {
+        setMirrorState({...session, mode: 'axes', tool: 'move', isRepositioning: !turnAllOff});
+      }
+      controllerRef.current?.syncObjectsSnapshot(nextObjects, obj.id);
+      commitObjects(nextObjects, obj.id);
+
+      const axesLabel = nextAxes.map((a) => a.toUpperCase()).join(', ');
+      recordStep({
+        actionType: turnAllOff ? 'mirror_off' : wasMirrorOn ? 'mirror_line' : 'mirror_on',
+        objectName: turnAllOff ? obj.name : `${obj.name} (${axesLabel})`,
+        objects: nextObjects,
+        targetId: obj.id,
+      });
+      setModelingNotice(
+        turnAllOff
+          ? `Espejo desactivado · ${obj.name} conserva su forma`
+          : `Espejo ${axesLabel} activo en ${obj.name}`
+      );
+    },
+    [commitObjects, controllerRef, objectsRef, recordStep, selectedIdRef, setMirrorState, setModelingNotice]
+  );
+
   const setMirrorLineTool = useCallback(
     (tool: 'move' | 'rotate') => {
-      if (!mirrorSessionRef.current) return;
+      if (!mirrorSessionRef.current || mirrorSessionRef.current.mode !== 'free') return;
       setMirrorState({...mirrorSessionRef.current, tool});
       controllerRef.current?.setToolMode(tool);
     },
@@ -79,30 +135,22 @@ export function useMirrorActions(params: {
   const acceptMirrorPlacement = useCallback(() => {
     const session = mirrorSessionRef.current;
     if (!session) return;
+
+    if (session.mode === 'axes') {
+      setMirrorState(null);
+      controllerRef.current?.setMirrorPlacementMode(false);
+      controllerRef.current?.setToolMode('select');
+      return;
+    }
+
     const obj = objectsRef.current.find((item) => item.id === session.objectId);
     const plane = obj ? controllerRef.current?.getMirrorPlacementLocalPlane(obj.id) : null;
     if (!obj || !plane || !isMirrorEligibleObject(obj)) return;
 
-    const sourceMesh: EditableMeshData = obj.meshData
-      ? cloneEditableMeshData(obj.meshData)
-      : createDefaultEditableMesh(obj.kind as PrimitiveKind, obj.segments);
-    const mirroredMesh = buildMirroredEditableMesh(sourceMesh, plane, 1);
-
+    const nextObjects = buildFreeMirrorAcceptResult(objectsRef.current, obj, plane);
     setMirrorState(null);
     controllerRef.current?.setMirrorPlacementMode(false);
     controllerRef.current?.setToolMode('select');
-
-    const savedPlane = cloneMirrorPlane(plane);
-    const nextObjects = objectsRef.current.map((item) =>
-      item.id === obj.id
-        ? {
-            ...item,
-            meshData: mirroredMesh,
-            mirrorEnabled: true,
-            mirrorPlane: savedPlane,
-          }
-        : item
-    );
 
     controllerRef.current?.syncObjectsSnapshot(nextObjects, obj.id);
     commitObjects(nextObjects, obj.id);
@@ -120,10 +168,15 @@ export function useMirrorActions(params: {
   }, [commitObjects, controllerRef, objectsRef, recordStep, setMirrorState, setModelingNotice]);
 
   const cancelMirrorPlacement = useCallback(() => {
-    if (!mirrorSessionRef.current) return;
+    const session = mirrorSessionRef.current;
+    if (!session) return;
+    if (session.mode === 'free') {
+      controllerRef.current?.setMirrorPlacementMode(false);
+      controllerRef.current?.setToolMode('select');
+      setMirrorState({...session, mode: 'axes', tool: 'move'});
+      return;
+    }
     setMirrorState(null);
-    controllerRef.current?.setMirrorPlacementMode(false);
-    controllerRef.current?.setToolMode('select');
   }, [controllerRef, setMirrorState]);
 
   const disableMirror = useCallback(
@@ -140,11 +193,7 @@ export function useMirrorActions(params: {
       }
       if (!obj || !obj.mirrorEnabled) return;
 
-      const nextObjects = objectsRef.current.map((item) =>
-        item.id === obj.id
-          ? {...item, mirrorEnabled: false, mirrorPlane: undefined}
-          : item
-      );
+      const nextObjects = buildMirrorDisableResult(objectsRef.current, obj.id);
       controllerRef.current?.syncObjectsSnapshot(nextObjects, selectedIdRef.current);
       commitObjects(nextObjects, selectedIdRef.current);
       recordStep({
@@ -162,6 +211,8 @@ export function useMirrorActions(params: {
     mirrorSession,
     clearMirrorSession,
     startMirrorPlacement,
+    enterFreeMirrorPlane,
+    toggleMirrorAxis,
     setMirrorLineTool,
     acceptMirrorPlacement,
     cancelMirrorPlacement,

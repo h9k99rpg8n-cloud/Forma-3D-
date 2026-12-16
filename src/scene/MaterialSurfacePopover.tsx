@@ -5,7 +5,11 @@ import {PrimitiveKind, SceneObjectRecord} from '../types/forma';
 import {isDelkaKind} from './delkaCatalog';
 import {isLightKind} from './lightCatalog';
 import {LightSliderInputRow} from './LightSliderInputRow';
-import {getDefaultRoughness} from './primitiveMaterialHelpers';
+import {
+  getDefaultClearcoat,
+  getDefaultMetalness,
+  getDefaultRoughness,
+} from './primitiveMaterialHelpers';
 import {MaterialSurfacePatch} from './sceneObjectUpdates';
 import {
   BASE_COLOR_PALETTE,
@@ -55,7 +59,14 @@ export function MaterialSurfacePopover({
     activeObj.kind as PrimitiveKind,
     activeObj.materialPreset
   );
+  const defaultMetal = getDefaultMetalness(
+    activeObj.kind as PrimitiveKind,
+    activeObj.materialPreset
+  );
+  const defaultCoat = getDefaultClearcoat(activeObj.materialPreset);
   const roughness = clampNumber(activeObj.roughness ?? defaultRough, 0, 1, 2);
+  const metalness = clampNumber(activeObj.metalness ?? defaultMetal, 0, 1, 2);
+  const clearcoat = clampNumber(activeObj.clearcoat ?? defaultCoat, 0, 1, 2);
   const opacity = clampNumber(activeObj.opacity ?? 1, 0.05, 1, 2);
   const transparency = clampNumber(1 - opacity, 0, 0.95, 2);
   const emissiveIntensity = clampNumber(activeObj.emissiveIntensity ?? 0, 0, 3, 2);
@@ -98,7 +109,7 @@ export function MaterialSurfacePopover({
                   Brillo y acabado · {activeObj.name}
                 </p>
                 <p className="text-base text-[#9CA3AF] truncate leading-snug">
-                  Emisión propia, rugosidad y transparencia
+                  Metalidad, rugosidad, barniz y emisión
                 </p>
               </div>
             </div>
@@ -207,6 +218,28 @@ export function MaterialSurfacePopover({
               accentClass="accent-blue-400"
               onPreview={(v) => onPreviewSurfaceProps(id, {roughness: v})}
               onCommit={(v) => onCommitSurfaceProps(id, {roughness: v})}
+            />
+
+            <LightSliderInputRow
+              label="Metalidad"
+              value={metalness}
+              min={0}
+              max={1}
+              step={0.02}
+              accentClass="accent-amber-400"
+              onPreview={(v) => onPreviewSurfaceProps(id, {metalness: v})}
+              onCommit={(v) => onCommitSurfaceProps(id, {metalness: v})}
+            />
+
+            <LightSliderInputRow
+              label="Barniz (laca)"
+              value={clearcoat}
+              min={0}
+              max={1}
+              step={0.02}
+              accentClass="accent-indigo-400"
+              onPreview={(v) => onPreviewSurfaceProps(id, {clearcoat: v})}
+              onCommit={(v) => onCommitSurfaceProps(id, {clearcoat: v})}
             />
 
             <LightSliderInputRow

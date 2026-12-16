@@ -1,11 +1,8 @@
 import {Boxes, Lock} from 'lucide-react';
+import {BoneDockControls} from '../bones/BoneModelingDockItems';
+import {BoneModelingStrip} from '../bones/BoneModelingStrip';
 import {
-  SceneGroupRecord,
-  SceneObjectRecord,
-  SelectionSubMode,
-  SkyPresetKind,
-  SubElementTarget,
-  TransformToolMode,
+  MirrorAxis, SceneGroupRecord, SceneObjectRecord, SelectionSubMode, SkyPresetKind, SubElementTarget, TransformToolMode,
 } from '../types/forma';
 import {BottomContextualBar, ContextualPanelId} from './BottomContextualBar';
 import {HistoryControls} from './HistoryControls';
@@ -48,6 +45,7 @@ export function SceneBottomHud(props: {
   bevelSession: BevelSession | null;
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
+  bones: BoneDockControls;
   separateSelectSession: SeparateSelectSession | null;
   modelingNotice: string | null;
   onUndo: () => void;
@@ -99,6 +97,7 @@ export function SceneBottomHud(props: {
   onStartCut: () => void;
   onSetCutTool: (tool: 'move' | 'rotate') => void;
   onApplyCut: () => void;
+  onApplyCutByAxis: (axis: MirrorAxis) => void;
   onCancelCut: () => void;
   onOpenMaterial: () => void;
   onExitMaterial: () => void;
@@ -125,7 +124,7 @@ export function SceneBottomHud(props: {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount, openedGroup, activePanel, activeTool, subMode,
     materialDockOpen, segmentsStripOpen, subTarget, subValues, numericStripOpen, canUndo, canRedo, historyStepsCount,
-    skyPreset, cameraPreviewActive, extrudeSession, mergeSession, bevelSession, cutSession, mirror, separateSelectSession, modelingNotice,
+    skyPreset, cameraPreviewActive, extrudeSession, mergeSession, bevelSession, cutSession, mirror, bones, separateSelectSession, modelingNotice,
   } = props;
 
   const transformTarget: TransformStripTarget | null = selectedObject ?? selectedGroup;
@@ -135,13 +134,17 @@ export function SceneBottomHud(props: {
   const canShowStrip =
     Boolean(transformTarget && targetVisible) &&
     !selectedLocked && !multiSelectMode && !separateSelectSession && stripMode !== null && numericStripOpen &&
-    activePanel === null && !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session &&
+    activePanel === null && !bones.open && !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session &&
     (subMode === 'object' || (subTarget !== null && subValues !== null));
+
+  const canShowBoneStrip =
+    Boolean(selectedObject && targetVisible && bones.open && bones.eligible) &&
+    !selectedLocked && !multiSelectMode && !separateSelectSession && activePanel === null && subMode === 'object';
 
   const canShowSegmentsStrip =
     Boolean(selectedObject && targetVisible && isSegmentablePrimitiveKind(selectedObject.kind)) &&
     !selectedLocked && !multiSelectMode && !separateSelectSession && segmentsStripOpen &&
-    activePanel === null && subMode === 'object' && !materialDockOpen &&
+    activePanel === null && subMode === 'object' && !materialDockOpen && !bones.open &&
     !extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirror.session;
 
   const subHint =
@@ -180,6 +183,12 @@ export function SceneBottomHud(props: {
         </div>
       )}
 
+      {canShowBoneStrip && selectedObject && (
+        <div className="w-full flex justify-center">
+          <BoneModelingStrip objectName={selectedObject.name} bones={bones} />
+        </div>
+      )}
+
       {canShowSegmentsStrip && selectedObject && (
         <div className="w-full flex justify-center">
           <SegmentsStripControl
@@ -201,7 +210,9 @@ export function SceneBottomHud(props: {
 
       <ModelingActionStrip
         extrudeSession={extrudeSession} mergeSession={mergeSession} bevelSession={bevelSession} cutSession={cutSession}
-        mirrorSession={mirror.session} activeMirrorName={activeMirrorName}
+        mirrorSession={mirror.session} activeMirrorAxes={mirror.activeAxes} activeMirrorName={activeMirrorName}
+        onApplyCutByAxis={props.onApplyCutByAxis} onToggleMirrorAxis={mirror.onToggleAxis}
+        onAdjustActiveMirror={mirror.onStart}
         onDisableActiveMirror={() => selectedObject && mirror.onDisable(selectedObject.id)}
         modelingNotice={modelingNotice}
         onChangeExtrudeDistance={props.onChangeExtrudeDistance} onCommitExtrude={props.onCommitExtrude}
@@ -256,7 +267,7 @@ export function SceneBottomHud(props: {
             activePanel={activePanel} activeTool={activeTool} subMode={subMode} subTarget={subTarget}
             materialDockOpen={materialDockOpen} segmentsStripOpen={segmentsStripOpen}
             extrudeActive={Boolean(extrudeSession)}
-            mergeActive={Boolean(mergeSession)} bevelActive={Boolean(bevelSession)} cutSession={cutSession} mirror={mirror}
+            mergeActive={Boolean(mergeSession)} bevelActive={Boolean(bevelSession)} cutSession={cutSession} mirror={mirror} bones={bones}
             skyPreset={skyPreset} cameraPreviewActive={cameraPreviewActive}
             onOpenAdd={props.onOpenAdd} onOpenMedios={props.onOpenMedios} onAddText3d={props.onAddText3d}
             onAddCamera={props.onAddCamera} onToggleCameraPreview={props.onToggleCameraPreview}

@@ -1,3 +1,4 @@
+import {makeBoneTrackId, parseBoneTrackId} from '../bones/boneTypes';
 import {AnimationClipRecord, AnimationKeyframe} from '../types/forma';
 import {clampAnimationDuration, sortTrackKeyframes} from './animationEval';
 import {DEFAULT_ANIMATION_DURATION, MAX_ANIMATION_DURATION} from './animationTypes';
@@ -107,8 +108,12 @@ export function sanitizeAnimationClips(
     const tracks: Record<string, AnimationKeyframe[]> = {};
     if (raw.tracks && typeof raw.tracks === 'object') {
       for (const [rawObjId, rawList] of Object.entries(raw.tracks)) {
-        const mappedObjId = idMap?.get(rawObjId) ?? rawObjId;
-        if (!validNodeIds.has(mappedObjId) || !Array.isArray(rawList)) continue;
+        const boneRef = parseBoneTrackId(rawObjId);
+        const mappedObjId = boneRef
+          ? makeBoneTrackId(idMap?.get(boneRef.objectId) ?? boneRef.objectId, boneRef.boneId)
+          : (idMap?.get(rawObjId) ?? rawObjId);
+        const ownerId = boneRef ? (idMap?.get(boneRef.objectId) ?? boneRef.objectId) : mappedObjId;
+        if (!validNodeIds.has(ownerId) || !Array.isArray(rawList)) continue;
         const cleanList: AnimationKeyframe[] = [];
         for (const rawKf of rawList) {
           if (!rawKf || typeof rawKf !== 'object') continue;
@@ -161,7 +166,10 @@ export function duplicateAnimationClips(
     clipIdMap.set(clip.id, nextId);
     const tracks: Record<string, AnimationKeyframe[]> = {};
     for (const [objId, list] of Object.entries(clip.tracks ?? {})) {
-      const targetId = idMap.get(objId) ?? objId;
+      const boneRef = parseBoneTrackId(objId);
+      const targetId = boneRef
+        ? makeBoneTrackId(idMap.get(boneRef.objectId) ?? boneRef.objectId, boneRef.boneId)
+        : (idMap.get(objId) ?? objId);
       tracks[targetId] = list.map((kf) => ({
         id: nextAnimationId('kf'),
         time: kf.time,
@@ -196,7 +204,8 @@ export function pruneRemovedNodeTracks(
     let clipChanged = false;
     const nextTracks: Record<string, AnimationKeyframe[]> = {};
     for (const [id, list] of Object.entries(clip.tracks)) {
-      if (removed.has(id)) {
+      const boneRef = parseBoneTrackId(id);
+      if (removed.has(id) || (boneRef && removed.has(boneRef.objectId))) {
         clipChanged = true;
       } else {
         nextTracks[id] = list;

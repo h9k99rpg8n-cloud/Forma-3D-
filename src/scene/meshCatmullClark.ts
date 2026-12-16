@@ -18,7 +18,11 @@ function addVec3(out: number[], idx: number, x: number, y: number, z: number): v
   out[idx * 3 + 2] += z;
 }
 
-function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
+export function catmullClarkSinglePass(
+  source: EditableMeshData,
+  smoothFactor = 1
+): SubdivideResult {
+  const t = Math.max(0, Math.min(1, smoothFactor));
   const baseVCount = Math.floor(source.vertices.length / 3);
   const validFaces = source.faces.filter((f) => f.length >= 3);
   if (baseVCount < 3 || validFaces.length === 0) {
@@ -94,7 +98,7 @@ function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
     facePoints[fi * 3 + 2] = fz * inv;
   }
 
-  // 2. Updated original vertices (Catmull-Clark interior + boundary rule)
+  // 2. Updated original vertices blended by smoothFactor t
   const nextVertices = new Array<number>(projectedVertices * 3).fill(0);
   for (let vi = 0; vi < baseVCount; vi++) {
     const ox = source.vertices[vi * 3];
@@ -103,10 +107,14 @@ function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
     const incFaces = vertexFaces[vi];
     const incEdges = vertexEdges[vi];
 
-    if (incFaces.length === 0 || incEdges.length === 0) {
+    if (incFaces.length === 0 || incEdges.length === 0 || t === 0) {
       addVec3(nextVertices, vi, ox, oy, oz);
       continue;
     }
+
+    let ccx = ox;
+    let ccy = oy;
+    let ccz = oz;
 
     const boundaryEdges = incEdges.filter((ei) => edges[ei].faces.length === 1);
     if (boundaryEdges.length > 0) {
@@ -115,16 +123,9 @@ function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
         const e1 = edges[boundaryEdges[1]];
         const other0 = e0.a === vi ? e0.b : e0.a;
         const other1 = e1.a === vi ? e1.b : e1.a;
-        const nx =
-          0.75 * ox +
-          0.125 * (source.vertices[other0 * 3] + source.vertices[other1 * 3]);
-        const ny =
-          0.75 * oy +
-          0.125 * (source.vertices[other0 * 3 + 1] + source.vertices[other1 * 3 + 1]);
-        const nz =
-          0.75 * oz +
-          0.125 * (source.vertices[other0 * 3 + 2] + source.vertices[other1 * 3 + 2]);
-        addVec3(nextVertices, vi, nx, ny, nz);
+        ccx = 0.75 * ox + 0.125 * (source.vertices[other0 * 3] + source.vertices[other1 * 3]);
+        ccy = 0.75 * oy + 0.125 * (source.vertices[other0 * 3 + 1] + source.vertices[other1 * 3 + 1]);
+        ccz = 0.75 * oz + 0.125 * (source.vertices[other0 * 3 + 2] + source.vertices[other1 * 3 + 2]);
       } else {
         let bx = 0;
         let by = 0;
@@ -135,42 +136,50 @@ function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
           bz += edges[ei].midZ;
         }
         const inv = 0.5 / boundaryEdges.length;
-        addVec3(nextVertices, vi, ox * 0.5 + bx * inv, oy * 0.5 + by * inv, oz * 0.5 + bz * inv);
+        ccx = ox * 0.5 + bx * inv;
+        ccy = oy * 0.5 + by * inv;
+        ccz = oz * 0.5 + bz * inv;
       }
-      continue;
+    } else {
+      let fx = 0;
+      let fy = 0;
+      let fz = 0;
+      for (const fi of incFaces) {
+        fx += facePoints[fi * 3];
+        fy += facePoints[fi * 3 + 1];
+        fz += facePoints[fi * 3 + 2];
+      }
+      const invF = 1 / incFaces.length;
+      fx *= invF;
+      fy *= invF;
+      fz *= invF;
+
+      let rx = 0;
+      let ry = 0;
+      let rz = 0;
+      for (const ei of incEdges) {
+        rx += edges[ei].midX;
+        ry += edges[ei].midY;
+        rz += edges[ei].midZ;
+      }
+      const invE = 1 / incEdges.length;
+      rx *= invE;
+      ry *= invE;
+      rz *= invE;
+
+      const n = Math.max(3, incFaces.length);
+      ccx = (fx + 2 * rx + (n - 3) * ox) / n;
+      ccy = (fy + 2 * ry + (n - 3) * oy) / n;
+      ccz = (fz + 2 * rz + (n - 3) * oz) / n;
     }
 
-    let fx = 0;
-    let fy = 0;
-    let fz = 0;
-    for (const fi of incFaces) {
-      fx += facePoints[fi * 3];
-      fy += facePoints[fi * 3 + 1];
-      fz += facePoints[fi * 3 + 2];
-    }
-    const invF = 1 / incFaces.length;
-    fx *= invF;
-    fy *= invF;
-    fz *= invF;
-
-    let rx = 0;
-    let ry = 0;
-    let rz = 0;
-    for (const ei of incEdges) {
-      rx += edges[ei].midX;
-      ry += edges[ei].midY;
-      rz += edges[ei].midZ;
-    }
-    const invE = 1 / incEdges.length;
-    rx *= invE;
-    ry *= invE;
-    rz *= invE;
-
-    const n = Math.max(3, incFaces.length);
-    const nx = (fx + 2 * rx + (n - 3) * ox) / n;
-    const ny = (fy + 2 * ry + (n - 3) * oy) / n;
-    const nz = (fz + 2 * rz + (n - 3) * oz) / n;
-    addVec3(nextVertices, vi, nx, ny, nz);
+    addVec3(
+      nextVertices,
+      vi,
+      ox + (ccx - ox) * t,
+      oy + (ccy - oy) * t,
+      oz + (ccz - oz) * t
+    );
   }
 
   // 3. Place face points
@@ -185,13 +194,13 @@ function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
     );
   }
 
-  // 4. Place edge points
+  // 4. Place edge points blended toward edge midpoint by smoothFactor t
   const edgePointStart = facePointStart + validFaces.length;
   for (let ei = 0; ei < edges.length; ei++) {
     const rec = edges[ei];
     const idx = edgePointStart + ei;
     rec.edgePointIndex = idx;
-    if (rec.faces.length < 2) {
+    if (rec.faces.length < 2 || t === 0) {
       addVec3(nextVertices, idx, rec.midX, rec.midY, rec.midZ);
     } else {
       let fx = 0;
@@ -206,7 +215,13 @@ function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
       const ex = (rec.midX + fx * invF) * 0.5;
       const ey = (rec.midY + fy * invF) * 0.5;
       const ez = (rec.midZ + fz * invF) * 0.5;
-      addVec3(nextVertices, idx, ex, ey, ez);
+      addVec3(
+        nextVertices,
+        idx,
+        rec.midX + (ex - rec.midX) * t,
+        rec.midY + (ey - rec.midY) * t,
+        rec.midZ + (ez - rec.midZ) * t
+      );
     }
   }
 
@@ -240,13 +255,15 @@ function catmullClarkSinglePass(source: EditableMeshData): SubdivideResult {
 
 export function subdivideEditableMeshCatmullClark(
   source: EditableMeshData,
-  levels: 1 | 2 | 3 = 1
+  levels: 1 | 2 | 3 = 1,
+  amount = 100
 ): SubdivideResult {
   const baseVCount = Math.floor(source.vertices.length / 3);
   const baseFaceCount = source.faces.length;
+  const smoothFactor = Math.max(0.1, Math.min(1, amount / 100));
   let current = cloneEditableMeshData(source);
   for (let i = 0; i < levels; i++) {
-    const step = catmullClarkSinglePass(current);
+    const step = catmullClarkSinglePass(current, smoothFactor);
     if (!step.ok) return step;
     current = step.meshData;
   }

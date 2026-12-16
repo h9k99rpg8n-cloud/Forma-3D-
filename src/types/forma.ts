@@ -1,9 +1,11 @@
+import type {ObjectBoneRecord} from '../bones/boneTypes';
+export type {ObjectBoneRecord};
 declare const __APP_VERSION__: string | undefined;
 
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.6.1.1';
+    : '0.6.5';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -13,6 +15,7 @@ export type PrimitiveKind =
   | 'cube'
   | 'uv_sphere'
   | 'cylinder'
+  | 'prism'
   | 'capsule'
   | 'cone'
   | 'torus'
@@ -37,14 +40,11 @@ export type TransformToolMode = 'select' | 'move' | 'rotate' | 'scale';
 export type SelectionSubMode = 'object' | 'face' | 'edge' | 'vertex';
 
 export type MaterialPresetId =
-  | 'brick'
-  | 'marble'
-  | 'clay'
-  | 'wood'
-  | 'metal'
-  | 'plastic'
-  | 'stone'
-  | 'smooth';
+  | 'brick' | 'marble' | 'clay' | 'wood'
+  | 'metal' | 'plastic' | 'stone' | 'smooth'
+  | 'three_standard' | 'three_physical' | 'three_phong'
+  | 'three_lambert' | 'three_toon' | 'three_basic' | 'three_normal'
+  | 'glass' | 'chrome' | 'fabric' | 'iridescent';
 
 export type ScaleAccessibilityMode = 'both' | 'single';
 
@@ -71,6 +71,42 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 export type MirrorLineStyle = 'solid' | 'dashed';
 export type MirrorLineThickness = 'thin' | 'medium' | 'thick';
+export type SelectionOutlineThickness = 'thin' | 'thick';
+
+export type ShortcutTriggerId =
+  | 'two_finger_tap'
+  | 'three_finger_tap'
+  | 'double_tap'
+  | 'long_press'
+  | 'key_l'
+  | 'key_c'
+  | 'key_g'
+  | 'key_space';
+
+export type ShortcutActionId =
+  | 'add_light_point'
+  | 'add_light_directional'
+  | 'add_light_spot'
+  | 'add_cube'
+  | 'add_uv_sphere'
+  | 'add_camera'
+  | 'toggle_grid'
+  | 'toggle_gizmos'
+  | 'toggle_outline'
+  | 'toggle_animation'
+  | 'toggle_camera_preview'
+  | 'reset_camera'
+  | 'undo'
+  | 'redo';
+
+export interface EditorShortcutRule {
+  id: string;
+  trigger: ShortcutTriggerId;
+  action: ShortcutActionId;
+  enabled: boolean;
+}
+
+export type MirrorAxis = 'x' | 'y' | 'z';
 
 export interface ObjectMirrorPlane {
   point: [number, number, number];
@@ -90,6 +126,13 @@ export interface EditorSettings {
   mirrorShowPlaneTint: boolean;
   scenePanelSize: number;
   showCameraPip: boolean;
+  showSelectionOutline: boolean;
+  selectionOutlineColor: string;
+  selectionOutlineThickness: SelectionOutlineThickness;
+  showGizmos: boolean;
+  showNavGizmo: boolean;
+  gizmoSize: number;
+  shortcuts: EditorShortcutRule[];
 }
 
 export type SkyPresetKind = 'day' | 'warm' | 'night' | 'custom' | 'none';
@@ -139,6 +182,8 @@ export interface SceneObjectRecord {
   color?: string;
   materialPreset?: MaterialPresetId;
   roughness?: number;
+  metalness?: number;
+  clearcoat?: number;
   opacity?: number;
   emissiveIntensity?: number;
   emissiveColor?: string;
@@ -163,7 +208,10 @@ export interface SceneObjectRecord {
   segments?: number;
   meshData?: EditableMeshData;
   mirrorEnabled?: boolean;
+  mirrorAxes?: MirrorAxis[];
+  mirrorPivot?: [number, number, number];
   mirrorPlane?: ObjectMirrorPlane;
+  bones?: ObjectBoneRecord[];
   // Light properties (applicable when kind is a LightKind)
   intensity?: number;
   castShadow?: boolean;

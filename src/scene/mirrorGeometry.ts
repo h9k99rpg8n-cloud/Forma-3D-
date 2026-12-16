@@ -1,22 +1,23 @@
 import {EditableMeshData, ObjectMirrorPlane} from '../types/forma';
 import {computeVerticesCentroid} from './editableMeshData';
 import {compactMeshVertices} from './meshVertexMerge';
-export {findClosestEdgeByMidpoint, findClosestFaceByCentroid} from './mirrorSubHelpers';
+import {
+  applyMultiMirrorSymmetryToVertices,
+  detectRicherPlaneSide,
+  MirrorSymmetryMap,
+  MultiPlaneMirrorSymmetry,
+  normalizeMirrorNormal,
+  projectPointToMirrorPlane,
+  reflectPointAcrossMirrorPlane,
+} from './mirrorMultiAxis';
 
-export interface MirrorSymmetryMap {
-  plane: ObjectMirrorPlane;
-  pairMap: Int32Array;
-  seamMask: Uint8Array;
-}
+export {findClosestEdgeByMidpoint, findClosestFaceByCentroid} from './mirrorSubHelpers';
+export {detectRicherPlaneSide};
+export type {MirrorSymmetryMap, MultiPlaneMirrorSymmetry};
 
 const PLANE_CLIP_EPS = 1e-4;
 const SEAM_MATCH_EPS = 0.018;
 const PAIR_MATCH_DIST_SQ = 0.028 * 0.028;
-
-function normalizeNormal(raw: [number, number, number]): [number, number, number] {
-  const len = Math.hypot(raw[0], raw[1], raw[2]);
-  return len < 1e-6 ? [1, 0, 0] : [raw[0] / len, raw[1] / len, raw[2] / len];
-}
 
 function dedupConsecutive(arr: number[]): number[] {
   const out: number[] = [];
@@ -27,32 +28,21 @@ function dedupConsecutive(arr: number[]): number[] {
   return out;
 }
 
-function projectPointToPlane(
-  x: number, y: number, z: number, p: [number, number, number], n: [number, number, number]
-): [number, number, number] {
-  const d = (x - p[0]) * n[0] + (y - p[1]) * n[1] + (z - p[2]) * n[2];
-  return [x - d * n[0], y - d * n[1], z - d * n[2]];
-}
-
-function reflectPointAcrossPlane(
-  x: number, y: number, z: number, p: [number, number, number], n: [number, number, number]
-): [number, number, number] {
-  const d = (x - p[0]) * n[0] + (y - p[1]) * n[1] + (z - p[2]) * n[2];
-  return [x - 2 * d * n[0], y - 2 * d * n[1], z - 2 * d * n[2]];
-}
-
 export function buildMirrorSymmetryMap(
   vertices: number[],
   plane: ObjectMirrorPlane
 ): MirrorSymmetryMap {
-  const n = normalizeNormal(plane.normal);
+  const n = normalizeMirrorNormal(plane.normal);
   const p = plane.point;
   const vCount = Math.floor(vertices.length / 3);
   const pairMap = new Int32Array(vCount).fill(-1);
   const seamMask = new Uint8Array(vCount);
 
   for (let i = 0; i < vCount; i++) {
-    const d = (vertices[i * 3] - p[0]) * n[0] + (vertices[i * 3 + 1] - p[1]) * n[1] + (vertices[i * 3 + 2] - p[2]) * n[2];
+    const d =
+      (vertices[i * 3] - p[0]) * n[0] +
+      (vertices[i * 3 + 1] - p[1]) * n[1] +
+      (vertices[i * 3 + 2] - p[2]) * n[2];
     if (Math.abs(d) <= SEAM_MATCH_EPS) {
       seamMask[i] = 1;
       pairMap[i] = i;
@@ -61,7 +51,13 @@ export function buildMirrorSymmetryMap(
 
   for (let i = 0; i < vCount; i++) {
     if (seamMask[i] || pairMap[i] !== -1) continue;
-    const [rx, ry, rz] = reflectPointAcrossPlane(vertices[i * 3], vertices[i * 3 + 1], vertices[i * 3 + 2], p, n);
+    const [rx, ry, rz] = reflectPointAcrossMirrorPlane(
+      vertices[i * 3],
+      vertices[i * 3 + 1],
+      vertices[i * 3 + 2],
+      p,
+      n
+    );
     let bestJ = -1;
     let bestD2 = PAIR_MATCH_DIST_SQ;
     for (let j = 0; j < vCount; j++) {
@@ -84,43 +80,22 @@ export function buildMirrorSymmetryMap(
   return {plane: {point: [...p], normal: n}, pairMap, seamMask};
 }
 
+export function buildMultiPlaneSymmetryMap(
+  vertices: number[],
+  planes: ObjectMirrorPlane[]
+): MultiPlaneMirrorSymmetry | undefined {
+  if (planes.length === 0) return undefined;
+  return {
+    maps: planes.map((plane) => buildMirrorSymmetryMap(vertices, plane)),
+  };
+}
+
 export function applyMirrorSymmetryToVertices(
   outVertices: number[],
   editedIndices: number[],
-  symmetry: MirrorSymmetryMap
+  symmetry: MultiPlaneMirrorSymmetry | MirrorSymmetryMap
 ): void {
-  const {plane, pairMap, seamMask} = symmetry;
-  const p = plane.point;
-  const n = plane.normal;
-  const vCount = Math.floor(outVertices.length / 3);
-  if (pairMap.length !== vCount) return;
-
-  const editedSet = new Set(editedIndices);
-  for (const idx of editedSet) {
-    if (idx < 0 || idx >= vCount) continue;
-    const ox = outVertices[idx * 3];
-    const oy = outVertices[idx * 3 + 1];
-    const oz = outVertices[idx * 3 + 2];
-
-    if (seamMask[idx]) {
-      const [px, py, pz] = projectPointToPlane(ox, oy, oz, p, n);
-      outVertices[idx * 3] = px;
-      outVertices[idx * 3 + 1] = py;
-      outVertices[idx * 3 + 2] = pz;
-      continue;
-    }
-
-    const mate = pairMap[idx];
-    if (mate < 0 || mate === idx || mate >= vCount) continue;
-    if (editedSet.has(mate)) {
-      const d = (ox - p[0]) * n[0] + (oy - p[1]) * n[1] + (oz - p[2]) * n[2];
-      if (d < 0) continue;
-    }
-    const [rx, ry, rz] = reflectPointAcrossPlane(ox, oy, oz, p, n);
-    outVertices[mate * 3] = rx;
-    outVertices[mate * 3 + 1] = ry;
-    outVertices[mate * 3 + 2] = rz;
-  }
+  applyMultiMirrorSymmetryToVertices(outVertices, editedIndices, symmetry);
 }
 
 export function detectEditedPlaneSide(
@@ -129,9 +104,12 @@ export function detectEditedPlaneSide(
   plane: ObjectMirrorPlane
 ): 1 | -1 {
   if (vertexIndices.length === 0) return 1;
-  const n = normalizeNormal(plane.normal);
+  const n = normalizeMirrorNormal(plane.normal);
   const c = computeVerticesCentroid(mesh.vertices, vertexIndices);
-  const d = (c[0] - plane.point[0]) * n[0] + (c[1] - plane.point[1]) * n[1] + (c[2] - plane.point[2]) * n[2];
+  const d =
+    (c[0] - plane.point[0]) * n[0] +
+    (c[1] - plane.point[1]) * n[1] +
+    (c[2] - plane.point[2]) * n[2];
   return d >= 0 ? 1 : -1;
 }
 
@@ -140,7 +118,7 @@ export function buildMirroredEditableMesh(
   plane: ObjectMirrorPlane,
   preferredSide: 1 | -1 = 1
 ): EditableMeshData {
-  const nRaw = normalizeNormal(plane.normal);
+  const nRaw = normalizeMirrorNormal(plane.normal);
   const p = plane.point;
   const vCount = Math.floor(source.vertices.length / 3);
   if (vCount < 3 || source.faces.length === 0) return source;
@@ -182,7 +160,7 @@ export function buildMirroredEditableMesh(
       return existing;
     }
     let [x, y, z] = [source.vertices[origIdx * 3], source.vertices[origIdx * 3 + 1], source.vertices[origIdx * 3 + 2]];
-    if (onPlane) [x, y, z] = projectPointToPlane(x, y, z, p, n);
+    if (onPlane) [x, y, z] = projectPointToMirrorPlane(x, y, z, p, n);
     const nextIdx = Math.floor(halfVerts.length / 3);
     halfVerts.push(x, y, z);
     origToOut.set(origIdx, nextIdx);
@@ -197,7 +175,7 @@ export function buildMirroredEditableMesh(
     const rx = source.vertices[a * 3] + (source.vertices[b * 3] - source.vertices[a * 3]) * t;
     const ry = source.vertices[a * 3 + 1] + (source.vertices[b * 3 + 1] - source.vertices[a * 3 + 1]) * t;
     const rz = source.vertices[a * 3 + 2] + (source.vertices[b * 3 + 2] - source.vertices[a * 3 + 2]) * t;
-    const [px, py, pz] = projectPointToPlane(rx, ry, rz, p, n);
+    const [px, py, pz] = projectPointToMirrorPlane(rx, ry, rz, p, n);
     const nextIdx = Math.floor(halfVerts.length / 3);
     halfVerts.push(px, py, pz);
     cutMap.set(key, nextIdx);
@@ -234,7 +212,7 @@ export function buildMirroredEditableMesh(
     if (seamSet.has(i) || Math.abs(d) <= PLANE_CLIP_EPS) {
       mirrorMap[i] = i;
     } else {
-      const [rx, ry, rz] = reflectPointAcrossPlane(x, y, z, p, n);
+      const [rx, ry, rz] = reflectPointAcrossMirrorPlane(x, y, z, p, n);
       const nextIdx = Math.floor(outVerts.length / 3);
       outVerts.push(rx, ry, rz);
       mirrorMap[i] = nextIdx;
@@ -250,9 +228,29 @@ export function buildMirroredEditableMesh(
   return compactMeshVertices(outVerts, outFaces).meshData;
 }
 
+export function buildMultiPlaneMirroredMesh(
+  source: EditableMeshData,
+  planes: ObjectMirrorPlane[],
+  editedIndices?: number[]
+): EditableMeshData {
+  let current = source;
+  for (const plane of planes) {
+    const side =
+      editedIndices && editedIndices.length > 0
+        ? detectEditedPlaneSide(source, editedIndices, plane)
+        : detectRicherPlaneSide(current, plane);
+    current = buildMirroredEditableMesh(current, plane, side);
+  }
+  return current;
+}
+
 export function refreshMeshMirrorSymmetry(mesh: {userData: Record<string, unknown>}): void {
-  const plane = mesh.userData.mirrorPlane as ObjectMirrorPlane | undefined;
+  const planes = mesh.userData.mirrorPlanes as ObjectMirrorPlane[] | undefined;
+  const fallbackPlane = mesh.userData.mirrorPlane as ObjectMirrorPlane | undefined;
+  const activePlanes = planes && planes.length > 0 ? planes : fallbackPlane ? [fallbackPlane] : [];
   const topo = mesh.userData.topology as {data: EditableMeshData} | undefined;
   mesh.userData.mirrorSymmetry =
-    plane && topo ? buildMirrorSymmetryMap(topo.data.vertices, plane) : undefined;
+    activePlanes.length > 0 && topo
+      ? buildMultiPlaneSymmetryMap(topo.data.vertices, activePlanes)
+      : undefined;
 }

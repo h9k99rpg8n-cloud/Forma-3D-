@@ -1,9 +1,12 @@
+import type * as THREE from 'three';
 import {MaterialPresetId} from '../types/forma';
 import {MATERIAL_PRESETS} from './materialPresets';
 import {createProceduralTexturesForPreset, ProceduralMaterialTextures} from './materialProceduralTextures';
 import {
-  applyPresetConfigToPhysicalMaterial,
-  applySurfaceOverridesToPhysicalMaterial,
+  applyPresetConfigToMaterial,
+  applySurfaceOverridesToMaterial,
+  createThreeMaterialForPreset,
+  createToonGradientMap,
 } from './threeMaterialFactory';
 
 const SPHERE_PX = 96;
@@ -16,7 +19,7 @@ export function getCachedMaterialSphereUrls(): Map<MaterialPresetId, string> {
 
 export async function renderThreeMaterialSpherePreviews(): Promise<Map<MaterialPresetId, string>> {
   if (cachedUrls.size === MATERIAL_PRESETS.length) {
-    return cachedUrls;
+    return new Map(cachedUrls);
   }
   if (inflightRender) return inflightRender;
 
@@ -58,8 +61,7 @@ export async function renderThreeMaterialSpherePreviews(): Promise<Map<MaterialP
     scene.add(hemi, key, fill);
 
     const geo = new three.SphereGeometry(0.84, 40, 28);
-    const mat = new three.MeshPhysicalMaterial({color: '#FFFFFF'});
-    const sphere = new three.Mesh(geo, mat);
+    const sphere = new three.Mesh(geo);
     sphere.rotation.set(0.18, -0.55, 0);
     scene.add(sphere);
 
@@ -69,29 +71,49 @@ export async function renderThreeMaterialSpherePreviews(): Promise<Map<MaterialP
       createdTextures.push(pack);
       return pack;
     };
+    let toonGradientMap: THREE.DataTexture | null = null;
+    const getToonGradientMap = (): THREE.DataTexture => {
+      if (!toonGradientMap) toonGradientMap = createToonGradientMap(three);
+      return toonGradientMap;
+    };
 
     try {
       for (const preset of MATERIAL_PRESETS) {
         if (cachedUrls.has(preset.id)) continue;
-        mat.color.set('#FFFFFF');
-        applyPresetConfigToPhysicalMaterial({
+        const mat = createThreeMaterialForPreset({
+          three,
+          presetId: preset.id,
+          colorHex: preset.defaultTint,
+          getToonGradientMap,
+        });
+        applyPresetConfigToMaterial({
           mat,
           presetId: preset.id,
           getPresetTextures,
+          getToonGradientMap,
         });
-        applySurfaceOverridesToPhysicalMaterial({
+        applySurfaceOverridesToMaterial({
           mat,
           surface: {},
           presetId: preset.id,
-          baseColorHex: '#FFFFFF',
+          baseColorHex: preset.defaultTint,
         });
+        sphere.material = mat;
         renderer.render(scene, camera);
         cachedUrls.set(preset.id, renderer.domElement.toDataURL('image/png'));
+        if ('roughnessMap' in mat) {
+          const std = mat as THREE.MeshStandardMaterial;
+          std.roughnessMap = null;
+          std.normalMap = null;
+        }
+        if ('map' in mat) (mat as THREE.MeshBasicMaterial).map = null;
+        mat.dispose();
       }
     } finally {
       for (const pack of createdTextures) pack.dispose();
+      const gradMap = toonGradientMap as THREE.DataTexture | null;
+      gradMap?.dispose();
       geo.dispose();
-      mat.dispose();
       envTarget.dispose();
       pmrem.dispose();
       renderer.renderLists.dispose();

@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useAnimationTransformBridge} from '../animation/useAnimationTransformBridge';
 import {useSceneAnimationState} from '../animation/useSceneAnimationState';
+import {useObjectBonesState} from '../bones/useObjectBonesState';
 import {useEditorSettings} from '../storage/useEditorSettings';
 import {
   AnimationClipRecord, ProjectRecord, SaveStatus, SceneFolderRecord,
@@ -22,7 +23,8 @@ import {SelectionModeRail} from './SelectionModeRail';
 import {isTextKind} from './textCatalog';
 import {useSceneEditorUi} from './useSceneEditorUi';
 import {SceneAnimationHistoryBridge, useSceneObjectsState} from './useSceneObjectsState';
-import {useSceneViewportSession} from './useSceneViewportSession';
+import {SceneBoneCallbacks, useSceneViewportSession} from './useSceneViewportSession';
+import {useViewportShortcuts} from './useViewportShortcuts';
 
 interface SceneViewProps {
   project: ProjectRecord;
@@ -41,6 +43,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
   const animBridgeRef = useRef<SceneAnimationHistoryBridge | null>(null);
   const clearUiRef = useRef<() => void>(() => {});
   const clearAnimLiveRef = useRef<() => void>(() => {});
+  const boneCbRef = useRef<SceneBoneCallbacks>({});
   const {editorSettings, updateEditorSettings} = useEditorSettings();
   const [deleteTarget, setDeleteTarget] = useState<DeleteConfirmTarget | null>(null);
   const [cameraPreviewActive, setCameraPreviewActive] = useState(false);
@@ -87,36 +90,26 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
   });
   clearUiRef.current = ui.clearToolStrips;
 
+  const animPoseResetKey = `${anim.currentTime}:${anim.activeAnimationId ?? ''}:${anim.isPlaying ? 1 : 0}:${anim.selectedKeyframeId ?? ''}:${anim.activeAnimation ? Object.keys(anim.activeAnimation.tracks).length : 0}`;
   const animTransform = useAnimationTransformBridge({
-    editorMode: anim.editorMode,
-    poseResetKey: `${anim.currentTime}:${anim.activeAnimationId ?? ''}:${anim.isPlaying ? 1 : 0}:${anim.selectedKeyframeId ?? ''}:${anim.activeAnimation ? Object.keys(anim.activeAnimation.tracks).length : 0}`,
+    editorMode: anim.editorMode, poseResetKey: animPoseResetKey,
     selectedObject: state.selectedObject, selectedGroup: state.selectedGroup, controllerRef,
     previewModelingLive: state.previewTransformLive, commitModelingTransform: state.commitTransform,
   });
   clearAnimLiveRef.current = animTransform.clearLiveAnimPose;
 
-  const mirrorStyle = useMemo(
-    () => ({
-      color: editorSettings.mirrorLineColor, opacity: editorSettings.mirrorLineOpacity,
-      style: editorSettings.mirrorLineStyle, thickness: editorSettings.mirrorLineThickness,
-      showPlaneTint: editorSettings.mirrorShowPlaneTint,
-    }),
-    [editorSettings.mirrorLineColor, editorSettings.mirrorLineOpacity, editorSettings.mirrorLineStyle, editorSettings.mirrorLineThickness, editorSettings.mirrorShowPlaneTint]
-  );
+  const mirrorStyle = useMemo(() => ({
+    color: editorSettings.mirrorLineColor, opacity: editorSettings.mirrorLineOpacity,
+    style: editorSettings.mirrorLineStyle, thickness: editorSettings.mirrorLineThickness, showPlaneTint: editorSettings.mirrorShowPlaneTint,
+  }), [editorSettings.mirrorLineColor, editorSettings.mirrorLineOpacity, editorSettings.mirrorLineStyle, editorSettings.mirrorLineThickness, editorSettings.mirrorShowPlaneTint]);
+
+  const selectionOutlineStyle = useMemo(() => ({
+    visible: editorSettings.showSelectionOutline, color: editorSettings.selectionOutlineColor, thickness: editorSettings.selectionOutlineThickness,
+  }), [editorSettings.showSelectionOutline, editorSettings.selectionOutlineColor, editorSettings.selectionOutlineThickness]);
 
   const activeSceneCamera = useMemo(() => {
-    if (
-      state.selectedObject &&
-      isCameraKind(state.selectedObject.kind) &&
-      isObjectEffectivelyVisible(state.selectedObject, state.folders, state.groups)
-    ) {
-      return state.selectedObject;
-    }
-    return (
-      state.objects.find(
-        (obj) => isCameraKind(obj.kind) && isObjectEffectivelyVisible(obj, state.folders, state.groups)
-      ) ?? null
-    );
+    if (state.selectedObject && isCameraKind(state.selectedObject.kind) && isObjectEffectivelyVisible(state.selectedObject, state.folders, state.groups)) return state.selectedObject;
+    return state.objects.find((obj) => isCameraKind(obj.kind) && isObjectEffectivelyVisible(obj, state.folders, state.groups)) ?? null;
   }, [state.folders, state.groups, state.objects, state.selectedObject]);
 
   const effectivePreviewActive = cameraPreviewActive && Boolean(activeSceneCamera);
@@ -127,7 +120,8 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     initialGroupsRef: state.initialGroupsRef, initialSelectedRef: state.initialSelectedRef, initialSkyRef: state.initialSkyRef,
     gridVisible: editorSettings.showGrid, cameraSensitivity: editorSettings.cameraSensitivity,
     scaleMode: editorSettings.scaleMode, cutPlaneColor: editorSettings.cutPlaneColor,
-    cutPlaneOpacity: editorSettings.cutPlaneOpacity, mirrorStyle,
+    cutPlaneOpacity: editorSettings.cutPlaneOpacity, mirrorStyle, selectionOutlineStyle,
+    showGizmos: editorSettings.showGizmos, gizmoSize: editorSettings.gizmoSize,
     interactionEnabled: ui.activePanel === null && !state.separatePickerOpen && deleteTarget === null && !effectivePreviewActive,
     activeTool: ui.activeTool, subMode: anim.editorMode === 'animation' ? 'object' : ui.subMode,
     bevelActive: anim.editorMode === 'modeling' && Boolean(state.bevelSession) && ui.activePanel === null,
@@ -136,8 +130,22 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     onSubSelectChange: state.handleSubSelectChange, onSubTransformLive: state.previewSubTransformLive,
     onSubTransformCommit: state.commitSubTransform, onBevelDragDelta: state.adjustBevelByDelta,
     onLightPropsLive: state.previewLightProps, onLightPropsCommit: state.commitLightProps,
-    onSkyAssetMissing: state.handleSkyAssetMissing, onResetSessionUi: ui.handleResetSessionUi,
+    onSkyAssetMissing: state.handleSkyAssetMissing, boneCallbacksRef: boneCbRef, onResetSessionUi: ui.handleResetSessionUi,
   });
+
+  const bones = useObjectBonesState({
+    objects: state.objects, objectsRef: state.objectsRef,
+    selectedObject: state.selectedObject, selectedObjectId: state.selectedObjectId,
+    selectedLocked: state.selectedLocked, multiSelectMode: state.multiSelectMode,
+    editorMode: anim.editorMode, boneModeOpen: ui.boneDockOpen, setBoneModeOpen: ui.setBoneDockOpen,
+    animPoseResetKey, ready: session.ready, controllerRef, animBridgeRef,
+    selectObjectById: state.handleViewportSelect, commitObjects: state.commitObjects,
+    recordStep: state.recordStep, setActiveTool: ui.setActiveTool,
+  });
+  boneCbRef.current = {
+    onSelectBone: bones.handleBoneSelectFromViewport, onBoneRestLive: bones.handleBoneRestLive,
+    onBoneRestCommit: bones.handleBoneRestCommit, onBoneAnimLive: bones.handleBoneAnimLive, onBoneAnimCommit: bones.handleBoneAnimCommit,
+  };
 
   useEffect(() => {
     if (!activeSceneCamera && cameraPreviewActive) setCameraPreviewActive(false);
@@ -193,6 +201,15 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     [project.name]
   );
 
+  const {shortcutNotice} = useViewportShortcuts({
+    mountRef,
+    enabled: session.ready && !session.loadError && !session.contextLost && !ui.exiting && ui.activePanel === null && deleteTarget === null,
+    shortcuts: editorSettings.shortcuts, editorSettings, onChangeSettings: updateEditorSettings,
+    onAddLight: ui.handleSelectLight, onAddPrimitive: ui.handleSelectPrimitive, onAddCamera: ui.handleAddCamera,
+    onToggleEditorMode: anim.toggleEditorMode, onToggleCameraPreview: toggleCameraPreview,
+    onResetCamera: handleResetCamera, onUndo: state.undo, onRedo: state.redo,
+  });
+
   const requestDeleteNode = useCallback(
     (type: 'object' | 'folder' | 'group', id: string) => {
       const built = buildDeleteConfirmTarget(type, id, state.objects, state.folders, state.groups);
@@ -221,7 +238,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
             objectCount={state.objects.length} selectedObject={state.selectedObject} selectedGroup={state.selectedGroup}
             sceneListOpen={ui.activePanel === 'scene'} camQuat={session.camQuat}
             editorMode={anim.editorMode} hasSceneCamera={Boolean(activeSceneCamera)}
-            cameraPreviewActive={effectivePreviewActive}
+            cameraPreviewActive={effectivePreviewActive} showNavGizmo={editorSettings.showNavGizmo}
             onToggleEditorMode={anim.toggleEditorMode} onToggleCameraPreview={toggleCameraPreview}
             onResetCamera={handleResetCamera} onBack={() => void handleBack()}
             onOpenSceneList={() => ui.togglePanel('scene')} onOrbit={handleOrbit} onAlignAxis={handleAlignAxis}
@@ -246,19 +263,19 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
                 !isCameraKind(state.selectedObject.kind) && !isDelkaKind(state.selectedObject.kind) &&
                 !isTextKind(state.selectedObject.kind)
               ) &&
-              ui.activePanel === null && !ui.materialDockOpen &&
+              ui.activePanel === null && !ui.materialDockOpen && !ui.boneDockOpen &&
               !state.cutSession && !state.mirrorSession && !state.separateSelectSession
             }
             subMode={ui.subMode} onSelectSubMode={ui.handleSelectSubMode}
           />
 
-          <HistoryNoticeToast message={state.historyNotice} />
+          <HistoryNoticeToast message={shortcutNotice ?? state.historyNotice} />
         </>
       )}
 
       <SceneEditorOverlaysLayer
         projectName={project.name} saveStatus={saveStatus} editorSettings={editorSettings}
-        state={state} ui={ui} session={session} anim={anim} animTransform={animTransform}
+        state={state} ui={ui} session={session} anim={anim} animTransform={animTransform} bones={bones}
         deleteTarget={deleteTarget} selectedGroupChildCount={selectedGroupChildCount} openedGroup={openedGroup}
         cameraPreviewActive={effectivePreviewActive} onToggleCameraPreview={toggleCameraPreview}
         onCloseDeleteModal={() => setDeleteTarget(null)} onRequestDeleteNode={requestDeleteNode}

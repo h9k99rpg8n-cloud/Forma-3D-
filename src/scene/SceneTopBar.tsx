@@ -18,6 +18,7 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
   editorMode: EditorMode;
   hasSceneCamera?: boolean;
   cameraPreviewActive?: boolean;
+  showNavGizmo?: boolean;
   onToggleEditorMode: () => void;
   onToggleCameraPreview?: () => void;
   onResetCamera: () => void;
@@ -38,6 +39,7 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
     editorMode,
     hasSceneCamera = false,
     cameraPreviewActive = false,
+    showNavGizmo = true,
     onToggleEditorMode,
     onToggleCameraPreview,
     onResetCamera,
@@ -163,11 +165,13 @@ export const SceneTopBar = memo(function SceneTopBar(props: {
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
             </button>
 
-            <NavigationGizmo
-              quaternion={camQuat}
-              onOrbit={onOrbit}
-              onAlignAxis={onAlignAxis}
-            />
+            {showNavGizmo && (
+              <NavigationGizmo
+                quaternion={camQuat}
+                onOrbit={onOrbit}
+                onAlignAxis={onAlignAxis}
+              />
+            )}
           </div>
 
           <button

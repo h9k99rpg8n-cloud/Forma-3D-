@@ -1,3 +1,4 @@
+import {BoneDockControls} from '../bones/BoneModelingDockItems';
 import {
   SceneGroupRecord,
   SceneObjectRecord,
@@ -40,6 +41,7 @@ interface BottomContextualBarProps {
   bevelActive: boolean;
   cutSession: CutModeSession | null;
   mirror: MirrorDockControls;
+  bones: BoneDockControls;
   skyPreset: SkyPresetKind;
   cameraPreviewActive: boolean;
   onOpenAdd: () => void;
@@ -95,7 +97,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount,
     activePanel, activeTool, subMode, subTarget, materialDockOpen, segmentsStripOpen,
-    extrudeActive, mergeActive, bevelActive, cutSession, mirror, skyPreset, cameraPreviewActive,
+    extrudeActive, mergeActive, bevelActive, cutSession, mirror, bones, skyPreset, cameraPreviewActive,
     onOpenAdd, onOpenMedios, onAddText3d, onAddCamera, onToggleCameraPreview, onEnterMultiSelect, onCreateGroupFromMulti, onCreateModelFromMulti,
     onJoinMulti, onUnifyMulti, onSeparateMulti, onCancelMultiSelect,
     onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
@@ -126,7 +128,9 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
       : selectedObject
         ? materialDockOpen
           ? 'obj_material'
-          : 'obj'
+          : bones.open
+            ? 'obj_bones'
+            : 'obj'
         : 'empty';
 
   return (
@@ -179,6 +183,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           bevelActive={bevelActive}
           cutSession={cutSession}
           mirror={mirror}
+          bones={bones}
           dockButtonBase={dockButtonBase}
           onDeselect={onDeselect}
           onUnlockObject={(id) => onUnlockNode('object', id)}

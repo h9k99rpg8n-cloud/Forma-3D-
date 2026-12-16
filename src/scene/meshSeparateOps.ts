@@ -59,6 +59,8 @@ function buildCenteredPartRecord(
     scale: base.scale ? [...base.scale] : [1, 1, 1],
     meshData: compacted,
     mirrorEnabled: undefined,
+    mirrorAxes: undefined,
+    mirrorPivot: undefined,
     mirrorPlane: undefined,
   };
 }

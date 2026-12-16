@@ -1,3 +1,4 @@
+import {cloneBonesWithFreshIds} from '../bones/boneTypes';
 import {generateProjectId} from '../projects/projectService';
 import {SceneFolderRecord, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
 import {cloneEditableMeshData} from './editableMeshData';
@@ -39,6 +40,7 @@ export function cloneSingleObjectRecord(
     createdAt: Date.now(),
     meshData: source.meshData ? cloneEditableMeshData(source.meshData) : undefined,
     mirrorPlane: cloneMirrorPlane(overrides?.mirrorPlane ?? source.mirrorPlane),
+    bones: cloneBonesWithFreshIds(source.bones),
   };
 }
 

@@ -1,4 +1,6 @@
 import type * as THREE from 'three';
+import {BoneSceneController} from '../bones/boneSceneController';
+import {parseBoneTrackId} from '../bones/boneTypes';
 import {AnimationClipRecord} from '../types/forma';
 import {evaluateTrackAtTime} from './animationEval';
 import {AnimationBasePoseMap, ObjectTransformTuple} from './animationTypes';
@@ -29,6 +31,7 @@ export function createSceneAnimationDriver(params: {
   cameraPool: CameraRigPool;
   mirrorController: MirrorController;
   selectionController: SelectionController;
+  boneController?: BoneSceneController;
   onRequestRender: () => void;
   isDisposed: () => boolean;
 }): SceneAnimationDriver {
@@ -39,6 +42,7 @@ export function createSceneAnimationDriver(params: {
     cameraPool,
     mirrorController,
     selectionController,
+    boneController,
     onRequestRender,
     isDisposed,
   } = params;
@@ -92,6 +96,7 @@ export function createSceneAnimationDriver(params: {
     if (anyGroupUpdated) {
       mirrorController.syncAllVisualPoses(meshMap);
     }
+    boneController?.applyClipBonePoses(activeClip, timeSec, basePoses);
     if (selectedUpdated) {
       selectionController.syncOutline();
     }
@@ -159,11 +164,16 @@ export function createSceneAnimationDriver(params: {
           if (node.userData.isGroup) anyGroup = true;
         }
         if (anyGroup) mirrorController.syncAllVisualPoses(meshMap);
+        boneController?.restoreAllRestPoses();
         selectionController.syncOutline();
         onRequestRender();
       },
       getNodeTransform: (objectId) => {
         if (isDisposed()) return null;
+        const boneRef = parseBoneTrackId(objectId);
+        if (boneRef) {
+          return boneController?.getBoneAnimPose(boneRef.objectId, boneRef.boneId) ?? null;
+        }
         const node = meshMap.get(objectId) ?? groupMap.get(objectId);
         if (!node) return null;
         return {
