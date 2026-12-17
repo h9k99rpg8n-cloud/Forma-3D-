@@ -139,16 +139,18 @@ export function resolveActiveMirrorPlanes(
 
 export function syncMeshMirrorUserData(
   mesh: {userData: Record<string, unknown>},
-  record: Pick<SceneObjectRecord, 'kind' | 'mirrorEnabled' | 'mirrorAxes' | 'mirrorPivot' | 'mirrorPlane'>
+  record: Pick<SceneObjectRecord, 'kind' | 'mirrorEnabled' | 'mirrorAxes' | 'mirrorPivot' | 'mirrorPlane' | 'mirrorClipping'>
 ): void {
   if (!isMirrorEligibleKind(record.kind)) {
     mesh.userData.mirrorPlane = undefined;
     mesh.userData.mirrorPlanes = undefined;
+    mesh.userData.mirrorClipping = false;
     return;
   }
   const planes = resolveActiveMirrorPlanes(record);
   mesh.userData.mirrorPlane = planes[0] ? cloneMirrorPlane(planes[0]) : undefined;
   mesh.userData.mirrorPlanes = planes.length > 0 ? planes : undefined;
+  mesh.userData.mirrorClipping = Boolean(record.mirrorClipping);
 }
 
 export function formatMirrorAxesSummary(

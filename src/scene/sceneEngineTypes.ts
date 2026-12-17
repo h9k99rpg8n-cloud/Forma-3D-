@@ -52,6 +52,11 @@ export interface SceneEngineController {
   setExtraSelectedFaces: (faceIndices: number[]) => void;
   previewObjectMeshData: (objectId: string, meshData: EditableMeshData) => void;
   setCutPlaneMode: (active: boolean, tool?: 'move' | 'rotate') => void;
+  setCutModeKind: (kind: 'plane' | 'knife') => void;
+  undoCutKnifePoint: () => number;
+  getCutKnifeData: (objectId: string) => {points: Array<[number, number, number]>; viewDir: [number, number, number]} | null;
+  setKnifePointsListener: (listener: ((count: number) => void) | null) => void;
+  disposeKnife?: () => void;
   snapCutPlaneAxis: (axis: MirrorAxis) => void;
   getCutPlaneLocalData: (
     objectId: string

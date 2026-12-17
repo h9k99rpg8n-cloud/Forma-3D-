@@ -1,15 +1,6 @@
 import {
-  DelkaFilterId,
-  EditorSettings,
-  LightKind,
-  MaterialPresetId,
-  PrimitiveKind,
-  SaveStatus,
-  SceneFolderRecord,
-  SceneGroupRecord,
-  SceneObjectRecord,
-  SkyPresetKind,
-  SkySettings,
+  DelkaFilterId, EditorSettings, LightKind, MaterialPresetId, PrimitiveKind, SaveStatus,
+  SceneFolderRecord, SceneGroupRecord, SceneObjectRecord, SkyPresetKind, SkySettings,
 } from '../types/forma';
 import {AddLightSheet} from './AddLightSheet';
 import {AddPrimitiveSheet} from './AddPrimitiveSheet';
@@ -20,7 +11,9 @@ import {ExportModelSheet} from './ExportModelSheet';
 import {GraphicsCapabilities} from './graphicsProbe';
 import {HistoryEntry} from './historyCommands';
 import {HistorySheet} from './HistorySheet';
+import {ImportModelSheet} from './ImportModelSheet';
 import {isLightKind} from './lightCatalog';
+import {ImportedModelStats} from './modelImporter';
 import {isCameraKind} from './sceneCameraCatalog';
 import {LightPropsPopover} from './LightPropsPopover';
 import {LightTemperaturePopover} from './LightTemperaturePopover';
@@ -125,6 +118,15 @@ interface SceneOverlaysProps {
   onPreviewTextProps: (objectId: string, patch: TextPropsPatch) => void;
   onCommitTextProps: (objectId: string, patch: TextPropsPatch) => void;
   onExportModel: (format: ModelExportFormat) => Promise<ModelExportResult | null>;
+  importModel: {
+    busy: boolean;
+    statusText: string;
+    error: string | null;
+    lastStats: ImportedModelStats | null;
+    onImportFile: (file: File, mtlFile?: File) => Promise<void>;
+    onImportUrl: (url: string) => Promise<void>;
+    onClearError: () => void;
+  };
   sky: SkySettings;
   skyBusy: boolean;
   skyError: string | null;
@@ -157,7 +159,7 @@ export function SceneOverlays(props: SceneOverlaysProps) {
     onPreviewColor, onCommitColor, onPreviewColorTemp, onCommitColorTemp,
     onPreviewLightProps, onCommitLightProps, textureBusy, textureError,
     onToggleMaterialPreset, onImportTexture, onClearTexture, onClearTextureError,
-    onPreviewSurfaceProps, onCommitSurfaceProps, onPreviewTextProps, onCommitTextProps, onExportModel,
+    onPreviewSurfaceProps, onCommitSurfaceProps, onPreviewTextProps, onCommitTextProps, onExportModel, importModel,
     sky, skyBusy, skyError, onSelectSkyPreset, onPreviewSky, onCommitSky,
     onImportCustomSky, onClearSkyError, onChangeSettings, onSaveNow,
     onJumpToHistory, onBackFromError, onBackFromContextLost,
@@ -179,59 +181,25 @@ export function SceneOverlays(props: SceneOverlaysProps) {
       <AddPrimitiveSheet open={activePanel === 'add'} onClose={onClosePanel} onSelect={onSelectPrimitive} />
       <AddLightSheet open={activePanel === 'add_light'} onClose={onClosePanel} onSelect={onSelectLight} />
       <MediosPopover
-        open={activePanel === 'medios'}
-        busy={delkaBusy}
-        error={delkaError}
-        onClose={onClosePanel}
-        onImportDelkaPhoto={onImportDelkaPhoto}
-        onImportDelkaVideo={onImportDelkaVideo}
-        onClearError={onClearDelkaError}
+        open={activePanel === 'medios'} busy={delkaBusy} error={delkaError} onClose={onClosePanel}
+        onImportDelkaPhoto={onImportDelkaPhoto} onImportDelkaVideo={onImportDelkaVideo} onClearError={onClearDelkaError}
       />
-      <DelkaFilterPopover
-        open={activePanel === 'delka_filters'}
-        selectedObject={selectedObject}
-        onClose={onClosePanel}
-        onSelectFilter={onSelectDelkaFilter}
-      />
+      <DelkaFilterPopover open={activePanel === 'delka_filters'} selectedObject={selectedObject} onClose={onClosePanel} onSelectFilter={onSelectDelkaFilter} />
       <SkyPopover
-        open={activePanel === 'sky'}
-        sky={sky}
-        skyBusy={skyBusy}
-        skyError={skyError}
-        onClose={onClosePanel}
-        onSelectPreset={onSelectSkyPreset}
-        onPreviewSky={onPreviewSky}
-        onCommitSky={onCommitSky}
-        onImportCustomSky={onImportCustomSky}
-        onClearError={onClearSkyError}
+        open={activePanel === 'sky'} sky={sky} skyBusy={skyBusy} skyError={skyError} onClose={onClosePanel}
+        onSelectPreset={onSelectSkyPreset} onPreviewSky={onPreviewSky} onCommitSky={onCommitSky}
+        onImportCustomSky={onImportCustomSky} onClearError={onClearSkyError}
       />
       <SceneListSheet
-        open={activePanel === 'scene'}
-        objects={objects}
-        folders={folders}
-        groups={groups}
-        selectedObjectId={selectedObjectId}
-        openedGroupId={openedGroupId}
-        multiSelectMode={multiSelectMode}
-        multiSelectedIds={multiSelectedIds}
-        editorSettings={editorSettings}
-        onChangeSettings={onChangeSettings}
-        onClose={onClosePanel}
-        onSelectObject={onSelectFromList}
-        onOpenGroup={onOpenGroup}
-        onCreateFolder={onCreateFolder}
-        onRenameNode={onRenameNode}
-        onDuplicateNode={onDuplicateNode}
-        onRequestDeleteNode={onRequestDeleteNode}
-        onMoveNode={onMoveNode}
-        onToggleVisibility={onToggleVisibility}
-        onToggleLock={onToggleLock}
-        onToggleCollapsed={onToggleCollapsed}
-        onEnterMultiSelect={onEnterMultiSelect}
-        onExitMultiSelect={onExitMultiSelect}
-        onToggleMultiSelectId={onToggleMultiSelectId}
-        onCreateGroupFromSelection={onCreateGroupFromSelection}
-        onCreateModelFromSelection={onCreateModelFromSelection}
+        open={activePanel === 'scene'} objects={objects} folders={folders} groups={groups}
+        selectedObjectId={selectedObjectId} openedGroupId={openedGroupId} multiSelectMode={multiSelectMode}
+        multiSelectedIds={multiSelectedIds} editorSettings={editorSettings} onChangeSettings={onChangeSettings}
+        onClose={onClosePanel} onSelectObject={onSelectFromList} onOpenGroup={onOpenGroup}
+        onCreateFolder={onCreateFolder} onRenameNode={onRenameNode} onDuplicateNode={onDuplicateNode}
+        onRequestDeleteNode={onRequestDeleteNode} onMoveNode={onMoveNode} onToggleVisibility={onToggleVisibility}
+        onToggleLock={onToggleLock} onToggleCollapsed={onToggleCollapsed} onEnterMultiSelect={onEnterMultiSelect}
+        onExitMultiSelect={onExitMultiSelect} onToggleMultiSelectId={onToggleMultiSelectId}
+        onCreateGroupFromSelection={onCreateGroupFromSelection} onCreateModelFromSelection={onCreateModelFromSelection}
       />
       <MaterialBasePopover open={activePanel === 'material'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewColor={onPreviewColor} onCommitColor={onCommitColor} />
       <LightTemperaturePopover open={activePanel === 'light_temp'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewColorTemp={onPreviewColorTemp} onCommitColorTemp={onCommitColorTemp} />
@@ -239,6 +207,7 @@ export function SceneOverlays(props: SceneOverlaysProps) {
       <SubdividePopover open={activePanel === 'subdivide'} selectedObject={selectedObject} onClose={onClosePanel} onApplySubdivide={onApplySubdivide} />
       <TexturePopover open={activePanel === 'material_texture'} selectedObject={selectedObject} busy={textureBusy} error={textureError} onClose={onClosePanel} onImportTexture={onImportTexture} onClearTexture={onClearTexture} onClearError={onClearTextureError} />
       <MaterialSurfacePopover open={activePanel === 'material_surface'} selectedObject={selectedObject} onClose={onClosePanel} onPreviewSurfaceProps={onPreviewSurfaceProps} onCommitSurfaceProps={onCommitSurfaceProps} />
+      <ImportModelSheet open={activePanel === 'import'} {...importModel} onClose={onClosePanel} />
       <ExportModelSheet open={activePanel === 'export'} projectName={projectName} visibleMeshCount={visibleMeshCount} onClose={onClosePanel} onExportModel={onExportModel} />
       <LightPropsPopover mode={lightMode} selectedObject={selectedObject} onClose={onClosePanel} onPreviewLightProps={onPreviewLightProps} onCommitLightProps={onCommitLightProps} />
       <TextPropsPopover mode={textMode} selectedObject={selectedObject} onClose={onClosePanel} onPreviewTextProps={onPreviewTextProps} onCommitTextProps={onCommitTextProps} />

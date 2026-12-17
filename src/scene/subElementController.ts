@@ -169,7 +169,7 @@ export function createSubElementController(params: {
       | MirrorSymmetryMap
       | undefined;
     if (mirrorSym) {
-      applyMirrorSymmetryToVertices(topo.data.vertices, snap.indices, mirrorSym);
+      applyMirrorSymmetryToVertices(topo.data.vertices, snap.indices, mirrorSym, Boolean(activeMesh.userData.mirrorClipping));
     }
     syncGeometryPositions(activeMesh.geometry, topo.data.vertices, topo);
     overlay.sync(activeMesh, subMode, selectedTarget, extraFaces);

@@ -33,6 +33,7 @@ const VALID_KINDS: SceneObjectKind[] = [
   'plane',
   'circle',
   'grid',
+  'suzanne',
   'light_directional',
   'light_point',
   'light_spot',
@@ -148,6 +149,10 @@ export function sanitizeSceneObjectRecord(
       isMirrorEligibleKind(raw.kind as SceneObjectKind)
         ? normalizeMirrorPlane(raw.mirrorPlane)
         : undefined,
+    mirrorClipping:
+      isMirrorEligibleKind(raw.kind as SceneObjectKind) && raw.mirrorEnabled === true
+        ? raw.mirrorClipping !== false
+        : undefined,
     intensity: numOrUndef(raw.intensity, 0, 200),
     castShadow: typeof raw.castShadow === 'boolean' ? raw.castShadow : undefined,
     lightRadius: numOrUndef(raw.lightRadius, 0.1, 6),
@@ -174,6 +179,6 @@ function isEditableKindForBones(kind: SceneObjectKind): boolean {
   return (
     kind === 'cube' || kind === 'uv_sphere' || kind === 'cylinder' || kind === 'prism' ||
     kind === 'capsule' || kind === 'cone' || kind === 'torus' || kind === 'plane' ||
-    kind === 'circle' || kind === 'grid'
+    kind === 'circle' || kind === 'grid' || kind === 'suzanne'
   );
 }

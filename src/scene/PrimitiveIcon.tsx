@@ -75,6 +75,28 @@ function PrismSvgIcon({className = 'w-5 h-5'}: {className?: string}) {
   );
 }
 
+function SuzanneSvgIcon({className = 'w-5 h-5'}: {className?: string}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="4.5" cy="11.5" r="2.6" />
+      <circle cx="19.5" cy="11.5" r="2.6" />
+      <path d="M7 10.5a5 5 0 0 1 10 0v1.5a5 5 0 0 1-10 0z" />
+      <ellipse cx="12" cy="15.5" rx="4.2" ry="3.2" />
+      <circle cx="10" cy="10.2" r="0.8" fill="currentColor" />
+      <circle cx="14" cy="10.2" r="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function getLightSvgSrc(kind: LightKind): string {
   return LIGHT_SVG_SRC[kind];
 }
@@ -102,6 +124,10 @@ export function PrimitiveIcon({kind, className = 'w-5 h-5'}: PrimitiveIconProps)
 
   if (kind === 'prism') {
     return <PrismSvgIcon className={className} />;
+  }
+
+  if (kind === 'suzanne') {
+    return <SuzanneSvgIcon className={className} />;
   }
 
   const Icon = MESH_ICONS[kind] ?? Box;

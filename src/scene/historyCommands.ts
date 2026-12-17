@@ -14,6 +14,7 @@ import {normalizeHexColor} from './transformMath';
 export type HistoryActionType =
   | 'base'
   | 'add'
+  | 'import'
   | 'move'
   | 'rotate'
   | 'scale'
@@ -21,6 +22,13 @@ export type HistoryActionType =
   | 'sub_rotate'
   | 'sub_scale'
   | 'sub_extrude'
+  | 'sub_inset'
+  | 'sub_bridge'
+  | 'sub_fill'
+  | 'sub_connect'
+  | 'sub_slide'
+  | 'sub_loopcut'
+  | 'sub_crease'
   | 'sub_merge'
   | 'sub_bevel'
   | 'subdivide'
@@ -32,6 +40,7 @@ export type HistoryActionType =
   | 'separate'
   | 'mirror_on'
   | 'mirror_line'
+  | 'mirror_bisect'
   | 'mirror_off'
   | 'rename'
   | 'hide'
@@ -97,6 +106,7 @@ export function cloneSceneObjects(objects: SceneObjectRecord[]): SceneObjectReco
     mirrorAxes: item.mirrorEnabled ? normalizeMirrorAxes(item.mirrorAxes) : undefined,
     mirrorPivot: item.mirrorEnabled ? normalizeMirrorPivot(item.mirrorPivot) : undefined,
     mirrorPlane: cloneMirrorPlane(item.mirrorPlane),
+    mirrorClipping: item.mirrorEnabled ? item.mirrorClipping !== false : undefined,
     bones: cloneObjectBones(item.bones),
   }));
 }
@@ -151,6 +161,7 @@ export function buildHistoryLabel(
 ): string {
   switch (actionType) {
     case 'add': return `Agregar ${objectName}`;
+    case 'import': return `Importar ${objectName}`;
     case 'move':
     case 'sub_move': return `Mover ${objectName}`;
     case 'rotate':
@@ -158,6 +169,13 @@ export function buildHistoryLabel(
     case 'scale':
     case 'sub_scale': return `Escalar ${objectName}`;
     case 'sub_extrude': return `Extruir ${objectName}`;
+    case 'sub_inset': return `Insertar cara en ${objectName}`;
+    case 'sub_bridge': return `Puente en ${objectName}`;
+    case 'sub_fill': return `Rellenar huecos en ${objectName}`;
+    case 'sub_connect': return `Conectar vértices en ${objectName}`;
+    case 'sub_slide': return `Deslizar en ${objectName}`;
+    case 'sub_loopcut': return `Corte en bucle en ${objectName}`;
+    case 'sub_crease': return `Pliegue de arista en ${objectName}`;
     case 'sub_merge': return `Fusionar ${objectName}`;
     case 'sub_bevel': return `Biselar ${objectName}`;
     case 'subdivide': return `Subdividir ${objectName}`;
@@ -169,6 +187,7 @@ export function buildHistoryLabel(
     case 'separate': return `Separar ${objectName}`;
     case 'mirror_on': return `Activar espejo en ${objectName}`;
     case 'mirror_line': return `Mover línea de espejo en ${objectName}`;
+    case 'mirror_bisect': return `Bisección de espejo en ${objectName}`;
     case 'mirror_off': return `Desactivar espejo en ${objectName}`;
     case 'rename': return `Renombrar ${objectName}`;
     case 'hide': return `Ocultar ${objectName}`;

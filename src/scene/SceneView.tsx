@@ -41,6 +41,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SceneEngineController | null>(null);
   const animBridgeRef = useRef<SceneAnimationHistoryBridge | null>(null);
+  const appendImportedAnimationsRef = useRef<(clips: AnimationClipRecord[]) => void>(() => {});
   const clearUiRef = useRef<() => void>(() => {});
   const clearAnimLiveRef = useRef<() => void>(() => {});
   const boneCbRef = useRef<SceneBoneCallbacks>({});
@@ -53,7 +54,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     initialProjectFolders: project.folders, initialProjectGroups: project.groups,
     initialProjectAnimations: project.animations, initialActiveAnimationId: project.activeAnimationId,
     initialSelectedObjectId: project.selectedObjectId, initialProjectSky: project.sky,
-    controllerRef, animBridgeRef, onSaveProjectObjects,
+    controllerRef, animBridgeRef, appendImportedAnimationsRef, onSaveProjectObjects,
   });
 
   const anim = useSceneAnimationState({
@@ -78,6 +79,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     getCurrent: () => ({animations: anim.animationsRef.current, activeAnimationId: anim.activeAnimIdRef.current}),
     applyFromHistory: anim.applyAnimationSnapshotFromHistory,
   };
+  appendImportedAnimationsRef.current = anim.appendImportedClips;
 
   const ui = useSceneEditorUi({
     selectedObject: state.selectedObject, selectedGroup: state.selectedGroup,

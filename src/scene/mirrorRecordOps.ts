@@ -113,7 +113,35 @@ export function buildMirrorDisableResult(
           mirrorAxes: undefined,
           mirrorPivot: undefined,
           mirrorPlane: undefined,
+          mirrorClipping: undefined,
         }
       : item
   );
 }
+
+export function buildMirrorClippingToggleResult(
+  objects: SceneObjectRecord[],
+  obj: SceneObjectRecord
+): {nextObjects: SceneObjectRecord[]; clipping: boolean} {
+  const nextClipping = !obj.mirrorClipping;
+  const nextObjects = objects.map((item) =>
+    item.id === obj.id ? {...item, mirrorClipping: nextClipping} : item
+  );
+  return {nextObjects, clipping: nextClipping};
+}
+
+export function buildMirrorBisectResult(
+  objects: SceneObjectRecord[],
+  obj: SceneObjectRecord
+): SceneObjectRecord[] | null {
+  const activePlanes = resolveActiveMirrorPlanes(obj);
+  if (activePlanes.length === 0) return null;
+  const sourceMesh: EditableMeshData = obj.meshData
+    ? cloneEditableMeshData(obj.meshData)
+    : createDefaultEditableMesh(obj.kind as PrimitiveKind, obj.segments);
+  const bisected = buildMultiPlaneMirroredMesh(sourceMesh, activePlanes);
+  return objects.map((item) =>
+    item.id === obj.id ? {...item, meshData: bisected} : item
+  );
+}
+

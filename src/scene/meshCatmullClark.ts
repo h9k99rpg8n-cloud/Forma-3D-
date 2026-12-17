@@ -10,6 +10,7 @@ interface EdgeRecord {
   midY: number;
   midZ: number;
   edgePointIndex: number;
+  crease: number;
 }
 
 function addVec3(out: number[], idx: number, x: number, y: number, z: number): void {
@@ -61,6 +62,7 @@ export function catmullClarkSinglePass(
           midY: (source.vertices[lo * 3 + 1] + source.vertices[hi * 3 + 1]) * 0.5,
           midZ: (source.vertices[lo * 3 + 2] + source.vertices[hi * 3 + 2]) * 0.5,
           edgePointIndex: -1,
+          crease: Math.max(0, Math.min(1, source.edgeCreases?.[key] ?? 0)),
         };
         edgeMap.set(key, rec);
         edges.push(rec);
@@ -173,12 +175,14 @@ export function catmullClarkSinglePass(
       ccz = (fz + 2 * rz + (n - 3) * oz) / n;
     }
 
+    const maxCrease = incEdges.reduce((m, ei) => Math.max(m, edges[ei].crease), 0);
+    const localT = t * (1 - maxCrease);
     addVec3(
       nextVertices,
       vi,
-      ox + (ccx - ox) * t,
-      oy + (ccy - oy) * t,
-      oz + (ccz - oz) * t
+      ox + (ccx - ox) * localT,
+      oy + (ccy - oy) * localT,
+      oz + (ccz - oz) * localT
     );
   }
 
@@ -215,39 +219,59 @@ export function catmullClarkSinglePass(
       const ex = (rec.midX + fx * invF) * 0.5;
       const ey = (rec.midY + fy * invF) * 0.5;
       const ez = (rec.midZ + fz * invF) * 0.5;
+      const edgeT = t * (1 - rec.crease);
       addVec3(
         nextVertices,
         idx,
-        rec.midX + (ex - rec.midX) * t,
-        rec.midY + (ey - rec.midY) * t,
-        rec.midZ + (ez - rec.midZ) * t
+        rec.midX + (ex - rec.midX) * edgeT,
+        rec.midY + (ey - rec.midY) * edgeT,
+        rec.midZ + (ez - rec.midZ) * edgeT
       );
     }
   }
 
-  // 5. Build subdivided quad faces
+  // 5. Build subdivided quad faces & propagate residual creases
   const nextFaces: number[][] = [];
+  const nextCreases: Record<string, number> = {};
   for (let fi = 0; fi < validFaces.length; fi++) {
     const face = validFaces[fi];
     const n = face.length;
     const facePtIdx = facePointStart + fi;
     const edgePts: number[] = [];
+    const edgeRecords: EdgeRecord[] = [];
     for (let i = 0; i < n; i++) {
       const a = face[i];
       const b = face[(i + 1) % n];
       const key = `${Math.min(a, b)}_${Math.max(a, b)}`;
-      edgePts.push(edgeMap.get(key)!.edgePointIndex);
+      const rec = edgeMap.get(key)!;
+      edgePts.push(rec.edgePointIndex);
+      edgeRecords.push(rec);
     }
     for (let i = 0; i < n; i++) {
-      const prevEdgePt = edgePts[(i - 1 + n) % n];
+      const prevIdx = (i - 1 + n) % n;
+      const prevEdgePt = edgePts[prevIdx];
       const nextEdgePt = edgePts[i];
       nextFaces.push([face[i], nextEdgePt, facePtIdx, prevEdgePt]);
+      const nextResidual = Math.round(Math.max(0, edgeRecords[i].crease - 0.35) * 100) / 100;
+      if (nextResidual > 0.02) {
+        const k = `${Math.min(face[i], nextEdgePt)}_${Math.max(face[i], nextEdgePt)}`;
+        nextCreases[k] = nextResidual;
+      }
+      const prevResidual = Math.round(Math.max(0, edgeRecords[prevIdx].crease - 0.35) * 100) / 100;
+      if (prevResidual > 0.02) {
+        const k = `${Math.min(face[i], prevEdgePt)}_${Math.max(face[i], prevEdgePt)}`;
+        nextCreases[k] = prevResidual;
+      }
     }
   }
 
   return {
     ok: true,
-    meshData: {vertices: nextVertices, faces: nextFaces},
+    meshData: {
+      vertices: nextVertices,
+      faces: nextFaces,
+      ...(Object.keys(nextCreases).length > 0 ? {edgeCreases: nextCreases} : {}),
+    },
     addedVertices: projectedVertices - baseVCount,
     addedFaces: nextFaces.length - validFaces.length,
   };

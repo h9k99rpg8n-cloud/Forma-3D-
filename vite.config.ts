@@ -14,11 +14,11 @@ function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version} (Primera Beta Oficial · Custom Beta): Gestor de proyectos 2.0, segmentos en cubos y planos, y nuevas figuras.`,
+      summary: `Forma-3D ${version} (Beta 2): Importación de modelos con compresión, Mona Suzanne, nuevas herramientas de cara/vértice/arista, espejo y cuchillo.`,
       highlights: [
-        'Gestor de proyectos 2.0: pantalla completa tipo Unity al crear proyecto con nombre, descripción, autor, versión, modo optimizado y carga detallada.',
-        'Segmentos en cubos y planos: rebanadas parejas ajustables con número manual exacto en menucito arriba, sin barra.',
-        'Figuras nuevas Círculo y Cuadrícula en menú rediseñado con botones del mismo tamaño, más correcciones y optimización para iPhone 11.',
+        'Importación de modelos (.glb, .gltf, .obj, .fbx, .stl, .ply) conservando materiales y animaciones, comprimidos para iPhone.',
+        'Nueva figura Mona Suzanne y herramientas avanzadas: Insertar cara, Puente, Rellenar huecos, Conectar/Deslizar vértices y Corte en bucle/Deslizar/Puente/Pliegue de aristas.',
+        'Espejo con recorte y bisección, más Cortar con Cuchillo a mano y Cortar a través.',
       ],
     },
     null,

@@ -37,6 +37,7 @@ export function buildMirrorSymmetryMap(
   const vCount = Math.floor(vertices.length / 3);
   const pairMap = new Int32Array(vCount).fill(-1);
   const seamMask = new Uint8Array(vCount);
+  const sideMask = new Int8Array(vCount);
 
   for (let i = 0; i < vCount; i++) {
     const d =
@@ -46,6 +47,8 @@ export function buildMirrorSymmetryMap(
     if (Math.abs(d) <= SEAM_MATCH_EPS) {
       seamMask[i] = 1;
       pairMap[i] = i;
+    } else {
+      sideMask[i] = d > 0 ? 1 : -1;
     }
   }
 
@@ -77,7 +80,7 @@ export function buildMirrorSymmetryMap(
     }
   }
 
-  return {plane: {point: [...p], normal: n}, pairMap, seamMask};
+  return {plane: {point: [...p], normal: n}, pairMap, seamMask, sideMask};
 }
 
 export function buildMultiPlaneSymmetryMap(
@@ -93,9 +96,10 @@ export function buildMultiPlaneSymmetryMap(
 export function applyMirrorSymmetryToVertices(
   outVertices: number[],
   editedIndices: number[],
-  symmetry: MultiPlaneMirrorSymmetry | MirrorSymmetryMap
+  symmetry: MultiPlaneMirrorSymmetry | MirrorSymmetryMap,
+  clipping = false
 ): void {
-  applyMultiMirrorSymmetryToVertices(outVertices, editedIndices, symmetry);
+  applyMultiMirrorSymmetryToVertices(outVertices, editedIndices, symmetry, clipping);
 }
 
 export function detectEditedPlaneSide(

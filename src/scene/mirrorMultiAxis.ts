@@ -4,6 +4,7 @@ export interface MirrorSymmetryMap {
   plane: ObjectMirrorPlane;
   pairMap: Int32Array;
   seamMask: Uint8Array;
+  sideMask?: Int8Array;
 }
 
 export interface MultiPlaneMirrorSymmetry {
@@ -64,9 +65,10 @@ export function detectRicherPlaneSide(
 export function applySinglePlaneSymmetry(
   outVertices: number[],
   frontier: Set<number>,
-  map: MirrorSymmetryMap
+  map: MirrorSymmetryMap,
+  clipping = false
 ): Set<number> {
-  const {plane, pairMap, seamMask} = map;
+  const {plane, pairMap, seamMask, sideMask} = map;
   const p = plane.point;
   const n = plane.normal;
   const vCount = Math.floor(outVertices.length / 3);
@@ -85,11 +87,21 @@ export function applySinglePlaneSymmetry(
   }
 
   for (const [idx, [ox, oy, oz]] of sourceCoords.entries()) {
-    if (seamMask[idx]) {
+    const origSide = sideMask ? sideMask[idx] : 0;
+    const dNow = (ox - p[0]) * n[0] + (oy - p[1]) * n[1] + (oz - p[2]) * n[2];
+    const shouldClipToSeam = seamMask[idx] || (clipping && origSide !== 0 && dNow * origSide <= 0.015);
+    if (shouldClipToSeam) {
       const [px, py, pz] = projectPointToMirrorPlane(ox, oy, oz, p, n);
       outVertices[idx * 3] = px;
       outVertices[idx * 3 + 1] = py;
       outVertices[idx * 3 + 2] = pz;
+      const mate = pairMap[idx];
+      if (mate >= 0 && mate !== idx && mate < vCount) {
+        outVertices[mate * 3] = px;
+        outVertices[mate * 3 + 1] = py;
+        outVertices[mate * 3 + 2] = pz;
+        nextFrontier.add(mate);
+      }
       continue;
     }
 
@@ -115,13 +127,14 @@ export function applySinglePlaneSymmetry(
 export function applyMultiMirrorSymmetryToVertices(
   outVertices: number[],
   editedIndices: number[],
-  symmetry: MultiPlaneMirrorSymmetry | MirrorSymmetryMap
+  symmetry: MultiPlaneMirrorSymmetry | MirrorSymmetryMap,
+  clipping = false
 ): void {
   const maps = 'maps' in symmetry ? symmetry.maps : [symmetry];
   if (maps.length === 0) return;
 
   let frontier = new Set<number>(editedIndices);
   for (const map of maps) {
-    frontier = applySinglePlaneSymmetry(outVertices, frontier, map);
+    frontier = applySinglePlaneSymmetry(outVertices, frontier, map, clipping);
   }
 }

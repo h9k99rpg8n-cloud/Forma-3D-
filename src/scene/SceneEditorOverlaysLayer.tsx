@@ -10,7 +10,10 @@ import {SceneBottomHud} from './SceneHudBars';
 import {SceneOverlays} from './SceneOverlays';
 import {
   buildBoneDockControls,
+  buildCutControls,
+  buildImportOverlayProps,
   buildMirrorDockControls,
+  buildSubToolControls,
   canShowTopSegmentsMenu,
 } from './sceneOverlaysHelpers';
 import {SegmentsStripControl} from './SegmentsStripControl';
@@ -118,9 +121,10 @@ export function SceneEditorOverlaysLayer({
           extrudeSession={state.extrudeSession}
           mergeSession={state.mergeSession}
           bevelSession={state.bevelSession}
-          cutSession={state.cutSession}
+          cut={buildCutControls(state, ui)}
           mirror={buildMirrorDockControls(state, ui)}
           bones={buildBoneDockControls(state, ui, bones)}
+          subTools={buildSubToolControls(state)}
           separateSelectSession={state.separateSelectSession}
           modelingNotice={state.modelingNotice}
           onUndo={state.undo}
@@ -139,13 +143,11 @@ export function SceneEditorOverlaysLayer({
           onSeparateMulti={() => state.requestSeparateSelected(state.multiSelectedIds)}
           onCommitSeparateSelection={state.commitSeparateSelection}
           onCancelSeparateSelection={state.cancelSeparateSelection}
-          onCancelMultiSelect={() => {
-            state.clearSeparateSessions();
-            state.exitMultiSelectMode();
-          }}
+          onCancelMultiSelect={() => { state.clearSeparateSessions(); state.exitMultiSelectMode(); }}
           onCloseOpenedGroup={state.closeOpenedGroup}
           onOpenSky={() => ui.togglePanel('sky')}
           onOpenAddLight={() => ui.togglePanel('add_light')}
+          onOpenImport={() => ui.togglePanel('import')}
           onOpenExport={() => ui.togglePanel('export')}
           onOpenSettings={() => ui.togglePanel('settings')}
           onDeselect={ui.handleDeselect}
@@ -169,11 +171,6 @@ export function SceneEditorOverlaysLayer({
           onCancelBevel={state.cancelBevel}
           onSubdivide={() => ui.togglePanel('subdivide')}
           onToggleSegments={ui.toggleSegmentsStrip}
-          onStartCut={() => { ui.resetTool(); state.startCutMode(); }}
-          onSetCutTool={state.setCutPlaneTool}
-          onApplyCut={() => { ui.resetTool(); state.applyCutPlane(); }}
-          onApplyCutByAxis={(axis) => { ui.resetTool(); state.applyCutByAxis(axis); }}
-          onCancelCut={() => { ui.resetTool(); state.cancelCutMode(); }}
           onOpenMaterial={ui.handleEnterMaterialMode}
           onExitMaterial={ui.handleExitMaterialMode}
           onOpenMaterialPresets={() => ui.togglePanel('material_presets')}
@@ -272,6 +269,7 @@ export function SceneEditorOverlaysLayer({
         onPreviewTextProps={state.previewTextProps}
         onCommitTextProps={state.commitTextProps}
         onExportModel={onExportModel}
+        importModel={buildImportOverlayProps(state)}
         sky={state.sky}
         skyBusy={state.skyBusy}
         skyError={state.skyError}

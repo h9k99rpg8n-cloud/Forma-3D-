@@ -63,9 +63,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   let disposed = false, rafId = 0, sceneInteractable = true, gizmoDragging = false, extraDragging = false;
   let activeTool: TransformToolMode = 'select';
   let currentFolders: SceneFolderRecord[] = initialFolders, currentGroups: SceneGroupRecord[] = initialGroups;
-  let requestRenderImpl = () => {};
-  const requestRender = () => requestRenderImpl();
-
+  let requestRenderImpl = () => {}; const requestRender = () => requestRenderImpl();
   let maxAnisotropy = 4;
   const scene = new three.Scene();
   const envHandle = buildBlenderEnvironment(three, scene, initialGridVisible);
@@ -251,7 +249,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
   const syncInteractionGates = () => {
     const active = sceneInteractable && !cameraPipeline.isPreviewActive();
     applySceneInteractionGates({
-      active, allowPick: active && !cutPlaneController.isActive() && !mirrorController.isPlacementActive(),
+      active, allowPick: active && !cutPlaneController.isActive() && !mirrorController.isPlacementActive() && !(actions?.isKnifeActive?.() ?? false),
       syncOrbit: syncOrbitInteraction, selection: selectionController, subElement: subElementController,
       extras: extraControllers, transform: transformController,
     });
@@ -272,6 +270,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     disposed = true;
     if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
     unbindViewportEvents();
+    actions.disposeKnife?.();
     disposeMountedSceneEngine({
       container, scene, renderer, meshMap, groupMap, meshList, envDisposables: envHandle.disposables,
       disposables: [animDriver, boneController, cameraPipeline, cutPlaneController, mirrorController, extraControllers, subElementController, selectionController, transformController, cameraRig, skyController, delkaPool, cameraPool, lightPool, primitivePool],

@@ -1,7 +1,5 @@
 import {MutableRefObject, RefObject, useCallback, useMemo, useRef, useState} from 'react';
-import {
-  AnimationClipRecord, PrimitiveKind, SceneFolderRecord, SceneGroupRecord, SceneObjectRecord, SkySettings,
-} from '../types/forma';
+import {AnimationClipRecord, PrimitiveKind, SceneFolderRecord, SceneGroupRecord, SceneObjectRecord, SkySettings} from '../types/forma';
 import {HistoryActionType} from './historyCommands';
 import {buildNewPrimitiveRecord, mergeLiveObjectState, LightPropsPatch, MaterialSurfacePatch} from './sceneObjectUpdates';
 import {SceneEngineController} from './SceneEngine';
@@ -12,6 +10,7 @@ import {useSceneCombineActions} from './useSceneCombineActions';
 import {useSceneDelkaActions} from './useSceneDelkaActions';
 import {mergeLiveGroupState, useSceneHierarchyActions} from './useSceneHierarchyActions';
 import {useSceneHistoryBridge} from './useSceneHistoryBridge';
+import {useSceneImportActions} from './useSceneImportActions';
 import {useSceneLightActions} from './useSceneLightActions';
 import {useSceneListActions} from './useSceneListActions';
 import {useSceneMaterialPropsActions} from './useSceneMaterialPropsActions';
@@ -45,12 +44,13 @@ export function useSceneObjectsState(params: {
   initialProjectSky: SkySettings | undefined;
   controllerRef: RefObject<SceneEngineController | null>;
   animBridgeRef?: MutableRefObject<SceneAnimationHistoryBridge | null>;
+  appendImportedAnimationsRef?: MutableRefObject<(clips: AnimationClipRecord[]) => void>;
   onSaveProjectObjects: SaveProjectFn;
 }) {
   const {
     projectId, initialProjectObjects, initialProjectFolders, initialProjectGroups,
     initialProjectAnimations, initialActiveAnimationId, initialSelectedObjectId,
-    initialProjectSky, controllerRef, animBridgeRef, onSaveProjectObjects,
+    initialProjectSky, controllerRef, animBridgeRef, appendImportedAnimationsRef, onSaveProjectObjects,
   } = params;
   const initial = initialProjectObjects ?? [];
   const initFolders = initialProjectFolders ?? [];
@@ -211,25 +211,22 @@ export function useSceneObjectsState(params: {
   const subState = useSubElementState({objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep});
   const modeling = useSceneModelingActions({objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep: history.recordStep});
   const combine = useSceneCombineActions({
-    objectsRef,
-    foldersRef: hierarchy.foldersRef,
-    groupsRef: hierarchy.groupsRef,
-    controllerRef,
-    clearLiveEdits,
-    clearModelingSessions: modeling.clearAllModelingSessions,
-    exitMultiSelectMode: hierarchy.exitMultiSelectMode,
-    commitFullState,
-    applyAndSyncSnapshot: hierarchy.applyAndSyncSnapshot,
+    objectsRef, foldersRef: hierarchy.foldersRef, groupsRef: hierarchy.groupsRef, controllerRef, clearLiveEdits,
+    clearModelingSessions: modeling.clearAllModelingSessions, exitMultiSelectMode: hierarchy.exitMultiSelectMode,
+    commitFullState, applyAndSyncSnapshot: hierarchy.applyAndSyncSnapshot,
   });
-  clearModelingRef.current = () => {
-    modeling.clearAllModelingSessions();
-    combine.clearSeparateSessions();
-  };
+  const fallbackImportAnimRef = useRef<(clips: AnimationClipRecord[]) => void>(() => {});
+  const importActions = useSceneImportActions({
+    objectsRef, foldersRef: hierarchy.foldersRef, groupsRef: hierarchy.groupsRef, controllerRef,
+    clearLiveEdits, clearModelingSessions: () => clearModelingRef.current(),
+    commitFullState, setGroupsState: hierarchy.setGroups, recordStep: history.recordStep,
+    appendImportedAnimationsRef: appendImportedAnimationsRef ?? fallbackImportAnimRef,
+  });
+  clearModelingRef.current = () => { modeling.clearAllModelingSessions(); combine.clearSeparateSessions(); };
 
   const transformOps = useSceneTransformOps({
     objectsRef, foldersRef: hierarchy.foldersRef, groupsRef: hierarchy.groupsRef, selectedIdRef,
-    controllerRef, setLiveTransform, setGroups: hierarchy.setGroups, commitObjects, commitFullState,
-    recordStep: history.recordStep,
+    controllerRef, setLiveTransform, setGroups: hierarchy.setGroups, commitObjects, commitFullState, recordStep: history.recordStep,
   });
 
   const handleSubSelectChangeWithMerge = useCallback(
@@ -242,6 +239,7 @@ export function useSceneObjectsState(params: {
         modeling.executeMergeWithTarget(target.vertexIndex);
         return;
       }
+      if (modeling.subToolPick && modeling.handlePickSecondSubTarget(target)) return;
       subState.handleSubSelectChange(target, centroid);
     },
     [combine, modeling, subState]
@@ -289,7 +287,7 @@ export function useSceneObjectsState(params: {
     addPrimitive, ...lightActions, ...cameraActions, ...textActions, ...transformOps, ...segmentsActions,
     commitObjects, undo: history.undo, redo: history.redo, jumpToHistory: history.jumpToHistory, recordStep: history.recordStep, flushSave,
     ...delkaActions, ...textureActions, ...surfacePropsActions, ...skyState, ...subState,
-    ...modeling, ...combine,
+    ...modeling, ...combine, ...importActions,
     modelingNotice: combine.combineNotice ?? modeling.modelingNotice,
     ...hierarchy,
     handleSubSelectChange: handleSubSelectChangeWithMerge,

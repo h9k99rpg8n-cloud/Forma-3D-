@@ -59,8 +59,8 @@ export function createSceneControllerActions(params: {
   } = params;
 
   const modeActions = createSceneModeActions({
-    meshMap, selectionController, subElementController, cutPlaneController, mirrorController,
-    setActiveToolAndSync, syncTransformAttachment, isDisposed,
+    three, scene, camera, domElement: renderer.domElement, meshMap, selectionController, subElementController,
+    cutPlaneController, mirrorController, setActiveToolAndSync, syncTransformAttachment, onRequestRender, isDisposed,
   });
 
   const setSubMeshSafe = (node: THREE.Object3D | null) => {

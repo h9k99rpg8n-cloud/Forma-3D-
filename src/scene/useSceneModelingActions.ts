@@ -10,8 +10,12 @@ import {CutModeSession, useCutPlaneActions} from './useCutPlaneActions';
 import {BevelSession, useEdgeBevelActions} from './useEdgeBevelActions';
 import {ExtrudeSession, useExtrudeMergeActions, VertexMergeSession} from './useExtrudeMergeActions';
 import {MirrorModeSession, useMirrorActions} from './useMirrorActions';
+import {SubPickSecondSession, SubSliderSession, SubToolControls, useSubToolActions} from './useSubToolActions';
 
-export type {BevelSession, CutModeSession, ExtrudeSession, MirrorModeSession, VertexMergeSession};
+export type {
+  BevelSession, CutModeSession, ExtrudeSession, MirrorModeSession,
+  SubPickSecondSession, SubSliderSession, SubToolControls, VertexMergeSession,
+};
 
 export function useSceneModelingActions(params: {
   objectsRef: RefObject<SceneObjectRecord[]>;
@@ -35,31 +39,29 @@ export function useSceneModelingActions(params: {
   }, [modelingNotice]);
 
   let clearBevelFn = () => {};
+  let clearExtraSubFn = () => {};
   const extrudeMerge = useExtrudeMergeActions({
-    objectsRef,
-    selectedIdRef,
-    controllerRef,
-    commitObjects,
-    recordStep,
-    setModelingNotice,
-    clearBevelSession: () => clearBevelFn(),
+    objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep, setModelingNotice,
+    clearBevelSession: () => { clearBevelFn(); clearExtraSubFn(); },
   });
 
   const bevel = useEdgeBevelActions({
-    objectsRef,
-    selectedIdRef,
-    controllerRef,
-    commitObjects,
-    recordStep,
-    setModelingNotice,
-    clearExtrudeAndMerge: extrudeMerge.clearExtrudeAndMerge,
+    objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep, setModelingNotice,
+    clearExtrudeAndMerge: () => { extrudeMerge.clearExtrudeAndMerge(); clearExtraSubFn(); },
   });
   clearBevelFn = bevel.clearBevelSession;
+
+  const extraSub = useSubToolActions({
+    objectsRef, selectedIdRef, controllerRef, commitObjects, recordStep, setModelingNotice,
+    clearOtherSessions: () => { extrudeMerge.clearExtrudeAndMerge(); bevel.clearBevelSession(); },
+  });
+  clearExtraSubFn = extraSub.clearSubToolSessions;
 
   const clearSubSessions = useCallback(() => {
     extrudeMerge.clearExtrudeAndMerge();
     bevel.clearBevelSession();
-  }, [bevel, extrudeMerge]);
+    extraSub.clearSubToolSessions();
+  }, [bevel, extraSub, extrudeMerge]);
 
   const mirror = useMirrorActions({
     objectsRef, selectedIdRef, controllerRef, commitObjects,
@@ -74,44 +76,25 @@ export function useSceneModelingActions(params: {
 
   const getEditableMesh = useCallback((obj: SceneObjectRecord): EditableMeshData | null => {
     if (!isEditablePrimitiveKind(obj.kind)) return null;
-    return obj.meshData
-      ? cloneEditableMeshData(obj.meshData)
-      : createDefaultEditableMesh(obj.kind, obj.segments);
+    return obj.meshData ? cloneEditableMeshData(obj.meshData) : createDefaultEditableMesh(obj.kind, obj.segments);
   }, []);
 
   const subdivideSelectedObject = useCallback(
-    (
-      mode: SubdivideMode = 'simple',
-      level: SubdivideLevel = 1,
-      amount?: number
-    ): boolean => {
+    (mode: SubdivideMode = 'simple', level: SubdivideLevel = 1, amount?: number): boolean => {
       const id = selectedIdRef.current;
       const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
       const meshData = obj ? getEditableMesh(obj) : null;
       if (!obj || !meshData) return false;
       const res = subdivideEditableMesh(meshData, mode, level, amount);
-      if (!res.ok) {
-        setModelingNotice(res.reason);
-        return false;
-      }
+      if (!res.ok) { setModelingNotice(res.reason); return false; }
 
       clearSubSessions();
       controllerRef.current?.previewObjectMeshData(obj.id, res.meshData);
       const nextObjects = applySubTransformMeshUpdate(objectsRef.current, obj.id, res.meshData);
       commitObjects(nextObjects, obj.id);
-      const modeLabel =
-        mode === 'blender'
-          ? 'Suave Blender'
-          : mode === 'rounded'
-            ? 'Redondeada'
-            : 'Simple';
+      const modeLabel = mode === 'blender' ? 'Suave Blender' : mode === 'rounded' ? 'Redondeada' : 'Simple';
       const pctSuffix = amount !== undefined ? ` · ${amount}%` : '';
-      recordStep({
-        actionType: 'subdivide',
-        objectName: `${obj.name} (${modeLabel} nivel ${level}${pctSuffix})`,
-        objects: nextObjects,
-        targetId: obj.id,
-      });
+      recordStep({actionType: 'subdivide', objectName: `${obj.name} (${modeLabel} nivel ${level}${pctSuffix})`, objects: nextObjects, targetId: obj.id});
       setModelingNotice(`${modeLabel} · Nivel ${level}${pctSuffix} · ${res.meshData.faces.length} caras`);
       return true;
     },
@@ -127,12 +110,32 @@ export function useSceneModelingActions(params: {
   return {
     ...extrudeMerge,
     ...bevel,
+    subToolSlider: extraSub.sliderSession,
+    subToolPick: extraSub.pickSession,
+    startSubInset: extraSub.startInset,
+    startSubBridgeFace: extraSub.startBridgeFace,
+    executeSubFillHoles: extraSub.executeFillHoles,
+    startSubConnectVertex: extraSub.startConnectVertex,
+    startSubSlideVertex: extraSub.startSlideVertex,
+    startSubLoopCut: extraSub.startLoopCut,
+    startSubSlideEdge: extraSub.startSlideEdge,
+    startSubBridgeEdge: extraSub.startBridgeEdge,
+    startSubCreaseEdge: extraSub.startCreaseEdge,
+    updateSubToolSlider: extraSub.updateSliderValue,
+    cycleSubSlideDirection: extraSub.cycleSlideDirection,
+    commitSubToolSlider: extraSub.commitSlider,
+    cancelSubTool: extraSub.cancelSubTool,
+    handlePickSecondSubTarget: extraSub.handlePickSecondTarget,
+    bridgeOppositeSubFace: extraSub.bridgeOppositeFace,
     cutSession: cut.cutSession,
     mirrorSession: mirror.mirrorSession,
     modelingNotice,
     subdivideSelectedObject,
     startCutMode: cut.startCutMode,
     setCutPlaneTool: cut.setCutPlaneTool,
+    setCutModeKind: cut.setCutModeKind,
+    toggleCutThrough: cut.toggleCutThrough,
+    undoKnifePoint: cut.undoKnifePoint,
     applyCutPlane: cut.applyCutPlane,
     applyCutByAxis: cut.applyCutByAxis,
     cancelCutMode: cut.cancelCutMode,
@@ -140,6 +143,8 @@ export function useSceneModelingActions(params: {
     enterFreeMirrorPlane: mirror.enterFreeMirrorPlane,
     toggleMirrorAxis: mirror.toggleMirrorAxis,
     setMirrorLineTool: mirror.setMirrorLineTool,
+    toggleMirrorClipping: mirror.toggleMirrorClipping,
+    bisectMirrorSeam: mirror.bisectMirrorSeam,
     acceptMirrorPlacement: mirror.acceptMirrorPlacement,
     cancelMirrorPlacement: mirror.cancelMirrorPlacement,
     disableMirror: mirror.disableMirror,

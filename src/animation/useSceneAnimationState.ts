@@ -254,12 +254,30 @@ export function useSceneAnimationState(params: {
     buildBasePoses, recordStep, showAnimNotice,
   });
 
+  const appendImportedClips = useCallback(
+    (incomingClips: AnimationClipRecord[]) => {
+      if (incomingClips.length === 0) return;
+      const cloned = cloneAnimationClips(incomingClips);
+      const nextAnims = [...animationsRef.current, ...cloned];
+      const nextActive = activeAnimIdRef.current ?? cloned[0]?.id ?? null;
+      persistAnimations(nextAnims, nextActive);
+      const activeClip = nextAnims.find((c) => c.id === nextActive) ?? null;
+      syncClipToEngine(activeClip, currentTimeRef.current);
+      showAnimNotice(
+        cloned.length === 1
+          ? `Animación «${cloned[0].name}» importada`
+          : `${cloned.length} animaciones importadas`
+      );
+    },
+    [persistAnimations, showAnimNotice, syncClipToEngine]
+  );
+
   return {
     editorMode, animations, animationsRef, activeAnimationId, activeAnimIdRef,
     activeAnimation, currentTime, isPlaying, selectedKeyframeId, animNotice,
     playheadElRef, clockTextElRef,
     enterAnimationMode, exitAnimationMode, toggleEditorMode,
-    seekTime, togglePlayback, stopPlayback,
+    seekTime, togglePlayback, stopPlayback, appendImportedClips,
     ...clipActions,
     ...keyframeActions,
   };

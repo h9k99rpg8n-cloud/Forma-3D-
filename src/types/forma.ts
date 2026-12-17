@@ -6,7 +6,7 @@ declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.6.0';
+    : '0.6.1';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -22,7 +22,8 @@ export type PrimitiveKind =
   | 'torus'
   | 'plane'
   | 'circle'
-  | 'grid';
+  | 'grid'
+  | 'suzanne';
 
 export type LightKind = 'light_directional' | 'light_point' | 'light_spot';
 
@@ -54,6 +55,7 @@ export type ScaleAccessibilityMode = 'both' | 'single';
 export interface EditableMeshData {
   vertices: number[];
   faces: number[][];
+  edgeCreases?: Record<string, number>;
 }
 
 export type SubElementTarget =
@@ -181,6 +183,7 @@ export interface SceneObjectRecord {
   mirrorAxes?: MirrorAxis[];
   mirrorPivot?: [number, number, number];
   mirrorPlane?: ObjectMirrorPlane;
+  mirrorClipping?: boolean;
   bones?: ObjectBoneRecord[];
   // Light properties (applicable when kind is a LightKind)
   intensity?: number;

@@ -160,3 +160,71 @@ export function bisectEditableMesh(
   }
   return {didSplit: true, positiveMesh: posOut, negativeMesh: negOut};
 }
+
+export function sliceMeshByPlaneInPlace(
+  source: EditableMeshData,
+  planePoint: [number, number, number],
+  planeNormalRaw: [number, number, number]
+): {ok: true; meshData: EditableMeshData; cutsMade: number} | {ok: false; reason: string} {
+  const nLen = Math.hypot(planeNormalRaw[0], planeNormalRaw[1], planeNormalRaw[2]);
+  const n: [number, number, number] =
+    nLen > 1e-6 ? [planeNormalRaw[0] / nLen, planeNormalRaw[1] / nLen, planeNormalRaw[2] / nLen] : [0, 1, 0];
+  const v = [...source.vertices];
+  const vCount = Math.floor(v.length / 3);
+  const dists = new Float64Array(vCount);
+  for (let i = 0; i < vCount; i++) {
+    dists[i] = (v[i * 3] - planePoint[0]) * n[0] + (v[i * 3 + 1] - planePoint[1]) * n[1] + (v[i * 3 + 2] - planePoint[2]) * n[2];
+  }
+  const edgeMap = new Map<string, number>();
+  const getSplit = (a: number, b: number, t: number): number => {
+    const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+    const existing = edgeMap.get(key);
+    if (existing !== undefined) return existing;
+    const idx = Math.floor(v.length / 3);
+    v.push(
+      v[a * 3] + (v[b * 3] - v[a * 3]) * t,
+      v[a * 3 + 1] + (v[b * 3 + 1] - v[a * 3 + 1]) * t,
+      v[a * 3 + 2] + (v[b * 3 + 2] - v[a * 3 + 2]) * t
+    );
+    edgeMap.set(key, idx);
+    return idx;
+  };
+  const nextFaces: number[][] = [];
+  let cutsMade = 0;
+  for (const face of source.faces) {
+    const pos: number[] = [];
+    const neg: number[] = [];
+    let faceCrosses = 0;
+    for (let i = 0; i < face.length; i++) {
+      const a = face[i];
+      const b = face[(i + 1) % face.length];
+      const da = dists[a];
+      const db = dists[b];
+      if (da >= -PLANE_EPS) pos.push(a);
+      if (da <= PLANE_EPS) neg.push(a);
+      if ((da > PLANE_EPS && db < -PLANE_EPS) || (da < -PLANE_EPS && db > PLANE_EPS)) {
+        const sv = getSplit(a, b, da / (da - db));
+        pos.push(sv);
+        neg.push(sv);
+        faceCrosses += 1;
+      }
+    }
+    const cPos = dedupConsecutive(pos);
+    const cNeg = dedupConsecutive(neg);
+    if (faceCrosses >= 2 && cPos.length >= 3 && cNeg.length >= 3) {
+      nextFaces.push(cPos, cNeg);
+      cutsMade += 1;
+    } else {
+      nextFaces.push([...face]);
+    }
+  }
+  if (cutsMade === 0) {
+    return {ok: false, reason: 'El plano no cruza la pieza. Muévelo o rótalo para marcar el corte.'};
+  }
+  return {
+    ok: true,
+    meshData: compactMeshVertices(v, nextFaces, source.edgeCreases).meshData,
+    cutsMade,
+  };
+}
+

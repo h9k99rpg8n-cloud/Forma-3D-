@@ -52,7 +52,8 @@ function canonicalFaceKey(face: number[]): string {
 export function compactMeshVertices(
   vertices: number[],
   faces: number[][],
-  trackedVertexIndex?: number
+  trackedOrCreases?: number | Record<string, number>,
+  extraEdgeCreases?: Record<string, number>
 ): {meshData: EditableMeshData; mappedIndex: number} {
   const usedMap = new Map<number, number>();
   const nextVertices: number[] = [];
@@ -69,11 +70,28 @@ export function compactMeshVertices(
     return nextIdx;
   };
   const nextFaces = faces.map((face) => face.map(remap));
+  const trackedVertexIndex = typeof trackedOrCreases === 'number' ? trackedOrCreases : undefined;
+  const creases = typeof trackedOrCreases === 'object' && trackedOrCreases !== null ? trackedOrCreases : extraEdgeCreases;
+  let nextCreases: Record<string, number> | undefined;
+  if (creases) {
+    for (const [k, w] of Object.entries(creases)) {
+      const [sa, sb] = k.split('_');
+      const na = usedMap.get(Number(sa));
+      const nb = usedMap.get(Number(sb));
+      if (na !== undefined && nb !== undefined && na !== nb && w > 0.01) {
+        if (!nextCreases) nextCreases = {};
+        nextCreases[na < nb ? `${na}_${nb}` : `${nb}_${na}`] = w;
+      }
+    }
+  }
   const mappedIndex =
     typeof trackedVertexIndex === 'number'
       ? (usedMap.get(trackedVertexIndex) ?? 0)
       : 0;
-  return {meshData: {vertices: nextVertices, faces: nextFaces}, mappedIndex};
+  return {
+    meshData: nextCreases ? {vertices: nextVertices, faces: nextFaces, edgeCreases: nextCreases} : {vertices: nextVertices, faces: nextFaces},
+    mappedIndex,
+  };
 }
 
 export function mergeMeshVertices(

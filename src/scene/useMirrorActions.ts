@@ -5,6 +5,8 @@ import {isMirrorEligibleObject} from './mirrorCatalog';
 import {
   buildFreeMirrorAcceptResult,
   buildMirrorAxisToggleResult,
+  buildMirrorBisectResult,
+  buildMirrorClippingToggleResult,
   buildMirrorDisableResult,
 } from './mirrorRecordOps';
 import {SceneEngineController} from './SceneEngine';
@@ -207,6 +209,45 @@ export function useMirrorActions(params: {
     [commitObjects, controllerRef, objectsRef, recordStep, selectedIdRef, setMirrorState, setModelingNotice]
   );
 
+  const toggleMirrorClipping = useCallback(
+    (targetObjectId?: string) => {
+      const id = targetObjectId ?? mirrorSessionRef.current?.objectId ?? selectedIdRef.current;
+      const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
+      if (!obj || !obj.mirrorEnabled) {
+        setModelingNotice('Activa primero un eje o plano de espejo para usar recorte.');
+        return;
+      }
+      const {nextObjects, clipping} = buildMirrorClippingToggleResult(objectsRef.current, obj);
+      controllerRef.current?.syncObjectsSnapshot(nextObjects, obj.id);
+      commitObjects(nextObjects, obj.id);
+      setModelingNotice(clipping ? `Recorte del espejo activado en ${obj.name}` : `Recorte del espejo desactivado en ${obj.name}`);
+    },
+    [commitObjects, controllerRef, objectsRef, selectedIdRef, setModelingNotice]
+  );
+
+  const bisectMirrorSeam = useCallback(
+    (targetObjectId?: string) => {
+      const id = targetObjectId ?? mirrorSessionRef.current?.objectId ?? selectedIdRef.current;
+      const obj = id ? objectsRef.current.find((item) => item.id === id) : null;
+      if (!obj || !obj.mirrorEnabled) {
+        setModelingNotice('Activa primero un eje o plano de espejo para hacer bisección.');
+        return;
+      }
+      const nextObjects = buildMirrorBisectResult(objectsRef.current, obj);
+      if (!nextObjects) return;
+      controllerRef.current?.syncObjectsSnapshot(nextObjects, obj.id);
+      commitObjects(nextObjects, obj.id);
+      recordStep({
+        actionType: 'mirror_bisect',
+        objectName: obj.name,
+        objects: nextObjects,
+        targetId: obj.id,
+      });
+      setModelingNotice(`Bisección de espejo aplicada en ${obj.name}`);
+    },
+    [commitObjects, controllerRef, objectsRef, recordStep, selectedIdRef, setModelingNotice]
+  );
+
   return {
     mirrorSession,
     clearMirrorSession,
@@ -217,5 +258,7 @@ export function useMirrorActions(params: {
     acceptMirrorPlacement,
     cancelMirrorPlacement,
     disableMirror,
+    toggleMirrorClipping,
+    bisectMirrorSeam,
   };
 }

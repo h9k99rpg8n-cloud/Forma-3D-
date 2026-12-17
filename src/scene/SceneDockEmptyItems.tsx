@@ -2,6 +2,7 @@ import {
   Camera,
   CheckSquare,
   CloudSun,
+  Download,
   Images,
   PlusSquare,
   Share,
@@ -24,6 +25,7 @@ interface SceneDockEmptyItemsProps {
   onEnterMultiSelect: () => void;
   onOpenSky: () => void;
   onOpenAddLight: () => void;
+  onOpenImport: () => void;
   onOpenExport: () => void;
   onOpenSettings: () => void;
 }
@@ -32,7 +34,7 @@ export function SceneDockEmptyItems(props: SceneDockEmptyItemsProps) {
   const {
     activePanel, skyPreset, dockButtonBase,
     onOpenAdd, onOpenMedios, onAddText3d, onAddCamera, onEnterMultiSelect,
-    onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
+    onOpenSky, onOpenAddLight, onOpenImport, onOpenExport, onOpenSettings,
   } = props;
 
   return (
@@ -94,6 +96,14 @@ export function SceneDockEmptyItems(props: SceneDockEmptyItemsProps) {
       >
         <Sun className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
         <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Luz</span>
+      </button>
+
+      <button
+        type="button" onClick={onOpenImport} aria-label="Importación" aria-pressed={activePanel === 'import'}
+        className={`${dockButtonBase} ${activePanel === 'import' ? 'bg-white/12 text-emerald-300' : 'text-white hover:bg-white/8'}`}
+      >
+        <Download className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+        <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Importación</span>
       </button>
 
       <button

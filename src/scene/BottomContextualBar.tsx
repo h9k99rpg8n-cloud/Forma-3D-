@@ -11,8 +11,8 @@ import {GroupDockItems} from './GroupDockItems';
 import {MirrorDockControls} from './MirrorDockItems';
 import {MultiSelectDockBar} from './MultiSelectDockBar';
 import {SceneDockEmptyItems} from './SceneDockEmptyItems';
-import {SelectedDockItems} from './SelectedDockItems';
-import {CutModeSession} from './useSceneModelingActions';
+import {SelectedCutBundle, SelectedDockItems} from './SelectedDockItems';
+import {SubToolControls} from './useSceneModelingActions';
 import {stopSceneEventBleed} from './usePopoverHost';
 
 export type ContextualPanelId =
@@ -21,7 +21,7 @@ export type ContextualPanelId =
   | 'subdivide' | 'delka_filters'
   | 'text_edit' | 'text_size' | 'text_angle'
   | 'light_intensity' | 'light_temp' | 'light_shadows'
-  | 'export' | 'settings' | 'history' | null;
+  | 'import' | 'export' | 'settings' | 'history' | null;
 
 interface BottomContextualBarProps {
   selectedObject: SceneObjectRecord | null;
@@ -39,9 +39,10 @@ interface BottomContextualBarProps {
   extrudeActive: boolean;
   mergeActive: boolean;
   bevelActive: boolean;
-  cutSession: CutModeSession | null;
+  cut: SelectedCutBundle;
   mirror: MirrorDockControls;
   bones: BoneDockControls;
+  subTools: SubToolControls;
   skyPreset: SkyPresetKind;
   cameraPreviewActive: boolean;
   onOpenAdd: () => void;
@@ -58,6 +59,7 @@ interface BottomContextualBarProps {
   onCancelMultiSelect: () => void;
   onOpenSky: () => void;
   onOpenAddLight: () => void;
+  onOpenImport: () => void;
   onOpenExport: () => void;
   onOpenSettings: () => void;
   onDeselect: () => void;
@@ -72,10 +74,6 @@ interface BottomContextualBarProps {
   onStartBevel: () => void;
   onSubdivide: () => void;
   onToggleSegments: () => void;
-  onStartCut: () => void;
-  onSetCutTool: (tool: 'move' | 'rotate') => void;
-  onApplyCut: () => void;
-  onCancelCut: () => void;
   onOpenMaterial: () => void;
   onExitMaterial: () => void;
   onOpenMaterialPresets: () => void;
@@ -97,14 +95,13 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
     selectedObject, selectedGroup, selectedGroupChildCount, selectedLocked,
     multiSelectMode, multiSelectedCount,
     activePanel, activeTool, subMode, subTarget, materialDockOpen, segmentsStripOpen,
-    extrudeActive, mergeActive, bevelActive, cutSession, mirror, bones, skyPreset, cameraPreviewActive,
+    extrudeActive, mergeActive, bevelActive, cut, mirror, bones, subTools, skyPreset, cameraPreviewActive,
     onOpenAdd, onOpenMedios, onAddText3d, onAddCamera, onToggleCameraPreview, onEnterMultiSelect, onCreateGroupFromMulti, onCreateModelFromMulti,
     onJoinMulti, onUnifyMulti, onSeparateMulti, onCancelMultiSelect,
-    onOpenSky, onOpenAddLight, onOpenExport, onOpenSettings,
+    onOpenSky, onOpenAddLight, onOpenImport, onOpenExport, onOpenSettings,
     onDeselect, onUnlockNode, onDuplicateNode, onRequestDeleteNode, onOpenGroup,
     onSelectSubMode, onSelectTransformGroup,
     onStartExtrude, onStartMerge, onStartBevel, onSubdivide, onToggleSegments,
-    onStartCut, onSetCutTool, onApplyCut, onCancelCut,
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
     onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp, onOpenLightShadows,
     onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted, onOpenTextPanel, onOpenSceneList,
@@ -181,9 +178,10 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           extrudeActive={extrudeActive}
           mergeActive={mergeActive}
           bevelActive={bevelActive}
-          cutSession={cutSession}
+          cut={cut}
           mirror={mirror}
           bones={bones}
+          subTools={subTools}
           dockButtonBase={dockButtonBase}
           onDeselect={onDeselect}
           onUnlockObject={(id) => onUnlockNode('object', id)}
@@ -196,10 +194,6 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           onStartBevel={onStartBevel}
           onSubdivide={onSubdivide}
           onToggleSegments={onToggleSegments}
-          onStartCut={onStartCut}
-          onSetCutTool={onSetCutTool}
-          onApplyCut={onApplyCut}
-          onCancelCut={onCancelCut}
           onOpenMaterial={onOpenMaterial}
           onExitMaterial={onExitMaterial}
           onOpenMaterialPresets={onOpenMaterialPresets}
@@ -229,6 +223,7 @@ export function BottomContextualBar(props: BottomContextualBarProps) {
           onEnterMultiSelect={onEnterMultiSelect}
           onOpenSky={onOpenSky}
           onOpenAddLight={onOpenAddLight}
+          onOpenImport={onOpenImport}
           onOpenExport={onOpenExport}
           onOpenSettings={onOpenSettings}
         />

@@ -4,11 +4,13 @@ import {BevelActionStrip} from './BevelActionStrip';
 import {VertexMergePositionMode} from './meshVertexMerge';
 import {formatMirrorAxesSummary} from './mirrorCatalog';
 import {MirrorCutAxisStrip} from './MirrorCutAxisStrip';
+import {SubToolActionStrip} from './SubToolActionStrip';
 import {
   BevelSession,
   CutModeSession,
   ExtrudeSession,
   MirrorModeSession,
+  SubToolControls,
   VertexMergeSession,
 } from './useSceneModelingActions';
 import {stopSceneEventBleed} from './usePopoverHost';
@@ -35,32 +37,19 @@ interface ModelingActionStripProps {
   onChangeMergeMode: (mode: VertexMergePositionMode) => void;
   onMergeNearest: () => void;
   onCancelMerge: () => void;
+  subTools: SubToolControls;
 }
 
 export function ModelingActionStrip({
-  extrudeSession,
-  mergeSession,
-  bevelSession,
-  cutSession,
-  mirrorSession,
-  activeMirrorAxes,
-  activeMirrorName,
-  onApplyCutByAxis,
-  onToggleMirrorAxis,
-  onAdjustActiveMirror,
-  onDisableActiveMirror,
-  modelingNotice,
-  onChangeExtrudeDistance,
-  onCommitExtrude,
-  onCancelExtrude,
-  onChangeBevel,
-  onCommitBevel,
-  onCancelBevel,
-  onChangeMergeMode,
-  onMergeNearest,
-  onCancelMerge,
+  extrudeSession, mergeSession, bevelSession, cutSession, mirrorSession,
+  activeMirrorAxes, activeMirrorName, onApplyCutByAxis, onToggleMirrorAxis,
+  onAdjustActiveMirror, onDisableActiveMirror, modelingNotice,
+  onChangeExtrudeDistance, onCommitExtrude, onCancelExtrude,
+  onChangeBevel, onCommitBevel, onCancelBevel,
+  onChangeMergeMode, onMergeNearest, onCancelMerge, subTools,
 }: ModelingActionStripProps) {
-  if (!extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirrorSession && !activeMirrorName && !modelingNotice) {
+  const hasSub = Boolean(subTools.sliderSession || subTools.pickSession);
+  if (!extrudeSession && !mergeSession && !bevelSession && !cutSession && !mirrorSession && !activeMirrorName && !modelingNotice && !hasSub) {
     return null;
   }
 
@@ -92,6 +81,16 @@ export function ModelingActionStrip({
           onCancel={onCancelBevel}
         />
       )}
+
+      <SubToolActionStrip
+        sliderSession={subTools.sliderSession}
+        pickSession={subTools.pickSession}
+        onChangeSlider={subTools.onChangeSlider}
+        onCycleDirection={subTools.onCycleSlideDirection}
+        onBridgeOpposite={subTools.onBridgeOppositeFace}
+        onCommitSlider={subTools.onCommitSlider}
+        onCancel={subTools.onCancel}
+      />
 
       {extrudeSession && (
         <div className="rounded-2xl bg-[#141821]/95 border border-white/15 shadow-xl px-3.5 py-2 flex flex-wrap items-center justify-center gap-2 max-w-[94vw]">

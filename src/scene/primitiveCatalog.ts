@@ -17,6 +17,7 @@ export const PRIMITIVE_CATALOG: PrimitiveDefinition[] = [
   {kind: 'plane', label: 'Plano', blenderBaseName: 'Plano'},
   {kind: 'circle', label: 'Círculo', blenderBaseName: 'Círculo'},
   {kind: 'grid', label: 'Cuadrícula', blenderBaseName: 'Cuadrícula'},
+  {kind: 'suzanne', label: 'Mona Suzanne', blenderBaseName: 'Mona Suzanne'},
 ];
 
 export function getPrimitiveDefinition(kind: PrimitiveKind): PrimitiveDefinition {
@@ -68,6 +69,8 @@ export function getDefaultSpawnPosition(kind: PrimitiveKind): [number, number, n
       return [0, 0.015, 0];
     case 'grid':
       return [0, 0.02, 0];
+    case 'suzanne':
+      return [0, 0.75, 0];
   }
 }
 

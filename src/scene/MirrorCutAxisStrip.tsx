@@ -25,6 +25,20 @@ export function MirrorCutAxisStrip({
 }: MirrorCutAxisStripProps) {
   if (!cutSession && !mirrorSession) return null;
 
+  if (cutSession && cutSession.mode === 'knife') {
+    return (
+      <div className="rounded-2xl bg-[#141821]/92 border border-rose-400/45 shadow-xl px-3.5 py-2 flex flex-wrap items-center justify-center gap-2 max-w-[94vw]">
+        <span className="text-base font-medium text-rose-200 flex items-center gap-1.5 whitespace-nowrap">
+          <Scissors className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
+          <span>Cuchillo en {cutSession.objectName}:</span>
+        </span>
+        <span className="text-base text-[#E5E7EB]">
+          Toca puntos sobre la pieza ({cutSession.knifeCount}) · {cutSession.cutThrough ? 'Corta a través' : 'Solo cara frontal'}
+        </span>
+      </div>
+    );
+  }
+
   if (cutSession) {
     return (
       <div className="rounded-2xl bg-[#141821]/92 border border-red-400/45 shadow-xl px-3.5 py-2 flex flex-wrap items-center justify-center gap-2 max-w-[94vw]">
@@ -46,7 +60,7 @@ export function MirrorCutAxisStrip({
           ))}
         </div>
         <span className="text-base text-red-200/80 whitespace-nowrap">
-          o mueve/rota el plano rojo
+          {cutSession.cutThrough ? 'Divide en 2 partes' : 'Solo marca la superficie'}
         </span>
       </div>
     );

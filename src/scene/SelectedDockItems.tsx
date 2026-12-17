@@ -3,7 +3,7 @@ import {BoneDockControls, BoneModelingDockItems} from '../bones/BoneModelingDock
 import {isBoneEligibleKind} from '../bones/boneTypes';
 import {SceneObjectRecord, SelectionSubMode, SubElementTarget, TransformToolMode} from '../types/forma';
 import {CameraDockItems} from './CameraDockItems';
-import {CutDockItems} from './CutDockItems';
+import {CutDockItems, SelectedCutBundle} from './CutDockItems';
 import {isDelkaKind} from './delkaCatalog';
 import {DelkaDockItems} from './DelkaDockItems';
 import {getLightDefinition, isLightKind} from './lightCatalog';
@@ -17,7 +17,9 @@ import {SubModeDockItems} from './SubModeDockItems';
 import {isTextKind} from './textCatalog';
 import {TextDockItems} from './TextDockItems';
 import {TransformToolButtons} from './TransformToolButtons';
-import {CutModeSession} from './useSceneModelingActions';
+import {SubToolControls} from './useSceneModelingActions';
+
+export type {SelectedCutBundle} from './CutDockItems';
 
 export function SelectedDockItems(props: {
   selectedObject: SceneObjectRecord;
@@ -31,9 +33,10 @@ export function SelectedDockItems(props: {
   extrudeActive: boolean;
   mergeActive: boolean;
   bevelActive: boolean;
-  cutSession: CutModeSession | null;
+  cut: SelectedCutBundle;
   mirror: MirrorDockControls;
   bones: BoneDockControls;
+  subTools: SubToolControls;
   dockButtonBase: string;
   onDeselect: () => void;
   onUnlockObject: (objectId: string) => void;
@@ -46,10 +49,6 @@ export function SelectedDockItems(props: {
   onStartBevel: () => void;
   onSubdivide: () => void;
   onToggleSegments: () => void;
-  onStartCut: () => void;
-  onSetCutTool: (tool: 'move' | 'rotate') => void;
-  onApplyCut: () => void;
-  onCancelCut: () => void;
   onOpenMaterial: () => void;
   onExitMaterial: () => void;
   onOpenMaterialPresets: () => void;
@@ -69,10 +68,9 @@ export function SelectedDockItems(props: {
 }) {
   const {
     selectedObject, isLocked, activePanel, activeTool, subMode, subTarget,
-    materialDockOpen, segmentsStripOpen, extrudeActive, mergeActive, bevelActive, cutSession, mirror, bones, dockButtonBase,
+    materialDockOpen, segmentsStripOpen, extrudeActive, mergeActive, bevelActive, cut, mirror, bones, subTools, dockButtonBase,
     onDeselect, onUnlockObject, onDuplicateObject, onRequestDeleteObject,
     onSelectSubMode, onSelectTransformGroup, onStartExtrude, onStartMerge, onStartBevel, onSubdivide, onToggleSegments,
-    onStartCut, onSetCutTool, onApplyCut, onCancelCut,
     onOpenMaterial, onExitMaterial, onOpenMaterialPresets, onOpenMaterialColor,
     onOpenMaterialTexture, onOpenMaterialSurface, onOpenLightIntensity, onOpenLightTemp,
     onOpenLightShadows, onOpenDelkaFilters, onToggleDelkaPlaying, onToggleDelkaMuted,
@@ -109,19 +107,20 @@ export function SelectedDockItems(props: {
   if (!isLocked && mirror.session && !isLight && !isText && subMode === 'object') {
     return (
       <MirrorDockItems
-        mirrorSession={mirror.session} activeAxes={mirror.activeAxes} dockButtonBase={dockButtonBase}
-        onEnterFreePlane={mirror.onEnterFreePlane}
-        onCancelMirror={mirror.onCancel} onSetMirrorTool={mirror.onSetTool}
+        mirrorSession={mirror.session} activeAxes={mirror.activeAxes} clipping={mirror.clipping} dockButtonBase={dockButtonBase}
+        onEnterFreePlane={mirror.onEnterFreePlane} onCancelMirror={mirror.onCancel} onSetMirrorTool={mirror.onSetTool}
+        onToggleClipping={mirror.onToggleClipping} onBisect={mirror.onBisect}
         onAcceptMirror={mirror.onAccept} onDisableMirror={mirror.onDisable}
       />
     );
   }
 
-  if (!isLocked && cutSession && !isLight && !isText && subMode === 'object') {
+  if (!isLocked && cut.session && !isLight && !isText && subMode === 'object') {
     return (
       <CutDockItems
-        cutSession={cutSession} dockButtonBase={dockButtonBase}
-        onCancelCut={onCancelCut} onSetCutTool={onSetCutTool} onApplyCut={onApplyCut}
+        session={cut.session} dockButtonBase={dockButtonBase}
+        onCancel={cut.onCancel} onSetTool={cut.onSetTool} onSetMode={cut.onSetMode}
+        onToggleCutThrough={cut.onToggleCutThrough} onUndoKnifePoint={cut.onUndoKnifePoint} onApply={cut.onApply}
       />
     );
   }
@@ -162,7 +161,8 @@ export function SelectedDockItems(props: {
     return (
       <SubModeDockItems
         subMode={subMode} activeTool={activeTool} subTarget={subTarget}
-        extrudeActive={extrudeActive} mergeActive={mergeActive} bevelActive={bevelActive} dockButtonBase={dockButtonBase}
+        extrudeActive={extrudeActive} mergeActive={mergeActive} bevelActive={bevelActive}
+        subTools={subTools} dockButtonBase={dockButtonBase}
         onSelectSubMode={onSelectSubMode} onSelectTransformGroup={onSelectTransformGroup}
         onStartExtrude={onStartExtrude} onStartMerge={onStartMerge} onStartBevel={onStartBevel}
       />
@@ -224,7 +224,7 @@ export function SelectedDockItems(props: {
             <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Subdividir</span>
           </button>
 
-          <button type="button" disabled={isLocked} onClick={onStartCut} aria-label="Cortar pieza" className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}>
+          <button type="button" disabled={isLocked} onClick={cut.onStart} aria-label="Cortar pieza" className={`${dockButtonBase} ${lockedCls} text-white hover:bg-white/8`}>
             <Scissors className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Cortar</span>
           </button>
