@@ -34,7 +34,17 @@ export interface AppUpdaterState {
 export function useAppUpdater(options?: {
   onBeforeApplyUpdate?: () => Promise<void>;
 }): AppUpdaterState {
-  const swSupported = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
+  // Dentro de la app iOS (Capacitor) no hay service worker ni actualizaciones
+  // web: la versión llega con una app nueva. En web/PWA no cambia nada.
+  const isNativeApp =
+    typeof window !== 'undefined' &&
+    (window.location.protocol === 'capacitor:' ||
+      Boolean(
+        (window as {Capacitor?: {isNativePlatform?: () => boolean}}).Capacitor
+          ?.isNativePlatform?.()
+      ));
+  const swSupported =
+    !isNativeApp && typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
   const [swReady, setSwReady] = useState(false);
   const [pendingRelease, setPendingRelease] = useState<UpdateReleaseInfo | null>(null);
   const [justUpdatedRelease, setJustUpdatedRelease] =
@@ -185,6 +195,12 @@ export function useAppUpdater(options?: {
   }, [swSupported, inspectWaitingWorker]);
 
   const checkForUpdates = useCallback(async () => {
+    if (isNativeApp) {
+      setLastCheckMessage(
+        `Estás usando la app instalada (${APP_VERSION}). Las actualizaciones llegan con una app nueva.`
+      );
+      return;
+    }
     if (import.meta.env.DEV) {
       setLastCheckMessage(`Ya estás usando la versión actual (${APP_VERSION}).`);
       return;
@@ -223,7 +239,7 @@ export function useAppUpdater(options?: {
     } catch {
       setLastCheckMessage('No se pudo comprobar en este momento.');
     }
-  }, [swSupported, inspectWaitingWorker]);
+  }, [isNativeApp, swSupported, inspectWaitingWorker]);
 
   const simulateNewVersion = useCallback(() => {
     setPendingRelease(buildSimulatedReleaseInfo());
