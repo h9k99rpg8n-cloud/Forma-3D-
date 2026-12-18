@@ -8,7 +8,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.7.5';
+const APP_VERSION = packageJson.version?.trim() || '0.7.6';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(

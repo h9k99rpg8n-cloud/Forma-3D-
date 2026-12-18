@@ -282,3 +282,118 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   Liquid Glass — fase beta IPA (0.7.6)
+   Forma-3D ya vive en una app real de iPhone: las superficies
+   se vuelven cristal translúcido con brillo especular, como
+   las apps oficiales de iOS. Capa sin @layer a propósito:
+   gana sobre las utilidades de Tailwind sin tocar cada
+   componente. El blur se reserva a superficies grandes para
+   cuidar el rendimiento en el iPhone 11.
+   ============================================================ */
+
+body {
+  background:
+    radial-gradient(120% 60% at 15% -10%, rgba(37, 99, 235, 0.22), transparent 60%),
+    radial-gradient(100% 50% at 110% 10%, rgba(124, 58, 237, 0.16), transparent 55%),
+    radial-gradient(120% 70% at 50% 115%, rgba(8, 145, 178, 0.14), transparent 60%),
+    #0B0D12;
+}
+
+/* Paneles y tarjetas grandes: cristal */
+.bg-\[\#141821\],
+.bg-\[\#0F131D\],
+.bg-\[\#181E2B\],
+.bg-\[\#1C2230\],
+.bg-\[\#1E2534\],
+.bg-\[\#0F131C\],
+.bg-\[\#12161F\],
+.bg-\[\#11151E\] {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.10),
+    rgba(255, 255, 255, 0.04) 42%,
+    rgba(255, 255, 255, 0.02)
+  );
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Superficies elevadas (menús, popovers): cristal más denso */
+.bg-\[\#242C3D\],
+.bg-\[\#232B3C\] {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.16),
+    rgba(255, 255, 255, 0.07) 45%,
+    rgba(255, 255, 255, 0.04)
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+/* Chips y botones suaves: brillo de cristal sin blur (rendimiento) */
+.bg-white\/5,
+.bg-white\/6,
+.bg-white\/8,
+.bg-white\/10,
+.bg-white\/12,
+.bg-white\/15 {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Bordes especulares */
+.border-white\/8,
+.border-white\/10,
+.border-white\/12,
+.border-white\/15 {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Esquinas más redondas, estilo iOS */
+.rounded-2xl {
+  border-radius: 1.35rem;
+}
+
+.rounded-3xl {
+  border-radius: 1.8rem;
+}
+
+.rounded-xl {
+  border-radius: 1rem;
+}
+
+/* Barra inferior flotante de cristal (gestor) */
+.forma-glass-nav {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.14),
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(255, 255, 255, 0.03)
+  );
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 18px 44px rgba(0, 0, 0, 0.5);
+}
+
+.forma-glass-tab-active {
+  background: linear-gradient(
+    160deg,
+    rgba(96, 165, 250, 0.35),
+    rgba(37, 99, 235, 0.22)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 18px rgba(37, 99, 235, 0.35);
+}

@@ -17,9 +17,9 @@ export function BottomNav({activeTab, onSelect}: BottomNavProps) {
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-[#0E121B]/95 backdrop-blur-md bottom-nav-safe"
+      className="fixed bottom-0 left-0 right-0 z-40 px-4 bottom-nav-safe pointer-events-none"
     >
-      <div className="max-w-4xl mx-auto grid grid-cols-4 h-16">
+      <div className="forma-glass-nav pointer-events-auto max-w-md mx-auto grid grid-cols-4 h-16 mb-2 rounded-full p-1.5">
         {NAV_ITEMS.map(({id, label, icon: Icon}) => {
           const active = activeTab === id;
           return (
@@ -28,8 +28,8 @@ export function BottomNav({activeTab, onSelect}: BottomNavProps) {
               type="button"
               onClick={() => onSelect(id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
-                active ? 'text-blue-400' : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+              className={`forma-press flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
+                active ? 'forma-glass-tab-active text-white' : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={active ? 2.3 : 1.9} aria-hidden="true" />
