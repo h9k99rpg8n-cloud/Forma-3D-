@@ -1,0 +1,109 @@
+name: iOS IPA sin firmar (SideStore)
+
+# Manual, o automático cuando cambia la cajita iOS (así Yahir no tiene que
+# entrar a GitHub desde el iPhone a apretar botones). Cada corrida publica
+# una Release con el IPA descargable. Los cambios web normales no disparan
+# nada; para fabricar una app nueva con otra versión, se corre a mano.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-ipa.yml"
+      - "capacitor.config.ts"
+      - "ios/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: false
+
+jobs:
+  build-ipa:
+    # Runner estándar con Xcode 26 (Capacitor 8 pide Xcode 26+; el 27 vive
+    # en otra imagen y Capacitor 9 lo exigiría, por eso se fijó Capacitor 8).
+    runs-on: macos-26
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Node 24 (Capacitor 8 pide Node 22+)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Bun (el repo usa bun.lock)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Instalar dependencias
+        run: bun install --frozen-lockfile
+
+      - name: Construir la web (dist)
+        run: bun run build
+
+      - name: Sincronizar Capacitor iOS
+        run: bun x cap sync ios
+
+      - name: Generar icono y splash (binarios que no viven en el repo)
+        run: |
+          set -euo pipefail
+          ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          SPLASH_DIR="ios/App/App/Assets.xcassets/Splash.imageset"
+          sips -z 1024 1024 public/pwa-512x512.png --out "$ICON_DIR/AppIcon-512@2x.png"
+          sips -z 2732 1263 public/splash-828x1792.png --out /tmp/splash-tall.png
+          sips --padToHeightWidth 2732 2732 --padColor 0B0D12 /tmp/splash-tall.png --out "$SPLASH_DIR/splash-2732x2732.png"
+          cp "$SPLASH_DIR/splash-2732x2732.png" "$SPLASH_DIR/splash-2732x2732-1.png"
+          cp "$SPLASH_DIR/splash-2732x2732.png" "$SPLASH_DIR/splash-2732x2732-2.png"
+
+      - name: Leer versión de la app
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar archivo iOS sin firmar
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Forma-3D.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Empaquetar IPA
+        id: ipa
+        run: |
+          set -euo pipefail
+          IPA="Forma-3D-${{ steps.version.outputs.version }}-unsigned.ipa"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "build/Forma-3D.xcarchive/Products/Applications/App.app" Payload/
+          zip -qry "$IPA" Payload
+          rm -rf Payload
+          unzip -l "$IPA" | head -n 30
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.ipa.outputs.ipa }}
+          path: ${{ steps.ipa.outputs.ipa }}
+          if-no-files-found: error
+
+      - name: Publicar Release descargable desde el iPhone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="ios-v${{ steps.version.outputs.version }}-run${{ github.run_number }}-${{ github.run_attempt }}"
+          gh release create "$TAG" "${{ steps.ipa.outputs.ipa }}" \
+            --title "Forma-3D ${{ steps.version.outputs.version }} — app iOS de prueba" \
+            --notes "IPA SIN firmar para instalar con SideStore en el iPhone. No es de la App Store. Al instalarlo, SideStore lo firma con tu cuenta de Apple; con cuenta gratis se renueva cada 7 días."
