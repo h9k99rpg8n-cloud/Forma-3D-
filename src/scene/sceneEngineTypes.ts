@@ -99,6 +99,11 @@ export interface SceneEngineController {
     rectCss: {left: number; top: number; width: number; height: number} | null,
     cameraId?: string | null
   ) => void;
+  setMirrorPip: (
+    enabled: boolean,
+    rectCss: {left: number; top: number; width: number; height: number} | null,
+    targetObjectId?: string | null
+  ) => void;
   renameObjectMesh: (objectId: string, nextName: string) => void;
   setObjectVisibility: (objectId: string, visible: boolean) => void;
   previewObjectTransform: (

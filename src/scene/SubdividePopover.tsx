@@ -165,12 +165,17 @@ export function SubdividePopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{'--popover-max': '460px'} as CSSProperties}
+        style={
+          {
+            '--popover-max': '460px',
+            '--popover-max-landscape': '540px',
+          } as CSSProperties
+        }
         className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
           closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
         }`}
       >
-        <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
+        <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3 landscape:p-2.5 space-y-2.5 landscape:space-y-2 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               {selectedMode ? (
@@ -178,7 +183,7 @@ export function SubdividePopover({
                   type="button"
                   onClick={handleBack}
                   aria-label={selectedLevel ? 'Volver a niveles' : 'Volver a tipos'}
-                  className="min-w-[40px] min-h-[40px] -ml-1 rounded-xl flex items-center justify-center text-[#D1D5DB] hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] -ml-1 rounded-xl flex items-center justify-center text-[#D1D5DB] hover:text-white hover:bg-white/10 cursor-pointer shrink-0 touch-manipulation"
                 >
                   <ArrowLeft className="w-5 h-5" aria-hidden="true" />
                 </button>
@@ -193,7 +198,7 @@ export function SubdividePopover({
               type="button"
               onClick={onClose}
               aria-label="Cerrar subdivisión"
-              className="min-w-[40px] min-h-[40px] -mr-1 rounded-xl flex items-center justify-center text-[#9CA3AF] hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] -mr-1 rounded-xl flex items-center justify-center text-[#9CA3AF] hover:text-white hover:bg-white/10 cursor-pointer shrink-0 touch-manipulation"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -209,25 +214,25 @@ export function SubdividePopover({
                     type="button"
                     onClick={() => setSelectedMode(item.mode)}
                     aria-label={`${item.title}: ${item.subtitle}`}
-                    className="min-h-[124px] rounded-xl p-2.5 border border-white/12 bg-[#181E2B] hover:bg-[#1E2536] hover:border-blue-400/55 active:scale-[0.97] flex flex-col items-center justify-center gap-2 transition-all cursor-pointer touch-manipulation"
+                    className="min-h-[108px] landscape:min-h-[72px] rounded-2xl p-2 border border-white/12 bg-[#181E2B] hover:bg-[#1E2536] hover:border-blue-400/55 active:scale-[0.97] flex flex-col landscape:flex-row items-center justify-center gap-1.5 transition-all cursor-pointer touch-manipulation"
                   >
-                    <div className="w-14 h-14 rounded-xl bg-[#0B0E15] border border-white/10 flex items-center justify-center overflow-hidden shadow-inner">
+                    <div className="w-12 h-12 landscape:w-10 landscape:h-10 rounded-xl bg-[#0B0E15] border border-white/10 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
                       {imgUrl && (
                         <img
                           src={imgUrl}
                           alt=""
-                          width={56}
-                          height={56}
-                          className="w-14 h-14 object-contain pointer-events-none select-none"
+                          width={48}
+                          height={48}
+                          className="w-12 h-12 landscape:w-10 landscape:h-10 object-contain pointer-events-none select-none"
                           draggable={false}
                         />
                       )}
                     </div>
-                    <div className="text-center leading-tight">
-                      <span className="block text-base font-semibold text-[#F3F4F6]">
+                    <div className="text-center landscape:text-left leading-tight min-w-0">
+                      <span className="block text-base font-semibold text-[#F3F4F6] truncate">
                         {item.title}
                       </span>
-                      <span className="block text-base text-[#9CA3AF]">
+                      <span className="hidden sm:block text-base text-[#9CA3AF] truncate">
                         {item.subtitle}
                       </span>
                     </div>
@@ -236,7 +241,7 @@ export function SubdividePopover({
               })}
             </div>
           ) : !selectedLevel ? (
-            <div className="grid grid-cols-3 gap-2.5" role="list" aria-label="Niveles de subdivisión">
+            <div className="grid grid-cols-3 gap-2" role="list" aria-label="Niveles de subdivisión">
               {LEVELS.map(({level, label}) => {
                 const key: SubdividePreviewKey = `${selectedMode}_${level}`;
                 const imgUrl = previewUrls.get(key) ?? '';
@@ -246,16 +251,16 @@ export function SubdividePopover({
                     type="button"
                     onClick={() => handlePickLevel(level)}
                     aria-label={`Elegir ${MODE_LABELS[selectedMode]} ${label}`}
-                    className="min-h-[112px] rounded-xl p-2.5 border border-white/12 bg-[#181E2B] hover:bg-blue-600/18 hover:border-blue-400/70 active:scale-[0.97] flex flex-col items-center justify-center gap-2 transition-all cursor-pointer touch-manipulation"
+                    className="min-h-[100px] landscape:min-h-[68px] rounded-2xl p-2 border border-white/12 bg-[#181E2B] hover:bg-blue-600/18 hover:border-blue-400/70 active:scale-[0.97] flex flex-col landscape:flex-row items-center justify-center gap-2 transition-all cursor-pointer touch-manipulation"
                   >
-                    <div className="w-14 h-14 rounded-xl bg-[#0B0E15] border border-white/10 flex items-center justify-center overflow-hidden shadow-inner">
+                    <div className="w-12 h-12 landscape:w-10 landscape:h-10 rounded-xl bg-[#0B0E15] border border-white/10 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
                       {imgUrl && (
                         <img
                           src={imgUrl}
                           alt=""
-                          width={56}
-                          height={56}
-                          className="w-14 h-14 object-contain pointer-events-none select-none"
+                          width={48}
+                          height={48}
+                          className="w-12 h-12 landscape:w-10 landscape:h-10 object-contain pointer-events-none select-none"
                           draggable={false}
                         />
                       )}

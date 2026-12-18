@@ -77,4 +77,14 @@ export function applySceneInteractionGates(params: {
   transform.setEnabled(active);
 }
 
-
+export function resetSceneInteractions(params: {
+  cameraRig: {resetInteractionState: () => void};
+  transform: {resetInteractionState: () => void};
+  selection: {resetInteractionState: () => void};
+  extras: {resetInteractionState: () => void};
+}): void {
+  params.cameraRig.resetInteractionState();
+  params.transform.resetInteractionState();
+  params.selection.resetInteractionState();
+  params.extras.resetInteractionState();
+}

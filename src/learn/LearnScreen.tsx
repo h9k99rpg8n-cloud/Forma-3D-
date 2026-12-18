@@ -40,16 +40,20 @@ const GUIDE_ITEMS = [
     detail: 'En Modelado toca Huesos para crear, mover, rotar o eliminar huesos dentro de tu objeto. En Animación abre el editor completo con jerarquía, radio de influencia y keyframes por hueso.',
   },
   {
-    title: 'Animación y Línea de tiempo',
-    detail: 'Toca Animación debajo del gizmo para abrir la línea de tiempo, crear clips con +, guardar keyframes de objetos, cámaras o huesos, mover diamantes con el dedo o reiniciar la vista.',
+    title: 'Espejo con cámara trasera y Cortar',
+    detail: 'Al activar Espejo verás una camarita mostrando el lado reflejado en tiempo real sin tener que girar toda la vista.',
   },
   {
-    title: 'Ajustes en 4 botones y Atajos',
-    detail: 'Personaliza el contorno de selección, el tamaño y visibilidad de los gizmos, separa Espejo y Cortar en Accesibilidad y crea Atajos visuales como tocar con 2 dedos para agregar una luz.',
+    title: 'Animación 2.0 y Keyframes',
+    detail: 'Crea clips con duración opcional, haz pequeña la línea de tiempo, recorta o borra clips, copia/duplica keyframes y elige curva Lineal, Normal o Editada.',
   },
   {
-    title: 'Gestor de proyectos 2.0 y Respaldo',
-    detail: 'Crea proyectos con descripción, autor, versión y Modo optimizado para iPhone 11; la escena informa qué está cargando en cada paso. Exporta OBJ/GLB o respaldos JSON.',
+    title: 'Ajustes en 4 botones abajo y Atajos',
+    detail: 'Ajustes del editor ahora tiene sus 4 botones (Editor, Gizmos, Accesibilidad y Atajos) abajo para usar con una mano en teléfono.',
+  },
+  {
+    title: 'Gestor 2.0 y Web App 2.0',
+    detail: 'Elige plantilla inicial opcional antes de crear o ocúltala para ir directo. Busca e instala actualizaciones desde Ajustes sin perder proyectos locales.',
   },
 ];
 

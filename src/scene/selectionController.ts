@@ -12,6 +12,7 @@ export interface SelectionController {
   getSelectedId: () => string | null;
   getSelectedMesh: () => THREE.Object3D | null;
   syncOutline: () => void;
+  resetInteractionState: () => void;
   dispose: () => void;
 }
 
@@ -209,20 +210,27 @@ export function createSelectionController(params: {
 
   const onPointerUp = (e: PointerEvent) => finishPointer(e, false);
   const onPointerCancel = (e: PointerEvent) => finishPointer(e, true);
+  const resetTouches = () => {
+    activePointers.clear();
+    multiTouch = false;
+    tapCandidate = null;
+  };
 
   domElement.addEventListener('pointerdown', onPointerDown);
   domElement.addEventListener('pointermove', onPointerMove);
   domElement.addEventListener('pointerup', onPointerUp);
   domElement.addEventListener('pointercancel', onPointerCancel);
+  domElement.addEventListener('lostpointercapture', resetTouches);
+  window.addEventListener('blur', resetTouches);
 
   const dispose = () => {
     domElement.removeEventListener('pointerdown', onPointerDown);
     domElement.removeEventListener('pointermove', onPointerMove);
     domElement.removeEventListener('pointerup', onPointerUp);
     domElement.removeEventListener('pointercancel', onPointerCancel);
-    activePointers.clear();
-    multiTouch = false;
-    tapCandidate = null;
+    domElement.removeEventListener('lostpointercapture', resetTouches);
+    window.removeEventListener('blur', resetTouches);
+    resetTouches();
     outlines.clearPrimary(selectedId, selectedObj);
     outlines.dispose();
     selectedObj = null;
@@ -233,11 +241,10 @@ export function createSelectionController(params: {
     setEnabled: (nextEnabled: boolean) => {
       enabled = nextEnabled;
       if (!nextEnabled) {
-        activePointers.clear();
-        multiTouch = false;
-        tapCandidate = null;
+        resetTouches();
       }
     },
+    resetInteractionState: resetTouches,
     setSubModeActive: (active: boolean) => {
       subModeActive = active;
       if (active) tapCandidate = null;

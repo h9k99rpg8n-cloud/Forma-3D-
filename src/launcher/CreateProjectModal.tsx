@@ -1,8 +1,13 @@
-import {ArrowLeft, FolderPlus, Sparkles} from 'lucide-react';
+import {ArrowLeft, ChevronDown, ChevronUp, FolderPlus, Layers, Sparkles} from 'lucide-react';
 import {FormEvent, useEffect, useState} from 'react';
 import {CreateProjectInput} from '../projects/projectService';
+import {PROJECT_TEMPLATES} from '../templates/templateCatalog';
 import {TemplateKind} from '../types/forma';
-import {CreateProjectTemplatePane, OptimizedModeToggle} from './CreateProjectTemplatePane';
+import {
+  CreateProjectHeader,
+  CreateProjectTemplatePane,
+  OptimizedModeToggle,
+} from './CreateProjectTemplatePane';
 
 interface CreateProjectModalProps {
   open: boolean;
@@ -24,6 +29,7 @@ export function CreateProjectModal({
   const [author, setAuthor] = useState('');
   const [version, setVersion] = useState('1.0.0');
   const [template, setTemplate] = useState<TemplateKind>(initialTemplate);
+  const [showTemplates, setShowTemplates] = useState(initialTemplate !== 'empty');
   const [optimizedMode, setOptimizedMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [loadingStage, setLoadingStage] = useState<string | null>(null);
@@ -33,6 +39,7 @@ export function CreateProjectModal({
   useEffect(() => {
     if (!open) return;
     setTemplate(initialTemplate);
+    setShowTemplates(initialTemplate !== 'empty');
     setName('');
     setDescription('');
     setAuthor('');
@@ -54,6 +61,9 @@ export function CreateProjectModal({
   }, [open, submitting, onClose]);
 
   if (!open) return null;
+
+  const activeTemplateName =
+    PROJECT_TEMPLATES.find((item) => item.id === template)?.name ?? 'Escena vacía';
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -101,43 +111,12 @@ export function CreateProjectModal({
       aria-labelledby="creator-title"
       className="fixed inset-0 z-50 bg-[#0B0D12] text-[#F3F4F6] flex flex-col overflow-hidden animate-forma-fade"
     >
-      <header
-        className="shrink-0 bg-[#141821] border-b border-white/10"
-        style={{
-          paddingTop: 'max(env(safe-area-inset-top, 0px), 10px)',
-          paddingLeft: 'max(env(safe-area-inset-left, 0px), 12px)',
-          paddingRight: 'max(env(safe-area-inset-right, 0px), 12px)',
-        }}
-      >
-        <div className="max-w-5xl mx-auto pb-2.5 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={onClose}
-            className="min-h-[44px] px-3 rounded-2xl bg-[#1C2230] border border-white/12 text-base font-medium text-[#E5E7EB] hover:bg-[#232B3C] disabled:opacity-50 flex items-center gap-2 shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Volver</span>
-          </button>
-
-          <div className="min-w-0 flex-1 text-center">
-            <h1 id="creator-title" className="text-base font-bold text-[#F3F4F6] truncate">
-              Nuevo proyecto
-            </h1>
-            <p className="text-xs text-[#9CA3AF] truncate">Gestor de proyectos 2.0</p>
-          </div>
-
-          <button
-            type="submit"
-            form="unity-project-form"
-            disabled={submitting}
-            className="min-h-[44px] px-4 rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500 disabled:opacity-60 flex items-center gap-2 shrink-0 cursor-pointer"
-          >
-            <FolderPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">{submitting ? 'Creando…' : 'Crear'}</span>
-          </button>
-        </div>
-      </header>
+      <CreateProjectHeader
+        submitting={submitting}
+        onClose={onClose}
+        BackIcon={ArrowLeft}
+        SaveIcon={FolderPlus}
+      />
 
       <main
         className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
@@ -150,17 +129,49 @@ export function CreateProjectModal({
         <form
           id="unity-project-form"
           onSubmit={handleSubmit}
-          className="max-w-5xl mx-auto py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"
+          className="max-w-5xl mx-auto py-4 space-y-4"
         >
-          <div className="lg:col-span-5">
-            <CreateProjectTemplatePane
-              template={template}
-              optimizedMode={optimizedMode}
-              onSelectTemplate={setTemplate}
-            />
+          <div className="rounded-3xl bg-[#141821] border border-white/10 p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Layers className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-base font-semibold text-[#F3F4F6] truncate">
+                    Plantilla inicial (opcional)
+                  </p>
+                  <p className="text-xs text-[#9CA3AF] truncate">
+                    Actual: {activeTemplateName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTemplates((v) => !v)}
+                aria-expanded={showTemplates}
+                className="min-h-[42px] px-3.5 rounded-2xl bg-[#1C2230] border border-white/12 text-base font-medium text-[#E5E7EB] hover:bg-[#242D40] flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <span>{showTemplates ? 'Ocultar' : 'Elegir'}</span>
+                {showTemplates ? (
+                  <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            {showTemplates && (
+              <CreateProjectTemplatePane
+                template={template}
+                optimizedMode={optimizedMode}
+                onSelectTemplate={(next) => {
+                  setTemplate(next);
+                  setShowTemplates(false);
+                }}
+              />
+            )}
           </div>
 
-          <section className="lg:col-span-7 rounded-3xl bg-[#141821] border border-white/10 p-4 space-y-4">
+          <section className="rounded-3xl bg-[#141821] border border-white/10 p-4 space-y-4">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
               <h2 className="text-base font-semibold text-[#F3F4F6]">Datos del proyecto</h2>

@@ -81,7 +81,7 @@ export function HistoryNoticeToast({message}: {message: string | null}) {
       aria-live="polite"
       className="fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none px-3.5 py-1.5 rounded-xl bg-[#141821]/95 border border-white/15 text-base font-medium text-[#E5E7EB] shadow-lg truncate animate-forma-fade"
       style={{
-        top: 'calc(max(env(safe-area-inset-top, 0px), 10px) + 4.15rem)',
+        top: 'calc(max(env(safe-area-inset-top, 0px), 12px) + 4.35rem)',
         maxWidth: 'calc(100vw - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))',
       }}
     >

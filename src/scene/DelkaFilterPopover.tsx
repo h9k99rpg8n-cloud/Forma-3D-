@@ -32,6 +32,20 @@ function renderFilterIcon(filterId: DelkaFilterId, active: boolean) {
   }
 }
 
+const FILTER_GRADIENTS: Record<DelkaFilterId, string> = {
+  none: 'bg-gradient-to-br from-slate-600/35 via-[#181F2D] to-slate-900/95',
+  fog: 'bg-gradient-to-br from-sky-400/35 via-[#1A263A] to-indigo-950/95',
+  blur: 'bg-gradient-to-br from-violet-500/35 via-[#221A36] to-fuchsia-950/95',
+  distort: 'bg-gradient-to-br from-cyan-400/35 via-[#182738] to-amber-900/80',
+};
+
+const ICON_BACKDROPS: Record<DelkaFilterId, string> = {
+  none: 'bg-gradient-to-br from-slate-500/30 to-slate-800/70',
+  fog: 'bg-gradient-to-br from-sky-400/30 to-indigo-600/40',
+  blur: 'bg-gradient-to-br from-violet-400/30 to-fuchsia-600/40',
+  distort: 'bg-gradient-to-br from-cyan-400/30 to-amber-500/40',
+};
+
 export function DelkaFilterPopover({
   open,
   selectedObject,
@@ -77,7 +91,7 @@ export function DelkaFilterPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
-        style={{'--popover-max': '430px'} as CSSProperties}
+        style={{'--popover-max': '500px'} as CSSProperties}
         className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
           closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
         }`}
@@ -101,7 +115,7 @@ export function DelkaFilterPopover({
           </div>
 
           <div
-            className="flex items-stretch gap-2 overflow-x-auto pb-0.5 no-scrollbar"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-2"
             role="radiogroup"
             aria-label="Filtros disponibles"
           >
@@ -114,33 +128,34 @@ export function DelkaFilterPopover({
                   role="radio"
                   aria-checked={isSelected}
                   onClick={() => onSelectFilter(activeObj.id, option.id)}
-                  className={`min-w-[92px] flex-1 rounded-xl p-2.5 border flex flex-col items-center gap-1 transition-all cursor-pointer touch-manipulation shrink-0 ${
+                  className={`min-w-0 min-h-[78px] rounded-2xl p-2.5 border flex flex-col items-center justify-between gap-1.5 transition-all cursor-pointer touch-manipulation overflow-hidden ${
+                    FILTER_GRADIENTS[option.id]
+                  } ${
                     isSelected
-                      ? 'bg-violet-600/20 border-violet-400/75 shadow-md'
-                      : 'bg-[#181E2B] border-white/10 hover:bg-[#1E2536] active:scale-[0.97]'
+                      ? 'border-violet-400/90 ring-1 ring-violet-400/45 shadow-lg'
+                      : 'border-white/12 hover:border-white/30 active:scale-[0.97]'
                   }`}
                 >
                   <div className="w-full flex items-center justify-between">
                     <span className="w-4 h-4" aria-hidden="true" />
-                    <span className="w-9 h-9 rounded-full bg-[#0F131D] border border-white/12 flex items-center justify-center">
+                    <span
+                      className={`w-9 h-9 rounded-full border border-white/15 flex items-center justify-center ${ICON_BACKDROPS[option.id]}`}
+                    >
                       {renderFilterIcon(option.id, isSelected)}
                     </span>
                     <span
                       aria-hidden="true"
                       className={`w-4 h-4 rounded-full border flex items-center justify-center ${
                         isSelected
-                          ? 'bg-violet-500 border-violet-400 text-white'
-                          : 'bg-[#0F131D] border-white/20 text-transparent'
+                          ? 'bg-violet-500 border-violet-300 text-white'
+                          : 'bg-[#0F131D]/80 border-white/25 text-transparent'
                       }`}
                     >
                       <Check className="w-2.5 h-2.5" strokeWidth={3} />
                     </span>
                   </div>
-                  <span className="text-base font-semibold text-[#F3F4F6] whitespace-nowrap leading-tight">
+                  <span className="w-full text-center text-base font-semibold text-[#F3F4F6] truncate leading-tight">
                     {option.label}
-                  </span>
-                  <span className="text-base text-[#9CA3AF] whitespace-nowrap leading-tight">
-                    {option.shortDesc}
                   </span>
                 </button>
               );

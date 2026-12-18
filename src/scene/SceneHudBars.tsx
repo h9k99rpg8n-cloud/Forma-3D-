@@ -5,13 +5,18 @@ import {
   MirrorAxis, SceneGroupRecord, SceneObjectRecord, SelectionSubMode, SkyPresetKind, SubElementTarget, TransformToolMode,
 } from '../types/forma';
 import {BottomContextualBar, ContextualPanelId} from './BottomContextualBar';
+import {isDelkaKind} from './delkaCatalog';
 import {HistoryControls} from './HistoryControls';
 import {InlineTransformStrip, TransformStripTarget} from './InlineTransformStrip';
+import {isLightKind} from './lightCatalog';
 import {VertexMergePositionMode} from './meshVertexMerge';
 import {MirrorDockControls} from './MirrorDockItems';
 import {ModelingActionStrip} from './ModelingActionStrip';
+import {isCameraKind} from './sceneCameraCatalog';
 import {SelectedCutBundle} from './SelectedDockItems';
+import {SelectionModeRail} from './SelectionModeRail';
 import {SeparateSelectionStrip} from './SeparateSelectionStrip';
+import {isTextKind} from './textCatalog';
 import {SeparateSelectSession} from './useSceneCombineActions';
 import {BevelSession, ExtrudeSession, SubToolControls, VertexMergeSession} from './useSceneModelingActions';
 import {SubStripValues} from './useSubElementState';
@@ -227,6 +232,20 @@ export function SceneBottomHud(props: {
           </div>
         </div>
       )}
+
+      <SelectionModeRail
+        visible={
+          !cameraPreviewActive && !selectedLocked && !multiSelectMode && activePanel === null &&
+          !materialDockOpen && !bones.open && !cut.session && !mirror.session && !separateSelectSession &&
+          Boolean(
+            selectedObject && selectedObject.visible !== false &&
+            !isLightKind(selectedObject.kind) && !isCameraKind(selectedObject.kind) &&
+            !isDelkaKind(selectedObject.kind) && !isTextKind(selectedObject.kind)
+          )
+        }
+        subMode={subMode}
+        onSelectSubMode={props.onSelectSubMode}
+      />
 
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-1.5">
         <div className="self-start md:shrink-0">

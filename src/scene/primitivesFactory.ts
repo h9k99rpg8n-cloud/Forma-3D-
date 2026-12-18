@@ -17,6 +17,7 @@ import {attachEditableGeometryToMesh, attachTextGeometryToMesh} from './primitiv
 import {applyMeshTextureAsset, disposeMaterialTextureMap} from './primitiveTextureLoader';
 import {syncMeshMirrorUserData} from './mirrorCatalog';
 import {refreshMeshMirrorSymmetry} from './mirrorGeometry';
+import {disposeSegmentWireOverlay, syncSegmentWireOverlay} from './segmentGuideOverlay';
 import {isTextKind} from './textCatalog';
 import {createToonGradientMap} from './threeMaterialFactory';
 import {normalizeHexColor} from './transformMath';
@@ -210,6 +211,7 @@ export function createPrimitiveMeshPool(
     ) {
       currentTopology.data = nextData;
       syncGeometryPositions(mesh.geometry, nextData.vertices, currentTopology);
+      syncSegmentWireOverlay({three, mesh, kind, data: nextData});
       refreshMeshMirrorSymmetry(mesh);
       return;
     }
@@ -225,6 +227,7 @@ export function createPrimitiveMeshPool(
 
   const disposeMesh = (mesh: THREE.Mesh) => {
     mesh.userData.texLoadToken = (Number(mesh.userData.texLoadToken) || 0) + 1;
+    disposeSegmentWireOverlay(mesh);
     const mat = mesh.material as THREE.Material | undefined;
     disposeMaterialTextureMap(mat, activeTextures);
     if (mat && 'roughnessMap' in mat) {

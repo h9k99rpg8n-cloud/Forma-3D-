@@ -127,7 +127,8 @@ export function refreshBoneHighlightsAndTransforms(params: {
       if (!node) continue;
       node.pivot.position.set(bone.position[0], bone.position[1], bone.position[2]);
       node.pivot.rotation.set(bone.rotation[0], bone.rotation[1], bone.rotation[2]);
-      node.pivot.scale.set(1, 1, 1);
+      const bs = bone.scale ?? [1, 1, 1];
+      node.pivot.scale.set(bs[0], bs[1], bs[2]);
     }
   } else {
     updateBoneSkinMatrices(entry.skin, entry.animPoses);
@@ -211,7 +212,8 @@ export function syncBonePivotToSelection(params: {
     parentDeltaGroup.matrix.identity();
     boneGizmoPivot.position.set(bone.position[0], bone.position[1], bone.position[2]);
     boneGizmoPivot.rotation.set(bone.rotation[0], bone.rotation[1], bone.rotation[2]);
-    boneGizmoPivot.scale.set(1, 1, 1);
+    const bs = bone.scale ?? [1, 1, 1];
+    boneGizmoPivot.scale.set(bs[0], bs[1], bs[2]);
   } else {
     if (entry.skin) updateBoneSkinMatrices(entry.skin, entry.animPoses);
     const kIdx = entry.skin?.boneIds.indexOf(bone.id) ?? -1;
@@ -224,7 +226,7 @@ export function syncBonePivotToSelection(params: {
     const pose = entry.animPoses.get(bone.id);
     const p = pose?.position ?? bone.position;
     const r = pose?.rotation ?? bone.rotation;
-    const s = pose?.scale ?? [1, 1, 1];
+    const s = pose?.scale ?? bone.scale ?? [1, 1, 1];
     boneGizmoPivot.position.set(p[0], p[1], p[2]);
     boneGizmoPivot.rotation.set(r[0], r[1], r[2]);
     boneGizmoPivot.scale.set(s[0], s[1], s[2]);

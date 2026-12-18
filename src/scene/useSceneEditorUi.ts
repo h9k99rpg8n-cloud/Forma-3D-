@@ -124,10 +124,6 @@ export function useSceneEditorUi(params: {
       setActiveTool('select');
       setNumericStripOpen(false);
     }
-    if (boneDockOpen && activeTool === 'scale') {
-      setActiveTool('select');
-      setNumericStripOpen(false);
-    }
   }, [
     selectedObject, selectedGroup, selectedId, selectedLocked, multiSelectMode, separateSelectObjectId,
     activeTool, subMode, materialDockOpen, boneDockOpen, segmentsStripOpen, clearSubUi, clearModelingSessions, clearSeparateSession,
@@ -217,7 +213,6 @@ export function useSceneEditorUi(params: {
     (mode: Exclude<TransformToolMode, 'select'>) => {
       if (selectedLocked || multiSelectMode) return;
       if (subMode === 'vertex' && (mode === 'rotate' || mode === 'scale')) return;
-      if (boneDockOpen && mode === 'scale') return;
       setActivePanelState(null);
       setSegmentsStripOpen(false);
       if (activeTool === mode) {
@@ -227,7 +222,7 @@ export function useSceneEditorUi(params: {
         setNumericStripOpen(false);
       }
     },
-    [activeTool, boneDockOpen, multiSelectMode, selectedLocked, subMode]
+    [activeTool, multiSelectMode, selectedLocked, subMode]
   );
 
   const toggleSegmentsStrip = useCallback(() => {
@@ -278,7 +273,7 @@ export function useSceneEditorUi(params: {
     activeTool, setActiveTool, subMode, materialDockOpen, boneDockOpen, setBoneDockOpen,
     numericStripOpen, segmentsStripOpen, setSegmentsStripOpen, toggleSegmentsStrip, clearToolStrips,
     handleResetSessionUi, handleSelectSubMode, handleEnterBoneMode, handleExitBoneMode,
-    handleEnterMaterialMode, handleExitMaterialMode, handleSelectTransformGroup, resetTool,
+    handleEnterMaterialMode, handleExitMaterialMode, handleSelectTransformGroup, resetTool, enterMoveAfterDuplicate: enterMoveAfterAdd,
     handleSelectPrimitive, handleSelectLight, handleAddCamera, handleAddText3d, handleDeselect, togglePanel,
   };
 }

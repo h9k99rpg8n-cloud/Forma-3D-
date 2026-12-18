@@ -53,6 +53,9 @@ export function SceneEditorOverlaysLayer({
   onExportModel, onChangeSettings, onBackFromError, onBackFromContextLost,
 }: SceneEditorOverlaysLayerProps) {
   const showTopSegments = canShowTopSegmentsMenu({session, anim, state, ui});
+  const hasAnimSelection = Boolean(state.selectedObject || state.selectedGroup);
+  const showAnimationHud = session.ready && anim.editorMode === 'animation' && hasAnimSelection;
+  const showSceneBottomHud = session.ready && (anim.editorMode === 'modeling' || !hasAnimSelection);
 
   return (
     <>
@@ -60,7 +63,7 @@ export function SceneEditorOverlaysLayer({
         <div
           className="fixed left-3 sm:left-1/2 sm:-translate-x-1/2 z-30 pointer-events-none"
           style={{
-            top: 'calc(max(env(safe-area-inset-top, 0px), 10px) + 3.85rem)',
+            top: 'calc(max(env(safe-area-inset-top, 0px), 12px) + 4rem)',
             maxWidth: 'calc(100vw - 1.5rem)',
           }}
         >
@@ -73,7 +76,7 @@ export function SceneEditorOverlaysLayer({
         </div>
       )}
 
-      {session.ready && anim.editorMode === 'animation' && (
+      {showAnimationHud && (
         <AnimationWorkspaceHud
           anim={anim}
           bones={bones}
@@ -88,6 +91,7 @@ export function SceneEditorOverlaysLayer({
           canRedo={state.canRedo}
           onUndo={state.undo}
           onRedo={state.redo}
+          onDeselect={ui.handleDeselect}
           onSelectTransformGroup={onSelectTransformGroup}
           onOpenSceneList={() => ui.togglePanel('scene')}
           onPreviewAnimTransform={animTransform.previewAnimNumericTransform}
@@ -96,7 +100,7 @@ export function SceneEditorOverlaysLayer({
         />
       )}
 
-      {session.ready && anim.editorMode === 'modeling' && (
+      {showSceneBottomHud && (
         <SceneBottomHud
           selectedObject={state.selectedObject}
           selectedGroup={state.selectedGroup}

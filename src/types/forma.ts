@@ -6,7 +6,7 @@ declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
     ? __APP_VERSION__.trim()
-    : '0.6.1';
+    : '0.7.5';
 
 export type TemplateKind = 'empty' | 'character' | 'scene';
 
@@ -203,12 +203,16 @@ export interface SceneObjectRecord {
 
 export type EditorMode = 'modeling' | 'animation';
 
+export type AnimationCurveMode = 'linear' | 'normal' | 'edited';
+
 export interface AnimationKeyframe {
   id: string;
   time: number;
   position: [number, number, number];
   rotation: [number, number, number];
   scale: [number, number, number];
+  curveMode?: AnimationCurveMode;
+  curveTension?: number;
 }
 
 export interface AnimationClipRecord {

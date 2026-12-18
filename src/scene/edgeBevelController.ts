@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 export interface EdgeBevelController {
   setActive: (active: boolean) => void;
   isDragging: () => boolean;
+  resetDrag: () => void;
   dispose: () => void;
 }
 
@@ -86,25 +87,33 @@ export function createEdgeBevelController(params: {
     onDraggingChanged(false);
   };
 
+  const resetDrag = () => {
+    if (!dragState) return;
+    dragState = null;
+    onDraggingChanged(false);
+  };
+
   domElement.addEventListener('pointerdown', onPointerDown, true);
   domElement.addEventListener('pointermove', onPointerMove, true);
   domElement.addEventListener('pointerup', finishDrag, true);
   domElement.addEventListener('pointercancel', finishDrag, true);
+  domElement.addEventListener('lostpointercapture', resetDrag, true);
+  window.addEventListener('blur', resetDrag);
 
   return {
     setActive: (next: boolean) => {
       active = next;
-      if (!next && dragState) {
-        dragState = null;
-        onDraggingChanged(false);
-      }
+      if (!next) resetDrag();
     },
     isDragging: () => dragState !== null,
+    resetDrag,
     dispose: () => {
       domElement.removeEventListener('pointerdown', onPointerDown, true);
       domElement.removeEventListener('pointermove', onPointerMove, true);
       domElement.removeEventListener('pointerup', finishDrag, true);
       domElement.removeEventListener('pointercancel', finishDrag, true);
+      domElement.removeEventListener('lostpointercapture', resetDrag, true);
+      window.removeEventListener('blur', resetDrag);
       dragState = null;
     },
   };

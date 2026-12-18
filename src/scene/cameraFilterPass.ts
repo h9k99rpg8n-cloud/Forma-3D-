@@ -33,10 +33,18 @@ void main() {
   if (uFilterMode < 0.5) {
     outColor = sampleSafe(vUv);
   } else if (uFilterMode < 1.5) {
-    outColor = sampleSafe(vUv);
-    float hazeMix = mix(0.28, 0.62, smoothstep(0.0, 1.0, 1.0 - vUv.y * 0.72));
-    vec3 mistTint = vec3(0.58, 0.68, 0.84);
-    outColor.rgb = mix(outColor.rgb, mistTint, hazeMix);
+    vec4 centerTap = sampleSafe(vUv);
+    vec2 mistStep = max(uTexelSize * 3.8, vec2(0.0042));
+    vec3 diffused = centerTap.rgb * 0.44
+      + sampleSafe(vUv + vec2(mistStep.x, mistStep.y * 0.6)).rgb * 0.14
+      + sampleSafe(vUv - vec2(mistStep.x, mistStep.y * 0.6)).rgb * 0.14
+      + sampleSafe(vUv + vec2(-mistStep.x * 0.6, mistStep.y)).rgb * 0.14
+      + sampleSafe(vUv - vec2(-mistStep.x * 0.6, mistStep.y)).rgb * 0.14;
+    float verticalVeil = smoothstep(0.0, 1.0, 1.0 - vUv.y * 0.78);
+    float radialVeil = smoothstep(0.18, 0.85, length(vUv - vec2(0.5)) * 1.15);
+    float hazeMix = clamp(mix(0.24, 0.56, verticalVeil * 0.75 + radialVeil * 0.25), 0.18, 0.64);
+    vec3 mistTint = mix(vec3(0.68, 0.76, 0.88), vec3(0.84, 0.88, 0.94), verticalVeil);
+    outColor = vec4(mix(diffused, mistTint, hazeMix), 1.0);
   } else if (uFilterMode < 2.5) {
     vec4 centerTap = sampleSafe(vUv);
     vec2 stepUv = max(uTexelSize * 5.2, vec2(0.0045));

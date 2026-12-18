@@ -54,6 +54,7 @@ export function createNoopSceneController(): SceneEngineController {
     setCameraFilter: noop,
     setCameraPreview: noop,
     setCameraPip: noop,
+    setMirrorPip: noop,
     renameObjectMesh: noop,
     setObjectVisibility: noop,
     previewObjectTransform: noop,

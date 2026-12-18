@@ -3,6 +3,7 @@ import {EditableMeshData, PrimitiveKind, SceneObjectRecord} from '../types/forma
 import {cloneEditableMeshData, createDefaultEditableMesh} from './editableMeshData';
 import {buildEditableBufferGeometry} from './editableMeshGeometry';
 import {refreshMeshMirrorSymmetry} from './mirrorGeometry';
+import {syncSegmentWireOverlay} from './segmentGuideOverlay';
 import {resolveTextProps} from './textCatalog';
 import {buildText3dGeometry} from './textGeometryBuilder';
 
@@ -35,6 +36,7 @@ export function attachEditableGeometryToMesh(params: {
       mat.needsUpdate = true;
     }
   }
+  syncSegmentWireOverlay({three, mesh, kind, data});
   refreshMeshMirrorSymmetry(mesh);
 }
 

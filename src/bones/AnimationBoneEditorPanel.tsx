@@ -1,4 +1,4 @@
-import {Bone, BookmarkPlus, Move, Plus, RotateCcw, RotateCw, Trash2, X} from 'lucide-react';
+import {Bone, BookmarkPlus, Maximize2, Move, Plus, RotateCcw, RotateCw, Trash2, X} from 'lucide-react';
 import {stopSceneEventBleed} from '../scene/usePopoverHost';
 import {SceneObjectRecord, TransformToolMode} from '../types/forma';
 import {isBoneDescendant, ObjectBoneRecord} from './boneTypes';
@@ -50,7 +50,7 @@ export function AnimationBoneEditorPanel({
     <div
       onPointerDown={stopSceneEventBleed}
       onTouchStart={stopSceneEventBleed}
-      className="pointer-events-auto w-full max-w-xl mx-auto rounded-2xl bg-[#11151E]/95 border border-white/15 shadow-2xl p-3 flex flex-col gap-2.5 max-h-[38dvh] overflow-y-auto text-base text-[#F3F4F6]"
+      className="pointer-events-auto w-full max-w-xl min-w-0 mx-auto rounded-2xl bg-[#11151E]/95 border border-white/15 shadow-2xl p-3 flex flex-col gap-2.5 max-h-[34dvh] landscape:max-h-[52dvh] overflow-y-auto overscroll-contain text-base text-[#F3F4F6]"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -153,6 +153,19 @@ export function AnimationBoneEditorPanel({
             >
               <RotateCw className="w-4 h-4" aria-hidden="true" />
               <span>Rotar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectTransformGroup('scale')}
+              className={`px-2.5 py-1.5 rounded-lg border text-base font-medium inline-flex items-center gap-1.5 cursor-pointer touch-manipulation ${
+                activeTool === 'scale'
+                  ? 'bg-blue-600 border-blue-400 text-white'
+                  : 'bg-white/6 border-white/12 text-[#E5E7EB] hover:bg-white/12'
+              }`}
+            >
+              <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              <span>Escalar</span>
             </button>
 
             <button

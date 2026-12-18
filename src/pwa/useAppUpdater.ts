@@ -51,29 +51,29 @@ export function useAppUpdater(options?: {
   beforeApplyRef.current = options?.onBeforeApplyUpdate;
 
   const inspectWaitingWorker = useCallback(
-    async (reg: ServiceWorkerRegistration | null | undefined): Promise<string | null> => {
-      if (!reg) {
-        setPendingRelease((prev) => (prev?.isSimulated ? prev : null));
-        return null;
-      }
-
-      const waiting = reg.waiting ?? (await waitForInstalledWorker(reg, 8000));
-      if (!waiting) {
-        setPendingRelease((prev) => (prev?.isSimulated ? prev : null));
-        return null;
-      }
+    async (
+      reg: ServiceWorkerRegistration | null | undefined,
+      options?: {allowServerFallback?: boolean}
+    ): Promise<string | null> => {
+      const serverMetaPromise = fetchServerReleaseMeta();
+      const waiting = reg
+        ? reg.waiting ?? (await waitForInstalledWorker(reg, 4500))
+        : null;
 
       const [workerVersion, serverMeta] = await Promise.all([
-        queryWorkerVersion(waiting),
-        fetchServerReleaseMeta(),
+        waiting ? queryWorkerVersion(waiting) : Promise.resolve(null),
+        serverMetaPromise,
       ]);
-      const resolvedVersion = workerVersion ?? serverMeta?.version ?? null;
+
+      const resolvedVersion =
+        workerVersion ?? (options?.allowServerFallback || waiting ? serverMeta?.version ?? null : null);
 
       if (
         !resolvedVersion ||
         !isStrictlyNewerVersion(resolvedVersion, APP_VERSION) ||
         wasVersionAlreadyApplied(resolvedVersion)
       ) {
+        if (!waiting && !options?.allowServerFallback) return null;
         setPendingRelease((prev) => (prev?.isSimulated ? prev : null));
         setUpdateModalOpen(false);
         return null;
@@ -132,7 +132,10 @@ export function useAppUpdater(options?: {
       lastBackgroundCheckAt = now;
       const reg = registrationRef.current;
       if (!reg) return;
-      void reg.update().then(() => inspectWaitingWorker(reg)).catch(() => {});
+      void reg
+        .update()
+        .then(() => inspectWaitingWorker(reg, {allowServerFallback: true}))
+        .catch(() => {});
     };
 
     const onVisibilityChange = () => {
@@ -154,7 +157,9 @@ export function useAppUpdater(options?: {
           });
         }
       },
-      onOfflineReady() { setSwReady(true); },
+      onOfflineReady() {
+        setSwReady(true);
+      },
       onRegisteredSW(_swUrl, registration) {
         if (registration) {
           registrationRef.current = registration;
@@ -167,7 +172,9 @@ export function useAppUpdater(options?: {
           });
         }
       },
-      onRegisterError() { setSwReady(false); },
+      onRegisterError() {
+        setSwReady(false);
+      },
     });
 
     return () => {
@@ -178,38 +185,49 @@ export function useAppUpdater(options?: {
   }, [swSupported, inspectWaitingWorker]);
 
   const checkForUpdates = useCallback(async () => {
-    if (!swSupported) {
-      setLastCheckMessage('Este navegador no admite Service Worker.');
-      return;
-    }
     if (import.meta.env.DEV) {
       setLastCheckMessage(`Ya estás usando la versión actual (${APP_VERSION}).`);
       return;
     }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setLastCheckMessage('Estás sin conexión. Conéctate para buscar una actualización.');
+      return;
+    }
+    setLastCheckMessage('Buscando actualizaciones…');
     try {
-      const reg =
-        registrationRef.current ?? (await navigator.serviceWorker.getRegistration());
-      if (!reg) {
-        setLastCheckMessage(`Ya estás usando la versión actual (${APP_VERSION}).`);
-        return;
+      let reg: ServiceWorkerRegistration | null = null;
+      if (swSupported) {
+        reg =
+          registrationRef.current ??
+          (await navigator.serviceWorker.getRegistration()) ??
+          null;
+        if (reg) {
+          registrationRef.current = reg;
+          await navigator.serviceWorker
+            .register('/sw.js', {scope: '/', updateViaCache: 'none'})
+            .then((fresh) => {
+              registrationRef.current = fresh;
+              reg = fresh;
+            })
+            .catch(() => {});
+          await reg.update().catch(() => {});
+        }
       }
-      registrationRef.current = reg;
-      setLastCheckMessage('Buscando actualizaciones…');
-      await reg.update();
-      const foundVersion = await inspectWaitingWorker(reg);
+
+      const foundVersion = await inspectWaitingWorker(reg, {allowServerFallback: true});
       setLastCheckMessage(
         foundVersion
-          ? `Se encontró la versión ${foundVersion} lista para aplicar.`
+          ? `Nueva versión ${foundVersion} lista. Toca Actualizar ahora.`
           : `Ya estás usando la versión actual (${APP_VERSION}).`
       );
     } catch {
-      setLastCheckMessage('No se pudo comprobar en este momento (modo sin conexión).');
+      setLastCheckMessage('No se pudo comprobar en este momento.');
     }
   }, [swSupported, inspectWaitingWorker]);
 
   const simulateNewVersion = useCallback(() => {
     setPendingRelease(buildSimulatedReleaseInfo());
-    setLastCheckMessage('Se activó el aviso de prueba en el gestor.');
+    setLastCheckMessage('Se activó el aviso de prueba en el gestor y Ajustes.');
   }, []);
 
   const applyPendingUpdate = useCallback(async () => {
@@ -229,31 +247,43 @@ export function useAppUpdater(options?: {
       setPendingRelease(null);
       setUpdateModalOpen(false);
 
-      const reg =
-        registrationRef.current ?? (await navigator.serviceWorker.getRegistration());
+      const forceCleanReload = async () => {
+        if (swSupported) {
+          const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
+          await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+        }
+        if (typeof window !== 'undefined' && 'caches' in window) {
+          const keys = await window.caches.keys().catch(() => [] as string[]);
+          await Promise.all(keys.map((k) => window.caches.delete(k).catch(() => false)));
+        }
+        if (!reloadedRef.current) {
+          reloadedRef.current = true;
+          window.location.reload();
+        }
+      };
+
+      const reg = swSupported
+        ? (registrationRef.current ?? (await navigator.serviceWorker.getRegistration()))
+        : null;
       let waiting = reg?.waiting ?? null;
       if (!waiting && reg) {
         await reg.update().catch(() => {});
-        waiting = reg.waiting ?? (await waitForInstalledWorker(reg, 4000));
+        waiting = reg.waiting ?? (await waitForInstalledWorker(reg, 2500));
       }
 
       if (waiting) {
         allowReloadRef.current = true;
         waiting.postMessage({type: 'SKIP_WAITING'});
         window.setTimeout(() => {
-          if (allowReloadRef.current && !reloadedRef.current) {
-            reloadedRef.current = true;
-            window.location.reload();
-          }
-        }, 2500);
+          if (!reloadedRef.current) void forceCleanReload();
+        }, 1800);
       } else {
-        reloadedRef.current = true;
-        window.location.reload();
+        await forceCleanReload();
       }
     } finally {
       applyingRef.current = false;
     }
-  }, [pendingRelease]);
+  }, [pendingRelease, swSupported]);
 
   const dismissUpdateLater = useCallback(() => setUpdateModalOpen(false), []);
   const dismissJustUpdated = useCallback(() => setJustUpdatedRelease(null), []);

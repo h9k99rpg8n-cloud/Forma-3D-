@@ -272,12 +272,14 @@ export function useSceneAnimationState(params: {
     [persistAnimations, showAnimNotice, syncClipToEngine]
   );
 
+  const clearSelectedKeyframe = useCallback(() => setSelectedKeyframeId(null), []);
+
   return {
     editorMode, animations, animationsRef, activeAnimationId, activeAnimIdRef,
     activeAnimation, currentTime, isPlaying, selectedKeyframeId, animNotice,
     playheadElRef, clockTextElRef,
     enterAnimationMode, exitAnimationMode, toggleEditorMode,
-    seekTime, togglePlayback, stopPlayback, appendImportedClips,
+    seekTime, togglePlayback, stopPlayback, clearSelectedKeyframe, appendImportedClips,
     ...clipActions,
     ...keyframeActions,
   };

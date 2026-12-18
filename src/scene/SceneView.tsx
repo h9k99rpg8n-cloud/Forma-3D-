@@ -9,18 +9,15 @@ import {
 } from '../types/forma';
 import {AxisDirection} from './cameraController';
 import {CameraPipFrame} from './CameraPipFrame';
-import {isDelkaKind} from './delkaCatalog';
 import {isObjectEffectivelyVisible} from './hierarchyMath';
 import {HistoryNoticeToast, useHistoryKeyboardShortcuts} from './HistoryControls';
-import {isLightKind} from './lightCatalog';
+import {MirrorPipFrame} from './MirrorPipFrame';
 import {ModelExportFormat} from './modelExporter';
 import {isCameraKind} from './sceneCameraCatalog';
 import {buildDeleteConfirmTarget, DeleteConfirmTarget} from './SceneDeleteConfirmModal';
 import {SceneEngineController} from './SceneEngine';
 import {SceneEditorOverlaysLayer} from './SceneEditorOverlaysLayer';
 import {SceneTopBar} from './SceneHudBars';
-import {SelectionModeRail} from './SelectionModeRail';
-import {isTextKind} from './textCatalog';
 import {useSceneEditorUi} from './useSceneEditorUi';
 import {SceneAnimationHistoryBridge, useSceneObjectsState} from './useSceneObjectsState';
 import {SceneBoneCallbacks, useSceneViewportSession} from './useSceneViewportSession';
@@ -44,6 +41,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
   const appendImportedAnimationsRef = useRef<(clips: AnimationClipRecord[]) => void>(() => {});
   const clearUiRef = useRef<() => void>(() => {});
   const clearAnimLiveRef = useRef<() => void>(() => {});
+  const onDuplicateSelectMoveRef = useRef<(() => void) | null>(null);
   const boneCbRef = useRef<SceneBoneCallbacks>({});
   const {editorSettings, updateEditorSettings} = useEditorSettings();
   const [deleteTarget, setDeleteTarget] = useState<DeleteConfirmTarget | null>(null);
@@ -54,7 +52,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     initialProjectFolders: project.folders, initialProjectGroups: project.groups,
     initialProjectAnimations: project.animations, initialActiveAnimationId: project.activeAnimationId,
     initialSelectedObjectId: project.selectedObjectId, initialProjectSky: project.sky,
-    controllerRef, animBridgeRef, appendImportedAnimationsRef, onSaveProjectObjects,
+    controllerRef, animBridgeRef, appendImportedAnimationsRef, onDuplicateSelectMoveRef, onSaveProjectObjects,
   });
 
   const anim = useSceneAnimationState({
@@ -91,6 +89,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     clearSeparateSession: state.clearSeparateSessions,
   });
   clearUiRef.current = ui.clearToolStrips;
+  onDuplicateSelectMoveRef.current = ui.enterMoveAfterDuplicate;
 
   const animPoseResetKey = `${anim.currentTime}:${anim.activeAnimationId ?? ''}:${anim.isPlaying ? 1 : 0}:${anim.selectedKeyframeId ?? ''}:${anim.activeAnimation ? Object.keys(anim.activeAnimation.tracks).length : 0}`;
   const animTransform = useAnimationTransformBridge({
@@ -172,6 +171,7 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
     setCameraPreviewActive(false);
     controllerRef.current?.setCameraPreview(false, null);
     controllerRef.current?.setCameraPip(false, null, null);
+    controllerRef.current?.setMirrorPip(false, null, null);
     anim.stopPlayback();
     try {
       const thumbnail = controllerRef.current?.captureThumbnail() ?? undefined;
@@ -248,28 +248,15 @@ export function SceneView({project, saveStatus, onSaveProjectObjects, onBack}: S
           />
 
           <CameraPipFrame
-            visible={
-              editorSettings.showCameraPip && !effectivePreviewActive && Boolean(activeSceneCamera) &&
-              ui.activePanel !== 'settings' && ui.activePanel !== 'history' && !deleteTarget
-            }
+            visible={editorSettings.showCameraPip && !effectivePreviewActive && Boolean(activeSceneCamera) && ui.activePanel !== 'settings' && ui.activePanel !== 'history' && !deleteTarget}
             cameraId={activeSceneCamera?.id ?? null} cameraName={activeSceneCamera?.name ?? 'Cámara'}
-            mountRef={mountRef} controllerRef={controllerRef} ready={session.ready}
-            onEnterPreview={() => setCameraPreviewActive(true)}
+            mountRef={mountRef} controllerRef={controllerRef} ready={session.ready} onEnterPreview={() => setCameraPreviewActive(true)}
           />
-
-          <SelectionModeRail
-            visible={
-              anim.editorMode === 'modeling' && !effectivePreviewActive &&
-              Boolean(
-                state.selectedObject && state.selectedObject.visible !== false && !state.selectedLocked &&
-                !state.multiSelectMode && !isLightKind(state.selectedObject.kind) &&
-                !isCameraKind(state.selectedObject.kind) && !isDelkaKind(state.selectedObject.kind) &&
-                !isTextKind(state.selectedObject.kind)
-              ) &&
-              ui.activePanel === null && !ui.materialDockOpen && !ui.boneDockOpen &&
-              !state.cutSession && !state.mirrorSession && !state.separateSelectSession
-            }
-            subMode={ui.subMode} onSelectSubMode={ui.handleSelectSubMode}
+          <MirrorPipFrame
+            visible={anim.editorMode === 'modeling' && !effectivePreviewActive && Boolean(state.selectedObject && (state.mirrorSession?.objectId === state.selectedObject.id || state.selectedObject.mirrorEnabled)) && ui.activePanel !== 'settings' && ui.activePanel !== 'history' && !deleteTarget}
+            targetObjectId={state.selectedObject?.id ?? null} objectName={state.selectedObject?.name ?? 'Objeto'}
+            hasCameraPipAbove={editorSettings.showCameraPip && !effectivePreviewActive && Boolean(activeSceneCamera) && ui.activePanel !== 'settings' && ui.activePanel !== 'history' && !deleteTarget}
+            mountRef={mountRef} controllerRef={controllerRef} ready={session.ready}
           />
 
           <HistoryNoticeToast message={shortcutNotice ?? state.historyNotice} />

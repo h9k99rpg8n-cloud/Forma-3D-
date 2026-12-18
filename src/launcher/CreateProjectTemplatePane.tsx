@@ -58,10 +58,10 @@ export function CreateProjectTemplatePane({
       </div>
 
       <div className="rounded-2xl bg-[#0F131D] border border-white/8 p-3 space-y-1">
-        <p className="text-xs font-semibold text-[#9CA3AF]">Resumen de la plantilla</p>
-        <p className="text-sm text-[#E5E7EB] leading-snug">{activeTemplate.fullDesc}</p>
-        <p className="text-xs text-[#9CA3AF] pt-1">
-          Motor:{' '}
+        <p className="text-base font-semibold text-[#9CA3AF]">Base inicial de preparación</p>
+        <p className="text-base text-[#E5E7EB] leading-snug">{activeTemplate.fullDesc}</p>
+        <p className="text-sm text-[#9CA3AF] pt-1">
+          El contenido final de plantillas llegará en próximas eras. Motor:{' '}
           <span className={optimizedMode ? 'text-emerald-300 font-medium' : 'text-[#D1D5DB]'}>
             {optimizedMode ? 'Modo optimizado (60 fps estable)' : 'Calidad estándar'}
           </span>
@@ -113,5 +113,57 @@ export function OptimizedModeToggle({
         <span className="w-5 h-5 rounded-full bg-white shadow" />
       </span>
     </button>
+  );
+}
+
+export function CreateProjectHeader({
+  submitting,
+  onClose,
+  BackIcon,
+  SaveIcon,
+}: {
+  submitting: boolean;
+  onClose: () => void;
+  BackIcon: typeof Check;
+  SaveIcon: typeof Check;
+}) {
+  return (
+    <header
+      className="shrink-0 bg-[#141821] border-b border-white/10"
+      style={{
+        paddingTop: 'calc(max(env(safe-area-inset-top, 0px), 12px) + 6px)',
+        paddingLeft: 'max(env(safe-area-inset-left, 0px), 12px)',
+        paddingRight: 'max(env(safe-area-inset-right, 0px), 12px)',
+      }}
+    >
+      <div className="max-w-5xl mx-auto pb-2.5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={onClose}
+          className="min-h-[44px] px-3 rounded-2xl bg-[#1C2230] border border-white/12 text-base font-medium text-[#E5E7EB] hover:bg-[#232B3C] disabled:opacity-50 flex items-center gap-2 shrink-0 cursor-pointer"
+        >
+          <BackIcon className="w-4 h-4" aria-hidden="true" />
+          <span>Volver</span>
+        </button>
+
+        <div className="min-w-0 flex-1 text-center">
+          <h1 id="creator-title" className="text-base font-bold text-[#F3F4F6] truncate">
+            Nuevo proyecto
+          </h1>
+          <p className="text-xs text-[#9CA3AF] truncate">Gestor de proyectos 2.0</p>
+        </div>
+
+        <button
+          type="submit"
+          form="unity-project-form"
+          disabled={submitting}
+          className="min-h-[44px] px-4 rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500 disabled:opacity-60 flex items-center gap-2 shrink-0 cursor-pointer"
+        >
+          <SaveIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">{submitting ? 'Creando…' : 'Crear'}</span>
+        </button>
+      </div>
+    </header>
   );
 }

@@ -4,6 +4,7 @@ import {clampNumber, MAX_SUN_ANGLE, MIN_SUN_ANGLE} from './transformMath';
 export interface SunAngleController {
   setEnabled: (enabled: boolean) => void;
   isDragging: () => boolean;
+  resetDrag: () => void;
   dispose: () => void;
 }
 
@@ -121,27 +122,35 @@ export function createSunAngleController(params: {
 
   const onPointerUp = (e: PointerEvent) => finishDrag(e, false);
   const onPointerCancel = (e: PointerEvent) => finishDrag(e, true);
+  const resetDrag = () => {
+    if (!dragState) return;
+    const {objectId, startAngle} = dragState;
+    dragState = null;
+    onDraggingChanged(false);
+    onSunAngleLive(objectId, startAngle);
+  };
 
   domElement.addEventListener('pointerdown', onPointerDown, true);
   domElement.addEventListener('pointermove', onPointerMove, true);
   domElement.addEventListener('pointerup', onPointerUp, true);
   domElement.addEventListener('pointercancel', onPointerCancel, true);
+  domElement.addEventListener('lostpointercapture', resetDrag, true);
+  window.addEventListener('blur', resetDrag);
 
   return {
     setEnabled: (next: boolean) => {
       enabled = next;
-      if (!next && dragState) {
-        onSunAngleLive(dragState.objectId, dragState.startAngle);
-        dragState = null;
-        onDraggingChanged(false);
-      }
+      if (!next) resetDrag();
     },
     isDragging: () => dragState !== null,
+    resetDrag,
     dispose: () => {
       domElement.removeEventListener('pointerdown', onPointerDown, true);
       domElement.removeEventListener('pointermove', onPointerMove, true);
       domElement.removeEventListener('pointerup', onPointerUp, true);
       domElement.removeEventListener('pointercancel', onPointerCancel, true);
+      domElement.removeEventListener('lostpointercapture', resetDrag, true);
+      window.removeEventListener('blur', resetDrag);
       dragState = null;
     },
   };

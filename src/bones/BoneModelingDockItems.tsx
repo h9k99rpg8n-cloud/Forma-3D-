@@ -1,4 +1,4 @@
-import {ArrowLeft, Bone, Move, Plus, RotateCw, Trash2} from 'lucide-react';
+import {ArrowLeft, Bone, Maximize2, Move, Plus, RotateCw, Trash2} from 'lucide-react';
 import {SceneObjectRecord, TransformToolMode} from '../types/forma';
 import {ObjectBoneRecord} from './boneTypes';
 
@@ -27,6 +27,7 @@ export function BoneModelingDockItems(props: {
   const hasSelectedBone = Boolean(bones.selectedBone);
   const moveActive = activeTool === 'move';
   const rotateActive = activeTool === 'rotate';
+  const scaleActive = activeTool === 'scale';
 
   return (
     <div className="flex items-center gap-0.5 sm:gap-1 min-w-max">
@@ -76,6 +77,20 @@ export function BoneModelingDockItems(props: {
       >
         <RotateCw className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
         <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Rotar</span>
+      </button>
+
+      <button
+        type="button"
+        disabled={!hasSelectedBone}
+        onClick={() => onSelectTransformGroup('scale')}
+        aria-label="Escalar hueso"
+        aria-pressed={scaleActive}
+        className={`${dockButtonBase} disabled:opacity-35 disabled:cursor-not-allowed ${
+          scaleActive ? 'bg-blue-500/25 text-blue-300' : 'text-white hover:bg-white/8'
+        }`}
+      >
+        <Maximize2 className="w-[20px] h-[20px]" strokeWidth={1.85} aria-hidden="true" />
+        <span className="text-[10px] font-medium leading-tight whitespace-nowrap">Escalar</span>
       </button>
 
       <button

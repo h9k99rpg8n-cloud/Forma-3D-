@@ -169,7 +169,7 @@ export function SettingsScreen({
             <h2 className="font-display text-base font-bold text-[#F3F4F6]">
               Versión y modo sin conexión
             </h2>
-            <p className="text-xs text-[#9CA3AF] mt-0.5">
+            <p className="text-sm text-[#9CA3AF] mt-0.5">
               {import.meta.env.DEV
                 ? 'Caché sin conexión activa en compilación de producción.'
                 : updater.swSupported
@@ -179,7 +179,7 @@ export function SettingsScreen({
                   : 'Service Worker no disponible en este navegador.'}
             </p>
           </div>
-          <span className="font-mono-tabular text-xs text-[#D1D5DB] shrink-0">
+          <span className="font-mono-tabular text-sm text-[#D1D5DB] shrink-0">
             {APP_VERSION}
           </span>
         </div>
@@ -188,23 +188,34 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={() => void updater.checkForUpdates()}
-            className="min-h-[48px] px-4 rounded-xl bg-[#1C2230] border border-white/12 text-sm font-semibold text-[#F3F4F6] flex items-center justify-center gap-2 hover:bg-[#242C3D]"
+            className="min-h-[48px] px-4 rounded-2xl bg-[#1C2230] border border-white/12 text-base font-semibold text-[#F3F4F6] flex items-center justify-center gap-2 hover:bg-[#242C3D] cursor-pointer"
           >
-            <RefreshCw className="w-4 h-4 text-blue-400" aria-hidden="true" />
+            <RefreshCw className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
             <span>Buscar actualización</span>
           </button>
 
           <button
             type="button"
             onClick={updater.simulateNewVersion}
-            className="min-h-[48px] px-4 rounded-xl bg-[#1C2230] border border-white/12 text-sm font-semibold text-[#E5E7EB] hover:bg-[#242C3D]"
+            className="min-h-[48px] px-4 rounded-2xl bg-[#1C2230] border border-white/12 text-base font-semibold text-[#E5E7EB] hover:bg-[#242C3D] cursor-pointer"
           >
             Simular versión nueva
           </button>
         </div>
 
+        {updater.pendingRelease && (
+          <button
+            type="button"
+            onClick={updater.openUpdateModal}
+            className="w-full min-h-[48px] px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Actualizar ahora a v{updater.pendingRelease.version}</span>
+          </button>
+        )}
+
         {updater.lastCheckMessage && (
-          <p className="text-xs text-[#D1D5DB] leading-relaxed">
+          <p className="text-sm text-[#D1D5DB] leading-relaxed">
             {updater.lastCheckMessage}
           </p>
         )}

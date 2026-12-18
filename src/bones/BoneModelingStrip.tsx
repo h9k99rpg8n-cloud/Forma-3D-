@@ -15,7 +15,7 @@ export function BoneModelingStrip({
     <div
       onPointerDown={stopSceneEventBleed}
       onTouchStart={stopSceneEventBleed}
-      className="pointer-events-auto max-w-full rounded-2xl bg-[#141821]/92 border border-white/15 shadow-2xl px-3 py-2 flex flex-col gap-2 text-base"
+      className="pointer-events-auto w-full max-w-md min-w-0 rounded-2xl bg-[#141821]/94 border border-white/15 shadow-2xl px-3 py-2 flex flex-col gap-2 text-base"
     >
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <span className="inline-flex items-center gap-1.5 text-base font-semibold text-amber-300 shrink-0 pr-1">
@@ -35,7 +35,7 @@ export function BoneModelingStrip({
                 key={bone.id}
                 type="button"
                 onClick={() => onSelectBone(bone.id)}
-                className={`px-2.5 py-1 rounded-lg text-base font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer touch-manipulation ${
+                className={`min-h-[40px] px-2.5 py-1 rounded-xl text-base font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer touch-manipulation ${
                   active
                     ? 'bg-amber-500/25 border-amber-400/70 text-amber-200'
                     : 'bg-white/6 border-white/10 text-white/85 hover:bg-white/12'
@@ -51,7 +51,7 @@ export function BoneModelingStrip({
           <button
             type="button"
             onClick={() => onAddBone(selectedBone.id)}
-            className="ml-auto px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/45 text-base font-medium text-sky-200 hover:bg-sky-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+            className="ml-auto min-h-[40px] px-2.5 py-1 rounded-xl bg-sky-500/20 border border-sky-400/45 text-base font-medium text-sky-200 hover:bg-sky-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1 cursor-pointer touch-manipulation"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Hijo</span>

@@ -70,8 +70,8 @@ export function ModalSheet({
   if (!mounted) return null;
 
   const sheetMaxHeight = viewportHeight
-    ? `calc(${Math.round(viewportHeight)}px - max(env(safe-area-inset-top, 0px), 6px) - 0.75rem)`
-    : 'calc(100dvh - max(env(safe-area-inset-top, 0px), 6px) - 0.75rem)';
+    ? `calc(${Math.round(viewportHeight)}px - calc(max(env(safe-area-inset-top, 0px), 12px) + 12px) - 0.75rem)`
+    : 'calc(100dvh - calc(max(env(safe-area-inset-top, 0px), 12px) + 12px) - 0.75rem)';
 
   return (
     <div
@@ -79,7 +79,7 @@ export function ModalSheet({
         closing ? 'pointer-events-none animate-forma-fade-out' : 'animate-forma-fade'
       }`}
       style={{
-        paddingTop: 'max(env(safe-area-inset-top, 0px), 6px)',
+        paddingTop: 'calc(max(env(safe-area-inset-top, 0px), 12px) + 6px)',
         paddingLeft: 'env(safe-area-inset-left, 0px)',
         paddingRight: 'env(safe-area-inset-right, 0px)',
       }}

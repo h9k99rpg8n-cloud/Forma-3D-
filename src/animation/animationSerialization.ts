@@ -1,5 +1,6 @@
 import {makeBoneTrackId, parseBoneTrackId} from '../bones/boneTypes';
 import {AnimationClipRecord, AnimationKeyframe} from '../types/forma';
+import {clampCurveTension, normalizeCurveMode} from './animationCurves';
 import {clampAnimationDuration, sortTrackKeyframes} from './animationEval';
 import {DEFAULT_ANIMATION_DURATION, MAX_ANIMATION_DURATION} from './animationTypes';
 
@@ -66,6 +67,8 @@ export function cloneAnimationClips(
         position: [kf.position[0], kf.position[1], kf.position[2]],
         rotation: [kf.rotation[0], kf.rotation[1], kf.rotation[2]],
         scale: [kf.scale[0], kf.scale[1], kf.scale[2]],
+        ...(kf.curveMode ? {curveMode: normalizeCurveMode(kf.curveMode)} : {}),
+        ...(typeof kf.curveTension === 'number' ? {curveTension: clampCurveTension(kf.curveTension)} : {}),
       }));
     }
     return {
@@ -129,6 +132,8 @@ export function sanitizeAnimationClips(
             position: parseVec3(kf.position, [0, 0, 0]),
             rotation: parseVec3(kf.rotation, [0, 0, 0]),
             scale: parseVec3(kf.scale, [1, 1, 1], 0.01),
+            ...(kf.curveMode ? {curveMode: normalizeCurveMode(kf.curveMode)} : {}),
+            ...(typeof kf.curveTension === 'number' ? {curveTension: clampCurveTension(kf.curveTension)} : {}),
           });
         }
         if (cleanList.length > 0) {
@@ -176,6 +181,8 @@ export function duplicateAnimationClips(
         position: [...kf.position] as [number, number, number],
         rotation: [...kf.rotation] as [number, number, number],
         scale: [...kf.scale] as [number, number, number],
+        ...(kf.curveMode ? {curveMode: normalizeCurveMode(kf.curveMode)} : {}),
+        ...(typeof kf.curveTension === 'number' ? {curveTension: clampCurveTension(kf.curveTension)} : {}),
       }));
     }
     return {

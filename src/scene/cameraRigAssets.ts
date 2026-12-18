@@ -58,9 +58,9 @@ export function paintCameraSelectionRing(ctx: CanvasRenderingContext2D): void {
 }
 
 export function buildCameraFrustumGeometries(three: typeof THREE) {
-  const z = -1.35;
-  const hw = 0.68;
-  const hh = 0.44;
+  const z = -0.92;
+  const hw = 0.48;
+  const hh = 0.3;
   const frustumPos = new Float32Array([
     0, 0, 0, -hw, hh, z,
     0, 0, 0, hw, hh, z,
@@ -74,8 +74,8 @@ export function buildCameraFrustumGeometries(three: typeof THREE) {
   const frustumGeo = new three.BufferGeometry();
   frustumGeo.setAttribute('position', new three.BufferAttribute(frustumPos, 3));
 
-  const finTop = hh + 0.24;
-  const finHalf = 0.24;
+  const finTop = hh + 0.16;
+  const finHalf = 0.16;
   const finPos = new Float32Array([
     -finHalf, hh, z, 0, finTop, z,
     0, finTop, z, finHalf, hh, z,

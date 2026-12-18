@@ -1,8 +1,8 @@
 import {MutableRefObject, useCallback} from 'react';
 import {AnimationClipRecord, SceneObjectRecord} from '../types/forma';
 import {HistoryActionType} from '../scene/historyCommands';
-import {clampAnimationDuration, clampAnimationTime} from './animationEval';
-import {createAnimationClipRecord} from './animationSerialization';
+import {clampAnimationDuration, clampAnimationTime, trimAnimationClipDuration} from './animationEval';
+import {createAnimationClipRecord, formatSecondsShort} from './animationSerialization';
 import {DEFAULT_ANIMATION_DURATION} from './animationTypes';
 
 export interface AnimClipRecordStepFn {
@@ -129,6 +129,34 @@ export function useAnimationClipActions(params: {
     ]
   );
 
+  const trimAnimation = useCallback(
+    (cutTimeSec: number) => {
+      if (isPlayingRef.current) stopPlayback();
+      const target = animationsRef.current.find((c) => c.id === activeAnimIdRef.current);
+      if (!target) return;
+      const trimmed = trimAnimationClipDuration(target, cutTimeSec);
+      const nextAnims = animationsRef.current.map((c) => (c.id === trimmed.id ? trimmed : c));
+      const nextT = clampAnimationTime(currentTimeRef.current, trimmed.duration);
+      setCurrentTime(nextT);
+      persistAnimations(nextAnims, trimmed.id);
+      syncClipToEngine(trimmed, nextT);
+      recordStep({
+        actionType: 'anim_clip',
+        objectName: `Cortar animación ${trimmed.name}`,
+        objects: objectsRef.current,
+        animations: nextAnims,
+        activeAnimationId: trimmed.id,
+        targetId: selectedIdRef.current,
+      });
+      showAnimNotice(`Clip cortado a ${formatSecondsShort(trimmed.duration)}`);
+    },
+    [
+      activeAnimIdRef, animationsRef, currentTimeRef, isPlayingRef, objectsRef,
+      persistAnimations, recordStep, selectedIdRef, setCurrentTime, showAnimNotice,
+      stopPlayback, syncClipToEngine,
+    ]
+  );
+
   const deleteAnimation = useCallback(
     (clipId: string) => {
       if (isPlayingRef.current) stopPlayback();
@@ -151,13 +179,14 @@ export function useAnimationClipActions(params: {
         activeAnimationId: nextActive,
         targetId: selectedIdRef.current,
       });
+      showAnimNotice(`Animación «${target.name}» eliminada`);
     },
     [
       activeAnimIdRef, animationsRef, currentTimeRef, isPlayingRef, objectsRef,
       persistAnimations, recordStep, selectedIdRef, setCurrentTime,
-      setSelectedKeyframeId, stopPlayback, syncClipToEngine,
+      setSelectedKeyframeId, showAnimNotice, stopPlayback, syncClipToEngine,
     ]
   );
 
-  return {createAnimation, selectAnimation, updateAnimationMeta, deleteAnimation};
+  return {createAnimation, selectAnimation, updateAnimationMeta, trimAnimation, deleteAnimation};
 }

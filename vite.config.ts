@@ -8,17 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 const packageJson = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
 ) as {version?: string};
-const APP_VERSION = packageJson.version?.trim() || '0.6.0';
+const APP_VERSION = packageJson.version?.trim() || '0.7.5';
 
 function formaVersionPlugin(version: string): Plugin {
   const versionJsonBody = JSON.stringify(
     {
       version,
-      summary: `Forma-3D ${version} (Beta 2): Importación de modelos con compresión, Mona Suzanne, nuevas herramientas de cara/vértice/arista, espejo y cuchillo.`,
+      summary: `Forma-3D ${version} (Era Customizar): Pantalla completa en iPhone, interfaz inferior reordenada, línea de tiempo móvil y huesos con escala.`,
       highlights: [
-        'Importación de modelos (.glb, .gltf, .obj, .fbx, .stl, .ply) conservando materiales y animaciones, comprimidos para iPhone.',
-        'Nueva figura Mona Suzanne y herramientas avanzadas: Insertar cara, Puente, Rellenar huecos, Conectar/Deslizar vértices y Corte en bucle/Deslizar/Puente/Pliegue de aristas.',
-        'Espejo con recorte y bisección, más Cortar con Cuchillo a mano y Cortar a través.',
+        'Escena separada del botón Gestor, elementos de cubo abajo al alcance del pulgar y menús legibles a 16 px lejos del notch.',
+        'Animación renovada: al tocar un objeto queda solo la línea de tiempo movible con Mover, Rotar y Escalar abajo; sin selección siguen las herramientas normales.',
+        'Simplificación de keyframes con iconos de copiar y tipo de movimiento junto a agregar keyframe, más soporte de Mover, Rotar y Escalar huesos.',
       ],
     },
     null,
@@ -124,7 +124,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/sw-version.js'],
+          globIgnores: ['**/sw-version.js', '**/version.json'],
           importScripts: ['/sw-version.js', '/sw-static-routing.js'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,

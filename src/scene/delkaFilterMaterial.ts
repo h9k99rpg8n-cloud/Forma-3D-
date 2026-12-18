@@ -46,10 +46,20 @@ const DELKA_MAP_FRAGMENT_INJECT = /* glsl */ `
       sampledDiffuseColor = sRGBTransferEOTF(sampledDiffuseColor);
     #endif
   } else if (uFilterMode < 1.5) {
-    sampledDiffuseColor = sampleDelkaTexel(vMapUv);
-    float hazeMix = mix(0.28, 0.62, smoothstep(0.0, 1.0, 1.0 - vMapUv.y * 0.72));
-    vec3 mistTint = vec3(0.58, 0.68, 0.84);
-    sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, mistTint, hazeMix);
+    vec4 centerTap = sampleDelkaTexel(vMapUv);
+    vec2 mistStep = max(uTexelSize * 3.8, vec2(0.0042));
+    vec4 h0 = sampleDelkaTexel(vMapUv + vec2(mistStep.x, mistStep.y * 0.6));
+    vec4 h1 = sampleDelkaTexel(vMapUv - vec2(mistStep.x, mistStep.y * 0.6));
+    vec4 h2 = sampleDelkaTexel(vMapUv + vec2(-mistStep.x * 0.6, mistStep.y));
+    vec4 h3 = sampleDelkaTexel(vMapUv - vec2(-mistStep.x * 0.6, mistStep.y));
+    float aAcc = centerTap.a * 0.44 + (h0.a + h1.a + h2.a + h3.a) * 0.14;
+    vec3 diffusedRgb = (centerTap.rgb * centerTap.a * 0.44
+      + (h0.rgb * h0.a + h1.rgb * h1.a + h2.rgb * h2.a + h3.rgb * h3.a) * 0.14) / max(aAcc, 0.001);
+    float verticalVeil = smoothstep(0.0, 1.0, 1.0 - vMapUv.y * 0.78);
+    float radialVeil = smoothstep(0.18, 0.85, length(vMapUv - vec2(0.5)) * 1.15);
+    float hazeMix = clamp(mix(0.24, 0.56, verticalVeil * 0.75 + radialVeil * 0.25), 0.18, 0.64);
+    vec3 mistTint = mix(vec3(0.68, 0.76, 0.88), vec3(0.84, 0.88, 0.94), verticalVeil);
+    sampledDiffuseColor = vec4(mix(diffusedRgb, mistTint, hazeMix), centerTap.a);
   } else if (uFilterMode < 2.5) {
     vec4 centerTap = sampleDelkaTexel(vMapUv);
     vec2 stepUv = max(uTexelSize * 5.2, vec2(0.0045));
@@ -107,7 +117,7 @@ export function createDelkaPosterMaterial(
     alphaTest: kind === 'delka_2d' ? (filter === 'blur' ? 0.004 : 0.01) : 0,
   });
 
-  material.customProgramCacheKey = () => 'forma-delka-filter-v1';
+  material.customProgramCacheKey = () => 'forma-delka-filter-v2';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uFilterMode = uniforms.uFilterMode;
     shader.uniforms.uTexelSize = uniforms.uTexelSize;

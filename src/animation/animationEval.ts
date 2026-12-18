@@ -1,4 +1,5 @@
-import {AnimationClipRecord, AnimationKeyframe} from '../types/forma';
+import {AnimationClipRecord, AnimationCurveMode, AnimationKeyframe} from '../types/forma';
+import {applyCurveAlpha, clampCurveTension, normalizeCurveMode} from './animationCurves';
 import {
   DEFAULT_ANIMATION_DURATION,
   KEYFRAME_COLLISION_EPS,
@@ -84,6 +85,25 @@ export function upsertTrackKeyframe(
   };
 }
 
+export function findNearestFreeKeyframeTime(
+  track: AnimationKeyframe[],
+  excludeId: string,
+  desiredTime: number,
+  duration: number
+): number {
+  const snapped = snapAnimationTime(desiredTime, duration);
+  const occupied = (t: number) =>
+    track.some((kf) => kf.id !== excludeId && Math.abs(kf.time - t) <= KEYFRAME_COLLISION_EPS * 0.5);
+  if (!occupied(snapped)) return snapped;
+  for (let step = 1; step <= 20; step += 1) {
+    const plus = snapAnimationTime(snapped + step * KEYFRAME_SNAP_SEC, duration);
+    if (!occupied(plus)) return plus;
+    const minus = snapAnimationTime(snapped - step * KEYFRAME_SNAP_SEC, duration);
+    if (!occupied(minus)) return minus;
+  }
+  return snapped;
+}
+
 export function moveTrackKeyframe(
   clip: AnimationClipRecord,
   objectId: string,
@@ -94,13 +114,70 @@ export function moveTrackKeyframe(
   const target = track.find((kf) => kf.id === keyframeId);
   if (!target) return track;
 
-  const snapped = snapAnimationTime(nextTimeSec, clip.duration);
-  const filtered = track.filter(
-    (kf) => kf.id === keyframeId || Math.abs(kf.time - snapped) > KEYFRAME_COLLISION_EPS * 0.5
-  );
+  const safeTime = findNearestFreeKeyframeTime(track, keyframeId, nextTimeSec, clip.duration);
   return sortTrackKeyframes(
-    filtered.map((kf) => (kf.id === keyframeId ? {...kf, time: snapped} : kf))
+    track.map((kf) => (kf.id === keyframeId ? {...kf, time: safeTime} : kf))
   );
+}
+
+export function updateTrackKeyframeCurve(
+  clip: AnimationClipRecord,
+  objectId: string,
+  keyframeId: string,
+  curveMode: AnimationCurveMode,
+  curveTension?: number
+): Record<string, AnimationKeyframe[]> {
+  const track = clip.tracks[objectId] ?? [];
+  const nextTrack = track.map((kf) =>
+    kf.id === keyframeId
+      ? {
+          ...kf,
+          curveMode: normalizeCurveMode(curveMode),
+          ...(curveTension !== undefined ? {curveTension: clampCurveTension(curveTension)} : {}),
+        }
+      : kf
+  );
+  return {...clip.tracks, [objectId]: nextTrack};
+}
+
+export function duplicateTrackKeyframe(
+  clip: AnimationClipRecord,
+  objectId: string,
+  sourceKf: AnimationKeyframe
+): {tracks: Record<string, AnimationKeyframe[]>; createdId: string; createdTime: number} {
+  const track = clip.tracks[objectId] ?? [];
+  const preferred = Math.min(clip.duration, sourceKf.time + 0.25);
+  const targetTime = findNearestFreeKeyframeTime(track, '__new__', preferred, clip.duration);
+  const createdId = generateKfId();
+  const nextKf: AnimationKeyframe = {
+    id: createdId,
+    time: targetTime,
+    position: [...sourceKf.position],
+    rotation: [...sourceKf.rotation],
+    scale: [...sourceKf.scale],
+    curveMode: normalizeCurveMode(sourceKf.curveMode),
+    ...(sourceKf.curveTension !== undefined ? {curveTension: sourceKf.curveTension} : {}),
+  };
+  return {
+    tracks: {...clip.tracks, [objectId]: sortTrackKeyframes([...track, nextKf])},
+    createdId,
+    createdTime: targetTime,
+  };
+}
+
+export function trimAnimationClipDuration(
+  clip: AnimationClipRecord,
+  cutTimeSec: number
+): AnimationClipRecord {
+  const nextDuration = clampAnimationDuration(cutTimeSec);
+  const nextTracks: Record<string, AnimationKeyframe[]> = {};
+  for (const [objId, list] of Object.entries(clip.tracks)) {
+    const kept = list
+      .filter((kf) => kf.time <= nextDuration + 0.005)
+      .map((kf) => ({...kf, time: Math.min(nextDuration, kf.time)}));
+    if (kept.length > 0) nextTracks[objId] = sortTrackKeyframes(kept);
+  }
+  return {...clip, duration: nextDuration, tracks: nextTracks};
 }
 
 export function deleteTrackKeyframe(
@@ -250,7 +327,8 @@ export function evaluateTrackAtTime(
           scale: [...k1.scale],
         };
       }
-      const alpha = (timeSec - k0.time) / span;
+      const rawAlpha = (timeSec - k0.time) / span;
+      const alpha = applyCurveAlpha(rawAlpha, k0.curveMode, k0.curveTension);
       const q0 = eulerXyzToQuat(k0.rotation[0], k0.rotation[1], k0.rotation[2]);
       const q1 = eulerXyzToQuat(k1.rotation[0], k1.rotation[1], k1.rotation[2]);
       return {

@@ -59,13 +59,13 @@ export function SegmentsStripControl({
       aria-label={`${label} de ${selectedObject.name}`}
       onPointerDown={stopSceneEventBleed}
       onTouchStart={stopSceneEventBleed}
-      className="pointer-events-auto max-w-full rounded-2xl bg-[#141821]/94 border border-white/15 shadow-2xl px-3 py-2 backdrop-blur-md animate-forma-fade"
+      className="pointer-events-auto max-w-[calc(100vw-24px)] rounded-2xl bg-[#141821]/94 border border-white/15 shadow-2xl px-2.5 py-2 backdrop-blur-md animate-forma-fade"
     >
       <div className="flex items-center gap-2 flex-wrap justify-center">
         <span className="inline-flex items-center gap-1.5 text-base font-semibold text-teal-300">
           <CircleDashed className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{label}</span>
-          <span className="hidden sm:inline text-xs font-normal text-[#9CA3AF]">
+          <span className="hidden sm:inline text-base font-normal text-[#9CA3AF]">
             ({bounds.min}–{bounds.max})
           </span>
         </span>
@@ -76,7 +76,7 @@ export function SegmentsStripControl({
             disabled={currentSegments <= bounds.min}
             onClick={() => applySteppedValue(currentSegments - 1)}
             aria-label={`Disminuir ${lowerLabel}`}
-            className="w-9 h-9 rounded-lg hover:bg-white/10 disabled:opacity-35 text-[#E5E7EB] flex items-center justify-center cursor-pointer touch-manipulation"
+            className="min-w-[44px] min-h-[44px] rounded-lg hover:bg-white/10 disabled:opacity-35 text-[#E5E7EB] flex items-center justify-center cursor-pointer touch-manipulation"
           >
             <Minus className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -116,7 +116,7 @@ export function SegmentsStripControl({
                 e.currentTarget.blur();
               }
             }}
-            className="w-12 h-9 bg-transparent text-center text-base font-mono-tabular font-semibold text-[#F3F4F6] focus:outline-none"
+            className="w-12 h-11 bg-transparent text-center text-base font-mono-tabular font-semibold text-[#F3F4F6] focus:outline-none"
           />
 
           <button
@@ -124,7 +124,7 @@ export function SegmentsStripControl({
             disabled={currentSegments >= bounds.max}
             onClick={() => applySteppedValue(currentSegments + 1)}
             aria-label={`Aumentar ${lowerLabel}`}
-            className="w-9 h-9 rounded-lg hover:bg-white/10 disabled:opacity-35 text-[#E5E7EB] flex items-center justify-center cursor-pointer touch-manipulation"
+            className="min-w-[44px] min-h-[44px] rounded-lg hover:bg-white/10 disabled:opacity-35 text-[#E5E7EB] flex items-center justify-center cursor-pointer touch-manipulation"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -136,7 +136,7 @@ export function SegmentsStripControl({
             onClick={() => applySteppedValue(bounds.defaultValue)}
             aria-label={`Restablecer ${lowerLabel} a ${bounds.defaultValue}`}
             title={`Restablecer a ${bounds.defaultValue}`}
-            className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/12 text-[#D1D5DB] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-white/5 hover:bg-white/12 text-[#D1D5DB] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -146,7 +146,7 @@ export function SegmentsStripControl({
           type="button"
           onClick={onClose}
           aria-label={`Cerrar ${lowerLabel}`}
-          className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/12 text-[#D1D5DB] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
+          className="min-w-[44px] min-h-[44px] rounded-xl bg-white/5 hover:bg-white/12 text-[#D1D5DB] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>

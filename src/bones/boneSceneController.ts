@@ -144,6 +144,7 @@ export function createBoneSceneController(params: {
           ...b,
           position: [...b.position] as [number, number, number],
           rotation: [...b.rotation] as [number, number, number],
+          scale: b.scale ? ([...b.scale] as [number, number, number]) : undefined,
         }));
         const validBoneIds = new Set(entry.bones.map((b) => b.id));
         for (const key of Array.from(entry.animPoses.keys())) {
@@ -237,6 +238,7 @@ export function createBoneSceneController(params: {
         if (bone) {
           bone.position = [...payload.position];
           bone.rotation = [...payload.rotation];
+          bone.scale = [...payload.scale];
           refreshEntry(entry);
         }
         onBoneRestLive?.(payload);
@@ -291,7 +293,11 @@ export function createBoneSceneController(params: {
       }
       const bone = entry.bones.find((b) => b.id === boneId);
       return bone
-        ? {position: [...bone.position], rotation: [...bone.rotation], scale: [1, 1, 1]}
+        ? {
+            position: [...bone.position],
+            rotation: [...bone.rotation],
+            scale: bone.scale ? [...bone.scale] : [1, 1, 1],
+          }
         : null;
     },
 
@@ -312,7 +318,9 @@ export function createBoneSceneController(params: {
             });
           } else {
             entry.animPoses.set(bone.id, {
-              position: [...bone.position], rotation: [...bone.rotation], scale: [1, 1, 1],
+              position: [...bone.position],
+              rotation: [...bone.rotation],
+              scale: bone.scale ? [...bone.scale] : [1, 1, 1],
             });
           }
         }

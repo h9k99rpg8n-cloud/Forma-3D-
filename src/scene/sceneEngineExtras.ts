@@ -13,6 +13,7 @@ export interface SceneExtraControllers {
   isAnyExtraBusy: () => boolean;
   setEnabled: (enabled: boolean) => void;
   setBevelDragActive: (active: boolean) => void;
+  resetInteractionState: () => void;
   dispose: () => void;
 }
 
@@ -97,6 +98,10 @@ export function createSceneExtraControllers(params: {
     isAnyExtraBusy: () => sunAngleController.isDragging() || edgeBevelController.isDragging(),
     setEnabled: (enabled: boolean) => sunAngleController.setEnabled(enabled),
     setBevelDragActive: (active: boolean) => edgeBevelController.setActive(active),
+    resetInteractionState: () => {
+      sunAngleController.resetDrag();
+      edgeBevelController.resetDrag();
+    },
     dispose: () => {
       sunAngleController.dispose();
       edgeBevelController.dispose();

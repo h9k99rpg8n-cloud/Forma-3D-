@@ -1,5 +1,5 @@
 import {Sun, Sunrise, X} from 'lucide-react';
-import {useEffect} from 'react';
+import {CSSProperties, useEffect} from 'react';
 import {useAnimatedPresence} from '../components/useAnimatedPresence';
 import {LightKind, SceneObjectRecord} from '../types/forma';
 import {getDefaultLightFields, getLightDefinition, isLightKind} from './lightCatalog';
@@ -101,11 +101,17 @@ export function LightPropsPopover({
         onPointerDown={stopSceneEventBleed}
         onTouchStart={stopSceneEventBleed}
         onClick={(e) => e.stopPropagation()}
+        style={
+          {
+            '--popover-max': '460px',
+            '--popover-max-landscape': '580px',
+          } as CSSProperties
+        }
         className={`fixed left-1/2 -translate-x-1/2 z-40 forma-popover-box ${
           closing ? 'pointer-events-none animate-forma-sheet-out' : 'animate-forma-sheet'
         }`}
       >
-        <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3.5 space-y-3 forma-popover-scroll overflow-y-auto overscroll-contain">
+        <div className="rounded-2xl bg-[#141821]/96 border border-white/15 shadow-2xl p-3 landscape:p-2.5 space-y-2.5 landscape:space-y-2 forma-popover-scroll overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               {activeMode === 'light_intensity' ? (
@@ -131,7 +137,7 @@ export function LightPropsPopover({
           </div>
 
           {activeMode === 'light_intensity' ? (
-            <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3 space-y-3">
+            <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3 grid grid-cols-1 landscape:grid-cols-2 gap-3">
               <LightSliderInputRow
                 label="Intensidad"
                 value={intensity}
@@ -206,43 +212,45 @@ export function LightPropsPopover({
               )}
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-base font-semibold text-[#F3F4F6]">Proyectar sombras</p>
-                  <p className="text-base text-[#9CA3AF] leading-snug">
-                    {castShadow ? 'Activa sobre figuras y suelo' : 'Desactivada para ahorrar GPU'}
-                  </p>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-1 landscape:grid-cols-2 gap-2.5">
+                <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-base font-semibold text-[#F3F4F6]">Proyectar sombras</p>
+                    <p className="text-base text-[#9CA3AF] leading-snug">
+                      {castShadow ? 'Activa sobre figuras' : 'Apagada (ahorra GPU)'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onCommitLightProps(id, {castShadow: !castShadow})}
+                    aria-pressed={castShadow}
+                    className={`min-h-[44px] px-3.5 rounded-xl text-base font-bold transition-colors cursor-pointer shrink-0 touch-manipulation ${
+                      castShadow
+                        ? 'bg-amber-400 text-[#0B0D12]'
+                        : 'bg-[#0F131D] border border-white/15 text-[#9CA3AF]'
+                    }`}
+                  >
+                    {castShadow ? 'Activadas' : 'Apagadas'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onCommitLightProps(id, {castShadow: !castShadow})}
-                  aria-pressed={castShadow}
-                  className={`min-h-[44px] px-3.5 rounded-xl text-base font-bold transition-colors cursor-pointer shrink-0 ${
-                    castShadow
-                      ? 'bg-amber-400 text-[#0B0D12]'
-                      : 'bg-[#0F131D] border border-white/15 text-[#9CA3AF]'
-                  }`}
-                >
-                  {castShadow ? 'Activadas' : 'Apagadas'}
-                </button>
-              </div>
 
-              <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3">
-                <LightSliderInputRow
-                  label="Sombra suave (suavizado)"
-                  value={shadowRadius}
-                  min={MIN_SHADOW_RADIUS}
-                  max={MAX_SHADOW_RADIUS}
-                  step={0.5}
-                  decimals={1}
-                  onPreview={(v) => onPreviewLightProps(id, {shadowRadius: v})}
-                  onCommit={(v) => onCommitLightProps(id, {shadowRadius: v})}
-                />
+                <div className="rounded-2xl bg-[#181E2B] border border-white/10 p-3">
+                  <LightSliderInputRow
+                    label="Sombra suave (suavizado)"
+                    value={shadowRadius}
+                    min={MIN_SHADOW_RADIUS}
+                    max={MAX_SHADOW_RADIUS}
+                    step={0.5}
+                    decimals={1}
+                    onPreview={(v) => onPreviewLightProps(id, {shadowRadius: v})}
+                    onCommit={(v) => onCommitLightProps(id, {shadowRadius: v})}
+                  />
+                </div>
               </div>
 
               {kind === 'light_directional' && (
-                <>
+                <div className="grid grid-cols-1 landscape:grid-cols-2 gap-2.5">
                   <SunElevationControl
                     value={sunElevationDeg}
                     onPreview={(v) => onPreviewLightProps(id, {sunElevationDeg: v})}
@@ -253,7 +261,7 @@ export function LightPropsPopover({
                     onPreview={(v) => onPreviewLightProps(id, {sunAngle: v})}
                     onCommit={(v) => onCommitLightProps(id, {sunAngle: v})}
                   />
-                </>
+                </div>
               )}
 
               {kind === 'light_point' && (

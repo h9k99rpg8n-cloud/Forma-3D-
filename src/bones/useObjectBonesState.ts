@@ -1,4 +1,4 @@
-import {MutableRefObject, RefObject, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Dispatch, MutableRefObject, RefObject, SetStateAction, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ObjectTransformTuple} from '../animation/animationTypes';
 import {HistoryActionType} from '../scene/historyCommands';
 import {SceneEngineController} from '../scene/SceneEngine';
@@ -48,7 +48,7 @@ export function useObjectBonesState(params: {
   selectObjectById: (objectId: string | null) => void;
   commitObjects: (nextObjects: SceneObjectRecord[], nextSelectedId: string | null) => void;
   recordStep: RecordBoneStepFn;
-  setActiveTool: (tool: TransformToolMode) => void;
+  setActiveTool: Dispatch<SetStateAction<TransformToolMode>>;
 }) {
   const {
     objects, objectsRef, selectedObject, selectedObjectId, selectedLocked, multiSelectMode,
@@ -136,7 +136,12 @@ export function useObjectBonesState(params: {
     const found = selectedObjectBones.find((b) => b.id === selectedBoneId) ?? null;
     if (!found) return null;
     if (liveBoneRest && liveBoneRest.objectId === selectedObject.id && liveBoneRest.boneId === found.id) {
-      return {...found, position: [...liveBoneRest.position], rotation: [...liveBoneRest.rotation]};
+      return {
+        ...found,
+        position: [...liveBoneRest.position],
+        rotation: [...liveBoneRest.rotation],
+        scale: [...liveBoneRest.scale],
+      };
     }
     return found;
   }, [liveBoneRest, selectedBoneId, selectedObject, selectedObjectBones]);
@@ -152,10 +157,11 @@ export function useObjectBonesState(params: {
       } else {
         setSelectedBoneId(boneId);
       }
+      setActiveTool((prev) => (prev === 'select' ? 'move' : prev));
       setLiveBoneRest(null);
       setLiveBoneAnimPose(null);
     },
-    [multiSelectMode, objectsRef, selectObjectById, selectedObjectId]
+    [multiSelectMode, objectsRef, selectObjectById, selectedObjectId, setActiveTool]
   );
 
   const addBoneToObject = useCallback(
@@ -177,7 +183,14 @@ export function useObjectBonesState(params: {
   const handleBoneRestCommit = useCallback(
     (payload: BoneControllerPayload) => {
       setLiveBoneRest(null);
-      const res = updateBoneRestInObjectsList(objectsRef.current, payload.objectId, payload.boneId, payload.position, payload.rotation);
+      const res = updateBoneRestInObjectsList(
+        objectsRef.current,
+        payload.objectId,
+        payload.boneId,
+        payload.position,
+        payload.rotation,
+        payload.scale
+      );
       if (!res) return;
       commitObjects(res.objects, payload.objectId);
       controllerRef.current?.syncObjectBones(res.objects);
@@ -257,9 +270,15 @@ export function useObjectBonesState(params: {
       const curr: ObjectTransformTuple = controllerRef.current?.getNodeTransform(makeBoneTrackId(objectId, boneId)) ?? {
         position: bone ? [...bone.position] : [0, 0, 0],
         rotation: bone ? [...bone.rotation] : [0, 0, 0],
-        scale: [1, 1, 1],
+        scale: bone?.scale ? [...bone.scale] : [1, 1, 1],
       };
-      previewBoneAnimNumeric(objectId, boneId, mode === 'move' ? [...nextValues] : curr.position, mode === 'rotate' ? [...nextValues] : curr.rotation, curr.scale);
+      previewBoneAnimNumeric(
+        objectId,
+        boneId,
+        mode === 'move' ? [...nextValues] : curr.position,
+        mode === 'rotate' ? [...nextValues] : curr.rotation,
+        mode === 'scale' ? [...nextValues] : curr.scale
+      );
     },
     [controllerRef, objectsRef, previewBoneAnimNumeric]
   );
@@ -268,8 +287,9 @@ export function useObjectBonesState(params: {
     (objectId: string, boneId: string, mode?: 'move' | 'rotate' | 'scale') => {
       const bone = objectsRef.current.find((o) => o.id === objectId)?.bones?.find((b) => b.id === boneId);
       if (!bone) return;
-      if (!mode) previewBoneAnimNumeric(objectId, boneId, [...bone.position], [...bone.rotation], [1, 1, 1]);
-      else commitBoneAnimNumeric(objectId, boneId, mode, mode === 'move' ? [...bone.position] : [...bone.rotation]);
+      const restScale: [number, number, number] = bone.scale ? [...bone.scale] : [1, 1, 1];
+      if (!mode) previewBoneAnimNumeric(objectId, boneId, [...bone.position], [...bone.rotation], restScale);
+      else commitBoneAnimNumeric(objectId, boneId, mode, mode === 'move' ? [...bone.position] : mode === 'rotate' ? [...bone.rotation] : restScale);
     },
     [commitBoneAnimNumeric, objectsRef, previewBoneAnimNumeric]
   );
@@ -279,7 +299,8 @@ export function useObjectBonesState(params: {
       const obj = objectsRef.current.find((o) => o.id === objectId);
       if (!obj?.bones?.length) return;
       for (const bone of obj.bones) {
-        controllerRef.current?.previewBoneAnimTransform(objectId, bone.id, [...bone.position], [...bone.rotation], [1, 1, 1]);
+        const restScale: [number, number, number] = bone.scale ? [...bone.scale] : [1, 1, 1];
+        controllerRef.current?.previewBoneAnimTransform(objectId, bone.id, [...bone.position], [...bone.rotation], restScale);
       }
       setLiveBoneAnimPose(null);
     },

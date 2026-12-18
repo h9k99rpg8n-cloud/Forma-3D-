@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {AnimationBoneEditorPanel} from '../bones/AnimationBoneEditorPanel';
 import {makeBoneTrackId} from '../bones/boneTypes';
 import {useObjectBonesState} from '../bones/useObjectBonesState';
@@ -11,6 +11,7 @@ import {AnimationCreateModal} from './AnimationCreateModal';
 import {AnimationTimelinePanel} from './AnimationTimelinePanel';
 import {evaluateTrackAtTime} from './animationEval';
 import {ObjectTransformTuple} from './animationTypes';
+import {KeyframeActionStrip} from './KeyframeActionStrip';
 import {useSceneAnimationState} from './useSceneAnimationState';
 
 interface AnimationWorkspaceHudProps {
@@ -27,6 +28,7 @@ interface AnimationWorkspaceHudProps {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onDeselect: () => void;
   onSelectTransformGroup: (mode: Exclude<TransformToolMode, 'select'>) => void;
   onOpenSceneList: () => void;
   onPreviewAnimTransform: (
@@ -57,6 +59,7 @@ export function AnimationWorkspaceHud({
   canRedo,
   onUndo,
   onRedo,
+  onDeselect,
   onSelectTransformGroup,
   onOpenSceneList,
   onPreviewAnimTransform,
@@ -66,8 +69,16 @@ export function AnimationWorkspaceHud({
   const [createOpen, setCreateOpen] = useState(false);
   const [editingClip, setEditingClip] = useState<AnimationClipRecord | null>(null);
   const [clipsOpen, setClipsOpen] = useState(false);
+  const [timelineMinimized, setTimelineMinimized] = useState(false);
+  const [curveMenuOpen, setCurveMenuOpen] = useState(false);
 
   const selectedTarget = selectedGroup ?? selectedObject;
+  const selectedTargetId = selectedTarget?.id ?? null;
+
+  useEffect(() => {
+    setCurveMenuOpen(false);
+  }, [selectedTargetId]);
+
   const targetVisible = selectedObject
     ? selectedObject.visible !== false
     : selectedGroup
@@ -86,7 +97,7 @@ export function AnimationWorkspaceHud({
       ? {
           position: [...activeBone.position],
           rotation: [...activeBone.rotation],
-          scale: [1, 1, 1],
+          scale: activeBone.scale ? [...activeBone.scale] : [1, 1, 1],
         }
       : selectedTarget
         ? {
@@ -134,18 +145,18 @@ export function AnimationWorkspaceHud({
     Boolean(activeStripTarget && targetVisible) &&
     !selectedLocked &&
     stripMode !== null &&
-    !(activeBone && stripMode === 'scale') &&
     numericStripOpen &&
     activePanel === null;
 
   const handleAddKeyframe = () => {
     if (!selectedTarget || !targetVisible || selectedLocked) return;
     if (selectedObject && activeBone && boneTrackId && boneTrackLabel) {
-      anim.addKeyframeAtCurrentTime(boneTrackId, boneTrackLabel, {
+      const boneFallback: ObjectTransformTuple = currentEvaluatedPose ?? {
         position: [...activeBone.position],
         rotation: [...activeBone.rotation],
-        scale: [1, 1, 1],
-      });
+        scale: activeBone.scale ? [...activeBone.scale] : [1, 1, 1],
+      };
+      anim.addKeyframeAtCurrentTime(boneTrackId, boneTrackLabel, boneFallback);
       return;
     }
     anim.addKeyframeAtCurrentTime(selectedTarget.id, selectedTarget.name, {
@@ -159,11 +170,23 @@ export function AnimationWorkspaceHud({
   const showBoneEditor = Boolean(
     bones.boneEditorOpen && bones.canEditSelectedBones && selectedObject && activePanel === null
   );
+  const activeTrackNodeId = boneTrackId ?? selectedTarget?.id ?? null;
+  const activeTrackNodeName = boneTrackLabel ?? selectedTarget?.name ?? 'Objeto';
+  const activeTrackKeyframes =
+    activeTrackNodeId && anim.activeAnimation
+      ? (anim.activeAnimation.tracks[activeTrackNodeId] ?? [])
+      : [];
+  const activeSelectedKeyframe =
+    (anim.selectedKeyframeId
+      ? activeTrackKeyframes.find((k) => k.id === anim.selectedKeyframeId)
+      : undefined) ??
+    activeTrackKeyframes.find((k) => Math.abs(k.time - anim.currentTime) <= 0.03) ??
+    null;
 
   return (
     <>
       <div
-        className="absolute bottom-0 left-0 right-0 z-30 pointer-events-none flex flex-col gap-1.5"
+        className="absolute bottom-0 left-0 right-0 z-30 pointer-events-none flex flex-col gap-1.5 w-full max-w-full min-w-0"
         style={{
           paddingBottom: 'calc(max(env(safe-area-inset-bottom, 0px), 6px) + 0.65rem)',
           paddingLeft: 'calc(max(env(safe-area-inset-left, 0px), 6px) + 0.65rem)',
@@ -235,6 +258,32 @@ export function AnimationWorkspaceHud({
           </div>
         )}
 
+        {curveMenuOpen && !timelineMinimized && activePanel === null && (
+          <KeyframeActionStrip
+            selectedKeyframe={activeSelectedKeyframe}
+            hasCopiedPose={Boolean(anim.copiedKeyframe)}
+            canEditTrack={Boolean(activeTrackNodeId && targetVisible && !selectedLocked)}
+            activeClip={anim.activeAnimation}
+            currentTime={anim.currentTime}
+            onCopy={anim.copyKeyframe}
+            onPaste={() => {
+              if (activeTrackNodeId) anim.pasteKeyframeAtCurrentTime(activeTrackNodeId, activeTrackNodeName);
+            }}
+            onDuplicate={(kf) => {
+              if (activeTrackNodeId) anim.duplicateKeyframeById(activeTrackNodeId, activeTrackNodeName, kf.id);
+            }}
+            onDeleteKeyframe={(kf) => {
+              if (activeTrackNodeId) anim.deleteKeyframeById(activeTrackNodeId, activeTrackNodeName, kf.id);
+            }}
+            onSetCurve={(kf, mode, tension) => {
+              if (activeTrackNodeId) anim.setKeyframeCurve(activeTrackNodeId, activeTrackNodeName, kf.id, mode, tension);
+            }}
+            onTrimClip={anim.trimAnimation}
+            onDeleteClip={anim.deleteAnimation}
+            onDismissSelection={() => setCurveMenuOpen(false)}
+          />
+        )}
+
         <AnimationTimelinePanel
           activeAnimation={anim.activeAnimation}
           currentTime={anim.currentTime}
@@ -245,6 +294,9 @@ export function AnimationWorkspaceHud({
           boneTrackId={boneTrackId}
           boneTrackLabel={boneTrackLabel}
           selectedKeyframeId={anim.selectedKeyframeId}
+          hasCopiedPose={Boolean(anim.copiedKeyframe)}
+          curveMenuOpen={curveMenuOpen}
+          minimized={timelineMinimized}
           canUndo={canUndo}
           canRedo={canRedo}
           playheadElRef={anim.playheadElRef}
@@ -252,12 +304,21 @@ export function AnimationWorkspaceHud({
           onUndo={onUndo}
           onRedo={onRedo}
           onTogglePlayback={anim.togglePlayback}
-          onSeekTime={anim.seekTime}
+          onCopySelected={() => {
+            if (activeSelectedKeyframe) anim.copyKeyframe(activeSelectedKeyframe);
+          }}
+          onPasteAtCurrent={() => {
+            if (activeTrackNodeId) anim.pasteKeyframeAtCurrentTime(activeTrackNodeId, activeTrackNodeName);
+          }}
+          onToggleCurveMenu={() => setCurveMenuOpen((v) => !v)}
           onAddKeyframe={handleAddKeyframe}
-          onSelectKeyframe={anim.selectKeyframe}
+          onToggleMinimized={() => setTimelineMinimized((v) => !v)}
+          onSeekTime={anim.seekTime}
+          onSelectKeyframe={(kf) => {
+            if (kf) anim.selectKeyframe(kf);
+          }}
           onPreviewMoveKeyframe={anim.previewMoveKeyframe}
           onCommitMoveKeyframe={anim.commitMoveKeyframe}
-          onDeleteKeyframe={anim.deleteKeyframeById}
           onOpenCreateAnimation={() => {
             setEditingClip(null);
             setCreateOpen(true);
@@ -270,15 +331,10 @@ export function AnimationWorkspaceHud({
           selectedGroup={selectedGroup}
           selectedLocked={selectedLocked}
           activeTool={activeTool}
-          animationsCount={anim.animations.length}
-          clipsModalOpen={clipsOpen}
           bonesEditorOpen={showBoneEditor}
-          boneSelected={Boolean(activeBone)}
-          sceneListOpen={activePanel === 'scene'}
+          onDeselect={onDeselect}
           onSelectTransformGroup={onSelectTransformGroup}
           onToggleBonesEditor={() => bones.setBoneEditorOpen(!bones.boneEditorOpen)}
-          onOpenClipsModal={() => setClipsOpen(true)}
-          onOpenSceneList={onOpenSceneList}
         />
       </div>
 

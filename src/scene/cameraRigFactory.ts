@@ -118,6 +118,7 @@ export function createCameraRigPool(
   const createRig = (record: SceneObjectRecord): THREE.Mesh => {
     const r = resolveCameraRadius(record);
     const rootMesh = new three.Mesh(sharedHitGeo, sharedHitMat);
+    rootMesh.rotation.order = 'YXZ';
     rootMesh.name = record.name;
     rootMesh.userData.objectId = record.id;
     rootMesh.userData.kind = record.kind;

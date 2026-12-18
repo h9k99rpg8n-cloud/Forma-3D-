@@ -8,7 +8,7 @@ import {isTextKind} from './textCatalog';
 import {clampNumber, MAX_LIGHT_RADIUS, MIN_LIGHT_RADIUS} from './transformMath';
 
 export const CAMERA_KIND: CameraKind = 'camera_scene';
-export const DEFAULT_CAMERA_RADIUS = 0.5;
+export const DEFAULT_CAMERA_RADIUS = 1;
 export const DEFAULT_CAMERA_FOV = 50;
 
 export function isCameraKind(kind: SceneObjectKind | undefined | null): kind is CameraKind {
@@ -38,14 +38,19 @@ export function resolveCameraRadius(record: Pick<SceneObjectRecord, 'cameraRadiu
 
 export function buildNewCameraRecord(existingObjects: SceneObjectRecord[]): SceneObjectRecord {
   const index = existingObjects.filter((o) => isCameraKind(o.kind)).length;
-  const spreadX = (index % 4) * 0.65;
+  const spreadX = (index % 4) * 0.7;
+  const posX = Number((2.2 + spreadX).toFixed(2));
+  const posY = 1.6;
+  const posZ = 3.5;
+  const yaw = Number(Math.atan2(posX, posZ).toFixed(3));
+  const pitch = Number((-Math.atan2(posY, Math.hypot(posX, posZ))).toFixed(3));
   const r = DEFAULT_CAMERA_RADIUS;
   return {
     id: generateProjectId(),
     name: generateUniqueBlenderName('Cámara', existingObjects.map((o) => o.name)),
     kind: CAMERA_KIND,
-    position: [Number((2.4 + spreadX).toFixed(2)), 1.65, 3.6],
-    rotation: [-0.28, 0.52, 0],
+    position: [posX, posY, posZ],
+    rotation: [pitch, yaw, 0],
     scale: [r, r, r],
     cameraRadius: r,
     cameraFilter: 'none',

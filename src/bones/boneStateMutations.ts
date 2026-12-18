@@ -40,7 +40,8 @@ export function updateBoneRestInObjectsList(
   objectId: string,
   boneId: string,
   position: [number, number, number],
-  rotation: [number, number, number]
+  rotation: [number, number, number],
+  scale?: [number, number, number]
 ): {objects: SceneObjectRecord[]; label: string} | null {
   const target = objects.find((o) => o.id === objectId);
   const bone = target?.bones?.find((b) => b.id === boneId);
@@ -51,7 +52,12 @@ export function updateBoneRestInObjectsList(
           ...o,
           bones: (o.bones ?? []).map((b) =>
             b.id === boneId
-              ? {...b, position: [...position] as [number, number, number], rotation: [...rotation] as [number, number, number]}
+              ? {
+                  ...b,
+                  position: [...position] as [number, number, number],
+                  rotation: [...rotation] as [number, number, number],
+                  scale: scale ? ([...scale] as [number, number, number]) : b.scale,
+                }
               : b
           ),
         }

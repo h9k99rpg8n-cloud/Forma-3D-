@@ -47,51 +47,48 @@ export function SelectionModeRail({
   if (!mounted) return null;
 
   return (
-    <aside
-      aria-label="Modo de selección"
-      onPointerDown={stopSceneEventBleed}
-      onTouchStart={stopSceneEventBleed}
-      style={{
-        left: 'calc(max(env(safe-area-inset-left, 0px), 4px) + 0.55rem)',
-        maxHeight:
-          'calc(100dvh - 9rem - max(env(safe-area-inset-top, 0px), 8px) - max(env(safe-area-inset-bottom, 0px), 8px))',
-      }}
-      className={`fixed top-1/2 -translate-y-1/2 z-20 rounded-2xl bg-[#141821]/90 border border-white/15 shadow-xl p-1 flex flex-col gap-0.5 w-[60px] overflow-y-auto no-scrollbar select-none ${
-        closing ? 'pointer-events-none animate-forma-fade-out' : 'pointer-events-auto animate-forma-fade'
-      }`}
-    >
-      {MODES.map(({id, label, iconSrc}) => {
-        const active = subMode === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onSelectSubMode(id)}
-            aria-pressed={active}
-            aria-label={`Modo ${label}`}
-            title={label}
-            className={`w-full min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation ${
-              active
-                ? 'bg-amber-500/18 border border-amber-400/60 text-[#F3F4F6]'
-                : 'bg-transparent border border-transparent text-white/75 hover:bg-white/8 hover:text-white active:scale-[0.95]'
-            }`}
-          >
-            {iconSrc ? (
-              <img
-                src={iconSrc}
-                alt=""
-                draggable={false}
-                className={`w-5 h-5 object-contain bg-transparent pointer-events-none select-none transition-opacity ${
-                  active ? 'opacity-100' : 'opacity-80'
-                }`}
-              />
-            ) : (
-              <ObjectCubeIcon active={active} />
-            )}
-            <span className="text-[9.5px] font-semibold leading-none">{label}</span>
-          </button>
-        );
-      })}
-    </aside>
+    <div className="w-full flex justify-center">
+      <aside
+        aria-label="Modo de selección"
+        onPointerDown={stopSceneEventBleed}
+        onTouchStart={stopSceneEventBleed}
+        className={`rounded-2xl bg-[#141821]/92 border border-white/15 shadow-xl p-1 inline-flex items-center gap-1 max-w-full overflow-x-auto no-scrollbar select-none ${
+          closing ? 'pointer-events-none animate-forma-fade-out' : 'pointer-events-auto animate-forma-fade'
+        }`}
+      >
+        {MODES.map(({id, label, iconSrc}) => {
+          const active = subMode === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelectSubMode(id)}
+              aria-pressed={active}
+              aria-label={`Modo ${label}`}
+              title={label}
+              className={`min-h-[44px] px-2 sm:px-3 py-1.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer touch-manipulation ${
+                active
+                  ? 'bg-amber-500/20 border border-amber-400/65 text-[#F3F4F6]'
+                  : 'bg-transparent border border-transparent text-white/80 hover:bg-white/8 hover:text-white active:scale-[0.95]'
+              }`}
+            >
+              {iconSrc ? (
+                <img
+                  src={iconSrc}
+                  alt=""
+                  draggable={false}
+                  className={`w-4 h-4 object-contain bg-transparent pointer-events-none select-none transition-opacity shrink-0 ${
+                    active ? 'opacity-100' : 'opacity-80'
+                  }`}
+                />
+              ) : (
+                <ObjectCubeIcon active={active} />
+              )}
+              <span className="text-base font-medium leading-none">{label}</span>
+            </button>
+          );
+        })}
+      </aside>
+    </div>
   );
 }

@@ -14,7 +14,7 @@ import {createPrimitiveMeshPool} from './primitivesFactory';
 import {createSceneCameraPreviewPipeline} from './sceneCameraPreviewPipeline';
 import {createSceneControllerActions} from './sceneControllerActions';
 import {createSceneExtraControllers} from './sceneEngineExtras';
-import {applySceneInteractionGates, createCameraQuatEmitter, disposeMountedSceneEngine, resolveSceneTransformTarget} from './sceneEngineLifecycle';
+import {applySceneInteractionGates, createCameraQuatEmitter, disposeMountedSceneEngine, resetSceneInteractions, resolveSceneTransformTarget} from './sceneEngineLifecycle';
 import type {MountSceneEngineParams, SceneEngineController, SceneProgressUpdate} from './sceneEngineTypes';
 import {createNoopSceneController, disposeCancelledSceneSetup, getEditableSubMesh, populateInitialMeshes} from './sceneMeshSync';
 import {bindSceneViewportEvents, createSceneRenderer, getSafeScenePixelRatio} from './sceneViewportSetup';
@@ -238,12 +238,11 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
       requestRender();
     },
     onVisibilityChange: (hidden) => {
-      pageHidden = hidden;
-      animDriver.setVisibilityHidden(hidden);
-      if (hidden && rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
-      else if (!hidden) requestRender();
+      pageHidden = hidden; animDriver.setVisibilityHidden(hidden);
+      if (hidden) { gizmoDragging = false; extraDragging = false; resetSceneInteractions({cameraRig, transform: transformController, selection: selectionController, extras: extraControllers}); syncOrbitInteraction(); if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; } }
+      else requestRender();
     },
-    onContextLost, onRequestRender: requestRender,
+    onContextLost: (lost) => { if (!lost) { gizmoDragging = false; extraDragging = false; resetSceneInteractions({cameraRig, transform: transformController, selection: selectionController, extras: extraControllers}); syncOrbitInteraction(); } onContextLost(lost); }, onRequestRender: requestRender,
   });
 
   const syncInteractionGates = () => {
@@ -293,6 +292,7 @@ export async function mountSceneEngine(params: MountSceneEngineParams): Promise<
     commitSubTransform: subElementController.commitNumericSubTransform, setSky: skyController.applySky,
     setCameraPreview: (a, id) => !disposed && (cameraPipeline.setPreview(a, id), syncInteractionGates(), requestRender()),
     setCameraPip: (e, r, id) => !disposed && (cameraPipeline.setPip(e, r, id), requestRender()),
+    setMirrorPip: (e, r, id) => !disposed && (cameraPipeline.setMirrorPip(e, r, id), requestRender()),
     ...actions, ...animDriver.controllerApi, dispose,
   };
 }

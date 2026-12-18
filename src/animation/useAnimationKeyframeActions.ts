@@ -1,10 +1,18 @@
-import {MutableRefObject, RefObject, useCallback} from 'react';
-import {AnimationClipRecord, AnimationKeyframe, SceneGroupRecord, SceneObjectRecord} from '../types/forma';
+import {MutableRefObject, RefObject, useCallback, useState} from 'react';
+import {
+  AnimationClipRecord,
+  AnimationCurveMode,
+  AnimationKeyframe,
+  SceneGroupRecord,
+  SceneObjectRecord,
+} from '../types/forma';
 import {SceneEngineController} from '../scene/SceneEngine';
 import {
   clampAnimationTime,
   deleteTrackKeyframe,
+  duplicateTrackKeyframe,
   moveTrackKeyframe,
+  updateTrackKeyframeCurve,
   upsertTrackKeyframe,
 } from './animationEval';
 import {
@@ -14,6 +22,14 @@ import {
 } from './animationSerialization';
 import {AnimationBasePoseMap, DEFAULT_ANIMATION_DURATION, ObjectTransformTuple} from './animationTypes';
 import {AnimClipRecordStepFn} from './useAnimationClipActions';
+
+export interface CopiedKeyframePayload {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: [number, number, number];
+  curveMode?: AnimationCurveMode;
+  curveTension?: number;
+}
 
 export function useAnimationKeyframeActions(params: {
   animationsRef: MutableRefObject<AnimationClipRecord[]>;
@@ -58,6 +74,8 @@ export function useAnimationKeyframeActions(params: {
     recordStep,
     showAnimNotice,
   } = params;
+
+  const [copiedKeyframe, setCopiedKeyframe] = useState<CopiedKeyframePayload | null>(null);
 
   const addKeyframeAtCurrentTime = useCallback(
     (nodeId: string, nodeName: string, fallbackPose: ObjectTransformTuple) => {
@@ -113,6 +131,115 @@ export function useAnimationKeyframeActions(params: {
     [
       activeAnimation, buildBasePoses, controllerRef, isPlayingRef,
       setCurrentTime, setSelectedKeyframeId, stopPlayback, updateDomTimeVisuals,
+    ]
+  );
+
+  const copyKeyframe = useCallback(
+    (kf: AnimationKeyframe) => {
+      setCopiedKeyframe({
+        position: [...kf.position],
+        rotation: [...kf.rotation],
+        scale: [...kf.scale],
+        curveMode: kf.curveMode,
+        curveTension: kf.curveTension,
+      });
+      showAnimNotice(`Pose de ${formatSecondsShort(kf.time)} copiada`);
+    },
+    [showAnimNotice]
+  );
+
+  const pasteKeyframeAtCurrentTime = useCallback(
+    (nodeId: string, nodeName: string) => {
+      if (!copiedKeyframe) return;
+      if (isPlayingRef.current) stopPlayback();
+      const targetClip = animationsRef.current.find((c) => c.id === activeAnimIdRef.current);
+      if (!targetClip) return;
+      const res = upsertTrackKeyframe(targetClip, nodeId, currentTimeRef.current, copiedKeyframe);
+      const trackWithCurve = updateTrackKeyframeCurve(
+        {...targetClip, duration: res.duration, tracks: res.tracks},
+        nodeId,
+        res.keyframeId,
+        copiedKeyframe.curveMode ?? 'normal',
+        copiedKeyframe.curveTension
+      );
+      const nextClip: AnimationClipRecord = {
+        ...targetClip,
+        duration: res.duration,
+        tracks: trackWithCurve,
+      };
+      const nextAnims = animationsRef.current.map((c) => (c.id === nextClip.id ? nextClip : c));
+      setSelectedKeyframeId(res.keyframeId);
+      persistAnimations(nextAnims, nextClip.id);
+      syncClipToEngine(nextClip, currentTimeRef.current);
+      recordStep({
+        actionType: 'anim_keyframe',
+        objectName: `Pegar keyframe en ${nodeName}`,
+        objects: objectsRef.current,
+        animations: nextAnims,
+        activeAnimationId: nextClip.id,
+        targetId: nodeId,
+      });
+      showAnimNotice(`Keyframe pegado en ${formatSecondsShort(currentTimeRef.current)}`);
+    },
+    [
+      activeAnimIdRef, animationsRef, copiedKeyframe, currentTimeRef, isPlayingRef,
+      objectsRef, persistAnimations, recordStep, setSelectedKeyframeId, showAnimNotice,
+      stopPlayback, syncClipToEngine,
+    ]
+  );
+
+  const duplicateKeyframeById = useCallback(
+    (nodeId: string, nodeName: string, keyframeId: string) => {
+      if (isPlayingRef.current) stopPlayback();
+      const clip = animationsRef.current.find((c) => c.id === activeAnimIdRef.current);
+      const sourceKf = clip?.tracks[nodeId]?.find((k) => k.id === keyframeId);
+      if (!clip || !sourceKf) return;
+      const dup = duplicateTrackKeyframe(clip, nodeId, sourceKf);
+      const nextClip: AnimationClipRecord = {...clip, tracks: dup.tracks};
+      const nextAnims = animationsRef.current.map((c) => (c.id === nextClip.id ? nextClip : c));
+      setSelectedKeyframeId(dup.createdId);
+      setCurrentTime(dup.createdTime);
+      updateDomTimeVisuals(dup.createdTime);
+      persistAnimations(nextAnims, nextClip.id);
+      syncClipToEngine(nextClip, dup.createdTime);
+      recordStep({
+        actionType: 'anim_keyframe',
+        objectName: `Duplicar keyframe en ${nodeName}`,
+        objects: objectsRef.current,
+        animations: nextAnims,
+        activeAnimationId: nextClip.id,
+        targetId: nodeId,
+      });
+      showAnimNotice(`Duplicado en ${formatSecondsShort(dup.createdTime)}`);
+    },
+    [
+      activeAnimIdRef, animationsRef, isPlayingRef, objectsRef, persistAnimations,
+      recordStep, setCurrentTime, setSelectedKeyframeId, showAnimNotice, stopPlayback,
+      syncClipToEngine, updateDomTimeVisuals,
+    ]
+  );
+
+  const setKeyframeCurve = useCallback(
+    (nodeId: string, nodeName: string, keyframeId: string, curveMode: AnimationCurveMode, curveTension?: number) => {
+      const clip = animationsRef.current.find((c) => c.id === activeAnimIdRef.current);
+      if (!clip) return;
+      const nextTracks = updateTrackKeyframeCurve(clip, nodeId, keyframeId, curveMode, curveTension);
+      const nextClip: AnimationClipRecord = {...clip, tracks: nextTracks};
+      const nextAnims = animationsRef.current.map((c) => (c.id === nextClip.id ? nextClip : c));
+      persistAnimations(nextAnims, nextClip.id);
+      syncClipToEngine(nextClip, currentTimeRef.current);
+      recordStep({
+        actionType: 'anim_keyframe',
+        objectName: `Curva ${curveMode} · ${nodeName}`,
+        objects: objectsRef.current,
+        animations: nextAnims,
+        activeAnimationId: nextClip.id,
+        targetId: nodeId,
+      });
+    },
+    [
+      activeAnimIdRef, animationsRef, currentTimeRef, objectsRef,
+      persistAnimations, recordStep, syncClipToEngine,
     ]
   );
 
@@ -237,8 +364,13 @@ export function useAnimationKeyframeActions(params: {
   );
 
   return {
+    copiedKeyframe,
     addKeyframeAtCurrentTime,
     selectKeyframe,
+    copyKeyframe,
+    pasteKeyframeAtCurrentTime,
+    duplicateKeyframeById,
+    setKeyframeCurve,
     previewMoveKeyframe,
     commitMoveKeyframe,
     deleteKeyframeById,

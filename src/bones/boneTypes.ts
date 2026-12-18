@@ -8,6 +8,7 @@ export interface ObjectBoneRecord {
   parentId?: string | null;
   position: [number, number, number];
   rotation: [number, number, number];
+  scale?: [number, number, number];
   length: number;
   radius: number;
   color?: string;
@@ -71,6 +72,7 @@ export function cloneObjectBones(
     parentId: b.parentId ?? null,
     position: [b.position[0], b.position[1], b.position[2]],
     rotation: [b.rotation[0], b.rotation[1], b.rotation[2]],
+    scale: b.scale ? [b.scale[0], b.scale[1], b.scale[2]] : undefined,
     length: clampBoneLength(b.length),
     radius: clampBoneRadius(b.radius),
     color: b.color,
@@ -93,6 +95,7 @@ export function sanitizeObjectBones(raw: unknown): ObjectBoneRecord[] | undefine
       parentId: typeof r.parentId === 'string' && r.parentId.trim() ? r.parentId.trim() : null,
       position: parseTuple3(r.position, [0, 0, 0]),
       rotation: parseTuple3(r.rotation, [0, 0, 0]),
+      scale: r.scale !== undefined ? parseTuple3(r.scale, [1, 1, 1]) : undefined,
       length: clampBoneLength(r.length),
       radius: clampBoneRadius(r.radius),
       color: typeof r.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.color)
@@ -123,6 +126,7 @@ export function cloneBonesWithFreshIds(
     parentId: b.parentId ? (idMap.get(b.parentId) ?? null) : null,
     position: [...b.position] as [number, number, number],
     rotation: [...b.rotation] as [number, number, number],
+    scale: b.scale ? ([...b.scale] as [number, number, number]) : undefined,
   }));
 }
 

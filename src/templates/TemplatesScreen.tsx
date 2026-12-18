@@ -9,10 +9,10 @@ interface TemplatesScreenProps {
 export function TemplatesScreen({onUseTemplate}: TemplatesScreenProps) {
   return (
     <div className="space-y-6 pt-2">
-      <header className="space-y-1">
+      <header className="space-y-1.5">
         <h1 className="font-display text-2xl font-bold text-[#F3F4F6]">Plantillas</h1>
-        <p className="text-sm text-[#9CA3AF]">
-          Elige una base lista para crear un proyecto nuevo en segundos.
+        <p className="text-base text-[#9CA3AF]">
+          Bases de preparación para iniciar proyectos. El contenido final de plantillas llegará en futuras eras.
         </p>
       </header>
 

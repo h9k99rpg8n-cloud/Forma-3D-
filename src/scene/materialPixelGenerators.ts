@@ -1,4 +1,11 @@
 import {MaterialPresetId} from '../types/forma';
+import {
+  fbm,
+  sampleBrickPattern,
+  sampleMarblePattern,
+  sampleWoodPattern,
+  smoothNoise,
+} from './materialProceduralPatterns';
 
 export const MATERIAL_TEX_SIZE = 256;
 
@@ -10,33 +17,6 @@ export interface ProceduralPixelMaps {
 
 export function clampByte(n: number): number {
   return Math.max(0, Math.min(255, Math.round(n)));
-}
-
-function hash2d(x: number, y: number, seed: number): number {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
-}
-
-function smoothNoise(x: number, y: number, seed: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = x - xi;
-  const yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const a = hash2d(xi, yi, seed);
-  const b = hash2d(xi + 1, yi, seed);
-  const c = hash2d(xi, yi + 1, seed);
-  const d = hash2d(xi + 1, yi + 1, seed);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-
-function fbm(x: number, y: number, seed: number): number {
-  return (
-    smoothNoise(x, y, seed) * 0.55 +
-    smoothNoise(x * 2.1, y * 2.1, seed + 7) * 0.3 +
-    smoothNoise(x * 4.3, y * 4.3, seed + 19) * 0.15
-  );
 }
 
 export function generatePresetPixelMaps(id: MaterialPresetId): ProceduralPixelMaps {
@@ -58,40 +38,11 @@ export function generatePresetPixelMaps(id: MaterialPresetId): ProceduralPixelMa
       let h = 0.5;
 
       if (id === 'brick') {
-        const rows = 4;
-        const cols = 2;
-        const rowIdx = Math.floor(v * rows);
-        const rowV = (v * rows) % 1;
-        const offsetU = rowIdx % 2 === 1 ? 0.5 : 0;
-        const colIdx = Math.floor(((u + offsetU) % 1) * cols);
-        const colU = (((u + offsetU) % 1) * cols) % 1;
-        const mortar = rowV < 0.1 || rowV > 0.9 || colU < 0.055 || colU > 0.945;
-        const grain = fbm(u * 16, v * 16, 3);
-        if (mortar) {
-          const m = 188 + (grain - 0.5) * 26;
-          r = m;
-          g = m - 6;
-          b = m - 14;
-          rough = 242;
-          h = 0.18 + grain * 0.1;
-        } else {
-          const brickTone = (hash2d(colIdx, rowIdx, 11) - 0.5) * 28;
-          r = 166 + brickTone + (grain - 0.5) * 32;
-          g = 76 + brickTone * 0.45 + (grain - 0.5) * 20;
-          b = 54 + brickTone * 0.3 + (grain - 0.5) * 16;
-          rough = 210 + (grain - 0.5) * 25;
-          h = 0.72 + grain * 0.26;
-        }
+        const s = sampleBrickPattern(u, v);
+        r = s.r; g = s.g; b = s.b; rough = s.rough; h = s.height;
       } else if (id === 'marble') {
-        const warp = fbm(u * 5, v * 5, 13) * 2.4;
-        const veinRaw = Math.abs(Math.sin((u * 3.5 + v * 2.2 + warp) * Math.PI));
-        const vein = Math.pow(1 - veinRaw, 4.5);
-        const base = 236 - fbm(u * 7, v * 7, 21) * 18;
-        r = base - vein * 88;
-        g = base - 2 - vein * 82;
-        b = base - 5 - vein * 72;
-        rough = 38 + vein * 42;
-        h = 0.65 - vein * 0.14;
+        const s = sampleMarblePattern(u, v);
+        r = s.r; g = s.g; b = s.b; rough = s.rough; h = s.height;
       } else if (id === 'clay') {
         const soft = fbm(u * 9, v * 9, 29);
         const finger = Math.sin((u * 14 + soft * 1.8) * Math.PI) * 0.5 + 0.5;
@@ -101,15 +52,8 @@ export function generatePresetPixelMaps(id: MaterialPresetId): ProceduralPixelMa
         rough = 185 + finger * 22;
         h = 0.5 + soft * 0.22 + finger * 0.08;
       } else if (id === 'wood') {
-        const warp = fbm(u * 3, v * 10, 41) * 0.45;
-        const rings = Math.sin((u * 12 + warp * 4) * Math.PI * 2) * 0.5 + 0.5;
-        const fiber = smoothNoise(u * 48, v * 12, 47);
-        const plankEdge = (u * 3) % 1 < 0.025 ? 0.45 : 1;
-        r = (138 + rings * 48 + (fiber - 0.5) * 18) * plankEdge;
-        g = (88 + rings * 34 + (fiber - 0.5) * 12) * plankEdge;
-        b = (48 + rings * 18 + (fiber - 0.5) * 8) * plankEdge;
-        rough = 108 + (1 - rings) * 44;
-        h = 0.45 + rings * 0.3 + fiber * 0.1;
+        const s = sampleWoodPattern(u, v);
+        r = s.r; g = s.g; b = s.b; rough = s.rough; h = s.height;
       } else if (id === 'metal') {
         const brush = smoothNoise(u * 6, v * 72, 53);
         const sheen = 196 + (brush - 0.5) * 38;

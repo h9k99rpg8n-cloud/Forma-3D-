@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import {DelkaFilterId} from '../types/forma';
 import {createCameraFilterPass} from './cameraFilterPass';
 import {CameraRigPool} from './cameraRigFactory';
+import {createMirrorPipRenderer, MirrorPipRectCss} from './mirrorPipHelper';
 import {DEFAULT_CAMERA_FOV} from './sceneCameraCatalog';
 import {hideEditorHelpers} from './sceneCapture';
 import {SelectionController} from './selectionController';
@@ -16,6 +17,11 @@ export interface CameraPipRectCss {
 export interface SceneCameraPreviewPipeline {
   setPreview: (active: boolean, cameraId?: string | null) => void;
   setPip: (enabled: boolean, rectCss: CameraPipRectCss | null, cameraId?: string | null) => void;
+  setMirrorPip: (
+    enabled: boolean,
+    rectCss: MirrorPipRectCss | null,
+    targetObjectId?: string | null
+  ) => void;
   isPreviewActive: () => boolean;
   renderViewport: (params: {
     renderer: THREE.WebGLRenderer;
@@ -46,6 +52,7 @@ export function createSceneCameraPreviewPipeline(params: {
   const {three, cameraPool, selectionController} = params;
   const previewCam = new three.PerspectiveCamera(DEFAULT_CAMERA_FOV, 1, 0.1, 300);
   const filterPass = createCameraFilterPass(three);
+  const mirrorPip = createMirrorPipRenderer(three);
   const scratchPos = new three.Vector3();
   const scratchQuat = new three.Quaternion();
   const scratchScale = new three.Vector3();
@@ -57,6 +64,9 @@ export function createSceneCameraPreviewPipeline(params: {
   let pipEnabled = false;
   let pipCameraId: string | null = null;
   let pipRectCss: CameraPipRectCss | null = null;
+  let mirrorPipEnabled = false;
+  let mirrorTargetObjectId: string | null = null;
+  let mirrorRectCss: MirrorPipRectCss | null = null;
   const startTimeMs = performance.now();
 
   const resolveCameraId = (preferredId: string | null): string | null => {
@@ -151,37 +161,53 @@ export function createSceneCameraPreviewPipeline(params: {
 
     renderer.render(scene, editorCamera);
 
-    if (!pipEnabled || !pipRectCss || canvasCssW < 2 || canvasCssH < 2) {
-      return false;
+    let distortActive = false;
+    if (pipEnabled && pipRectCss && canvasCssW >= 2 && canvasCssH >= 2) {
+      const pipTargetId = resolveCameraId(pipCameraId);
+      if (pipTargetId) {
+        const scaleX = drawW / canvasCssW;
+        const scaleY = drawH / canvasCssH;
+        const px = Math.max(0, Math.round(pipRectCss.left * scaleX));
+        const pw = Math.max(8, Math.round(pipRectCss.width * scaleX));
+        const ph = Math.max(8, Math.round(pipRectCss.height * scaleY));
+        const py = Math.max(0, Math.round(drawH - (pipRectCss.top + pipRectCss.height) * scaleY));
+        if (pw >= 8 && ph >= 8 && px < drawW && py < drawH && syncCameraTransform(pipTargetId, pw / ph)) {
+          renderer.getViewport(savedViewport);
+          renderer.getScissor(savedScissor);
+          const prevScissorTest = renderer.getScissorTest();
+          try {
+            const filter = renderThroughSceneCamera({
+              renderer, scene, meshMap, camId: pipTargetId,
+              pixelW: pw, pixelH: ph, nowMs,
+              viewport: {x: px, y: py, w: pw, h: ph},
+            });
+            distortActive = filter === 'distort';
+          } finally {
+            renderer.setViewport(savedViewport.x, savedViewport.y, savedViewport.z, savedViewport.w);
+            renderer.setScissor(savedScissor.x, savedScissor.y, savedScissor.z, savedScissor.w);
+            renderer.setScissorTest(prevScissorTest);
+          }
+        }
+      }
     }
-    const pipTargetId = resolveCameraId(pipCameraId);
-    if (!pipTargetId) return false;
 
-    const scaleX = drawW / canvasCssW;
-    const scaleY = drawH / canvasCssH;
-    const px = Math.max(0, Math.round(pipRectCss.left * scaleX));
-    const pw = Math.max(8, Math.round(pipRectCss.width * scaleX));
-    const ph = Math.max(8, Math.round(pipRectCss.height * scaleY));
-    const py = Math.max(0, Math.round(drawH - (pipRectCss.top + pipRectCss.height) * scaleY));
-    if (pw < 8 || ph < 8 || px >= drawW || py >= drawH) return false;
-    if (!syncCameraTransform(pipTargetId, pw / ph)) return false;
-
-    renderer.getViewport(savedViewport);
-    renderer.getScissor(savedScissor);
-    const prevScissorTest = renderer.getScissorTest();
-    let filter: DelkaFilterId = 'none';
-    try {
-      filter = renderThroughSceneCamera({
-        renderer, scene, meshMap, camId: pipTargetId,
-        pixelW: pw, pixelH: ph, nowMs,
-        viewport: {x: px, y: py, w: pw, h: ph},
+    if (mirrorPipEnabled && mirrorRectCss && mirrorTargetObjectId && canvasCssW >= 2 && canvasCssH >= 2) {
+      mirrorPip.renderMirrorPip({
+        renderer,
+        scene,
+        editorCamera,
+        meshMap,
+        targetObjectId: mirrorTargetObjectId,
+        rectCss: mirrorRectCss,
+        canvasCssW,
+        canvasCssH,
+        drawW,
+        drawH,
+        savedViewport,
+        savedScissor,
       });
-    } finally {
-      renderer.setViewport(savedViewport.x, savedViewport.y, savedViewport.z, savedViewport.w);
-      renderer.setScissor(savedScissor.x, savedScissor.y, savedScissor.z, savedScissor.w);
-      renderer.setScissorTest(prevScissorTest);
     }
-    return filter === 'distort';
+    return distortActive;
   };
 
   return {
@@ -193,6 +219,11 @@ export function createSceneCameraPreviewPipeline(params: {
       pipEnabled = enabled;
       pipRectCss = rectCss;
       pipCameraId = cameraId ?? null;
+    },
+    setMirrorPip: (enabled, rectCss, targetObjectId) => {
+      mirrorPipEnabled = enabled;
+      mirrorRectCss = rectCss;
+      mirrorTargetObjectId = targetObjectId ?? null;
     },
     isPreviewActive: () => previewActive,
     renderViewport,

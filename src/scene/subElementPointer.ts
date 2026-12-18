@@ -131,24 +131,29 @@ export function bindSubElementTapPicker(params: {
 
   const onPointerUp = (e: PointerEvent) => finishPointer(e, false);
   const onPointerCancel = (e: PointerEvent) => finishPointer(e, true);
+  const resetTouches = () => {
+    activePointers.clear();
+    multiTouch = false;
+    tapCandidate = null;
+  };
 
   domElement.addEventListener('pointerdown', onPointerDown);
   domElement.addEventListener('pointermove', onPointerMove);
   domElement.addEventListener('pointerup', onPointerUp);
   domElement.addEventListener('pointercancel', onPointerCancel);
+  domElement.addEventListener('lostpointercapture', resetTouches);
+  window.addEventListener('blur', resetTouches);
 
   return {
-    resetTouches: () => {
-      activePointers.clear();
-      multiTouch = false;
-      tapCandidate = null;
-    },
+    resetTouches,
     dispose: () => {
       domElement.removeEventListener('pointerdown', onPointerDown);
       domElement.removeEventListener('pointermove', onPointerMove);
       domElement.removeEventListener('pointerup', onPointerUp);
       domElement.removeEventListener('pointercancel', onPointerCancel);
-      activePointers.clear();
+      domElement.removeEventListener('lostpointercapture', resetTouches);
+      window.removeEventListener('blur', resetTouches);
+      resetTouches();
     },
   };
 }

@@ -83,13 +83,11 @@ export function createTransformController(params: {
     const isRadiusRig = Boolean(activeMesh?.userData.isLight || activeMesh?.userData.isCamera);
     const scaleBlockedForLight =
       activeTool === 'scale' && isRadiusRig && !activeMesh?.userData.supportsRadiusScale;
-    const scaleBlockedForBone =
-      activeTool === 'scale' && Boolean(activeMesh?.userData.isBonePivot);
     const isLocked = Boolean(activeMesh?.userData.effectiveLocked);
 
     if (
       !gizmosVisible || !interactable || activeTool === 'select' ||
-      !activeMesh || scaleBlockedForLight || scaleBlockedForBone || isLocked
+      !activeMesh || scaleBlockedForLight || isLocked
     ) {
       controls.detach();
       controls.enabled = false;
@@ -185,9 +183,13 @@ export function createTransformController(params: {
   controls.addEventListener('objectChange', handleObjectChange);
   controls.addEventListener('change', handleChange);
   domElement.addEventListener('pointercancel', handlePointerCancel);
+  domElement.addEventListener('lostpointercapture', handlePointerCancel);
+  window.addEventListener('blur', handlePointerCancel);
 
   const dispose = () => {
     domElement.removeEventListener('pointercancel', handlePointerCancel);
+    domElement.removeEventListener('lostpointercapture', handlePointerCancel);
+    window.removeEventListener('blur', handlePointerCancel);
     controls.removeEventListener('dragging-changed', handleDraggingChanged);
     controls.removeEventListener('objectChange', handleObjectChange);
     controls.removeEventListener('change', handleChange);
@@ -234,6 +236,7 @@ export function createTransformController(params: {
     },
     isInteracting: () =>
       controls.dragging || controls.axis !== null || performance.now() - lastDragEndTime < 140,
+    resetInteractionState: handlePointerCancel,
     dispose,
   };
 }

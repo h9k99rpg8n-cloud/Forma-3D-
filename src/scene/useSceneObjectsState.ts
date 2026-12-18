@@ -45,12 +45,13 @@ export function useSceneObjectsState(params: {
   controllerRef: RefObject<SceneEngineController | null>;
   animBridgeRef?: MutableRefObject<SceneAnimationHistoryBridge | null>;
   appendImportedAnimationsRef?: MutableRefObject<(clips: AnimationClipRecord[]) => void>;
+  onDuplicateSelectMoveRef?: MutableRefObject<(() => void) | null>;
   onSaveProjectObjects: SaveProjectFn;
 }) {
   const {
     projectId, initialProjectObjects, initialProjectFolders, initialProjectGroups,
     initialProjectAnimations, initialActiveAnimationId, initialSelectedObjectId,
-    initialProjectSky, controllerRef, animBridgeRef, appendImportedAnimationsRef, onSaveProjectObjects,
+    initialProjectSky, controllerRef, animBridgeRef, appendImportedAnimationsRef, onDuplicateSelectMoveRef, onSaveProjectObjects,
   } = params;
   const initial = initialProjectObjects ?? [];
   const initFolders = initialProjectFolders ?? [];
@@ -155,7 +156,7 @@ export function useSceneObjectsState(params: {
 
   const hierarchy = useSceneHierarchyActions({
     initialFolders: initFolders, initialGroups: initGroups, objectsRef, selectedIdRef, controllerRef,
-    clearLiveEdits, clearModelingSessions: () => clearModelingRef.current(),
+    clearLiveEdits, clearModelingSessions: () => clearModelingRef.current(), onDuplicateSelectMoveRef,
     commitFullState, recordStep: history.recordStep,
   });
   hierarchyFoldersRef.current = hierarchy.folders;

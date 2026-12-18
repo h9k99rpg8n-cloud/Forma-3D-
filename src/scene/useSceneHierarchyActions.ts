@@ -38,6 +38,7 @@ export function useSceneHierarchyActions(params: {
   controllerRef: RefObject<SceneEngineController | null>;
   clearLiveEdits: () => void;
   clearModelingSessions: () => void;
+  onDuplicateSelectMoveRef?: MutableRefObject<(() => void) | null>;
   commitFullState: (
     nextObjects: SceneObjectRecord[],
     nextFolders: SceneFolderRecord[],
@@ -56,7 +57,7 @@ export function useSceneHierarchyActions(params: {
 }) {
   const {
     initialFolders, initialGroups, objectsRef, selectedIdRef, controllerRef,
-    clearLiveEdits, clearModelingSessions, commitFullState, recordStep,
+    clearLiveEdits, clearModelingSessions, onDuplicateSelectMoveRef, commitFullState, recordStep,
   } = params;
 
   const [folders, setFolders] = useState<SceneFolderRecord[]>(initialFolders);
@@ -159,16 +160,22 @@ export function useSceneHierarchyActions(params: {
       const snap = {objects: objectsRef.current, folders: foldersRef.current, groups: groupsRef.current};
       if (nodeType === 'object') {
         const res = duplicateObjectInScene(snap, nodeId);
-        if (res) applyAndSyncSnapshot(res.objects, res.folders, res.groups, res.createdId, 'duplicate', res.createdName);
+        if (res) {
+          applyAndSyncSnapshot(res.objects, res.folders, res.groups, res.createdId, 'duplicate', res.createdName);
+          onDuplicateSelectMoveRef?.current?.();
+        }
       } else if (nodeType === 'group') {
         const res = duplicateGroupInScene(snap, nodeId);
-        if (res) applyAndSyncSnapshot(res.objects, res.folders, res.groups, res.createdGroup.id, 'duplicate', res.createdGroup.name);
+        if (res) {
+          applyAndSyncSnapshot(res.objects, res.folders, res.groups, res.createdGroup.id, 'duplicate', res.createdGroup.name);
+          onDuplicateSelectMoveRef?.current?.();
+        }
       } else {
         const res = duplicateFolderInScene(snap, nodeId);
         if (res) applyAndSyncSnapshot(res.objects, res.folders, res.groups, selectedIdRef.current, 'duplicate', res.createdName);
       }
     },
-    [applyAndSyncSnapshot, objectsRef, selectedIdRef]
+    [applyAndSyncSnapshot, objectsRef, onDuplicateSelectMoveRef, selectedIdRef]
   );
 
   const deleteNode = useCallback(

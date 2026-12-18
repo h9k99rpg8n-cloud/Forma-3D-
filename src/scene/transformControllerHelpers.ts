@@ -18,6 +18,7 @@ export interface TransformController {
   setScaleMode: (mode: ScaleAccessibilityMode) => void;
   setModeAndTarget: (tool: TransformToolMode, target: THREE.Object3D | null) => void;
   isInteracting: () => boolean;
+  resetInteractionState: () => void;
   dispose: () => void;
 }
 

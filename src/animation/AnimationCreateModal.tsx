@@ -30,10 +30,13 @@ export function AnimationCreateModal({
   useEffect(() => {
     if (!open) return;
     setName(mode === 'edit' ? initialName : suggestedName);
-    setDurationStr(String(clampAnimationDuration(initialDuration)));
+    setDurationStr(mode === 'edit' ? String(clampAnimationDuration(initialDuration)) : '');
   }, [initialDuration, initialName, mode, open, suggestedName]);
 
-  const parsedDuration = clampAnimationDuration(Number.parseFloat(durationStr));
+  const rawNum = Number.parseFloat(durationStr.trim());
+  const parsedDuration = durationStr.trim() && Number.isFinite(rawNum)
+    ? clampAnimationDuration(rawNum)
+    : DEFAULT_ANIMATION_DURATION;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -46,7 +49,7 @@ export function AnimationCreateModal({
     <ModalSheet
       open={open}
       title={mode === 'edit' ? 'Editar animación' : 'Nueva animación'}
-      subtitle="Nombre y duración del clip"
+      subtitle="Nombre y duración opcional del clip"
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -61,14 +64,14 @@ export function AnimationCreateModal({
             onChange={(e) => setName(e.target.value)}
             placeholder={suggestedName}
             maxLength={40}
-            className="w-full min-h-[48px] rounded-xl bg-[#0F131C] border border-white/15 px-3.5 text-base text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500"
+            className="w-full min-h-[48px] rounded-2xl bg-[#0F131C] border border-white/15 px-3.5 text-base text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500"
           />
         </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="anim-clip-dur" className="text-base font-medium text-[#D1D5DB]">
-              Duración (segundos)
+              Segundos <span className="text-[#9CA3AF]">(opcional)</span>
             </label>
             <span className="text-base font-mono-tabular font-semibold text-blue-300">
               {parsedDuration}s
@@ -83,7 +86,7 @@ export function AnimationCreateModal({
                   key={preset}
                   type="button"
                   onClick={() => setDurationStr(String(preset))}
-                  className={`min-h-[40px] px-3 rounded-xl border text-base font-mono-tabular font-semibold transition-all cursor-pointer touch-manipulation ${
+                  className={`min-h-[42px] px-3 rounded-2xl border text-base font-mono-tabular font-semibold transition-all cursor-pointer touch-manipulation ${
                     active
                       ? 'bg-blue-600/25 border-blue-400/70 text-blue-200'
                       : 'bg-[#0F131C] border-white/12 text-[#D1D5DB] hover:bg-[#1B2231]'
@@ -103,8 +106,9 @@ export function AnimationCreateModal({
             max={30}
             step={0.5}
             value={durationStr}
+            placeholder={`Opcional (${DEFAULT_ANIMATION_DURATION}s)`}
             onChange={(e) => setDurationStr(e.target.value)}
-            className="w-full min-h-[48px] rounded-xl bg-[#0F131C] border border-white/15 px-3.5 text-base font-mono-tabular text-[#F3F4F6] focus:outline-none focus:border-blue-500"
+            className="w-full min-h-[48px] rounded-2xl bg-[#0F131C] border border-white/15 px-3.5 text-base font-mono-tabular text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-blue-500"
           />
         </div>
 

@@ -111,7 +111,8 @@ export function buildMeshBoneSkinData(
     _pos.set(b.position[0], b.position[1], b.position[2]);
     _euler.set(b.rotation[0], b.rotation[1], b.rotation[2]);
     _quat.setFromEuler(_euler);
-    _scl.set(1, 1, 1);
+    const bs = b.scale ?? [1, 1, 1];
+    _scl.set(bs[0], bs[1], bs[2]);
     _matPose.compose(_pos, _quat, _scl);
     _matPose.toArray(restLocalMatrices, k * 16);
     _matPose.toArray(poseWorldMatrices, k * 16);

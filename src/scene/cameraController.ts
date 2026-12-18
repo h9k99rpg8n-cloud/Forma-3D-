@@ -11,6 +11,7 @@ export interface CameraRig {
   alignToAxis: (axis: AxisDirection) => void;
   resetCamera: () => void;
   setInteractionEnabled: (enabled: boolean) => void;
+  resetInteractionState: () => void;
   setSensitivity: (multiplier: number) => void;
   resize: (width: number, height: number) => void;
   getQuaternionTuple: () => [number, number, number, number];
@@ -195,6 +196,15 @@ export function createCameraRig(params: {
     }
   };
 
+  const resetInteractionState = () => {
+    const prevEnabled = controls.enabled;
+    alignAnim = null;
+    resetAnim = null;
+    controls.enabled = false;
+    controls.update();
+    controls.enabled = prevEnabled;
+  };
+
   const resize = (nextW: number, nextH: number) => {
     camera.aspect = nextW / nextH;
     camera.updateProjectionMatrix();
@@ -222,6 +232,7 @@ export function createCameraRig(params: {
     alignToAxis,
     resetCamera,
     setInteractionEnabled,
+    resetInteractionState,
     setSensitivity: applySensitivity,
     resize,
     getQuaternionTuple,
